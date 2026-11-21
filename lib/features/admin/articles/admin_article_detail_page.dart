@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../../services/article_service.dart';
+import '../widgets/admin_bottom_navigation_bar.dart';
 import 'admin_article_model.dart';
 import 'admin_article_store.dart';
 import 'edit_article_page.dart';
@@ -164,6 +166,7 @@ class AdminArticleDetailPage extends StatelessWidget {
               ),
             ],
           ),
+          bottomNavigationBar: const AdminBottomNavigationBar(currentIndex: 3),
         );
       },
     );
@@ -264,23 +267,51 @@ class AdminArticleDetailPage extends StatelessWidget {
   // 2. Gambar Utama Artikel (Hero Image)
   // ===========================================================================
   Widget _buildHeroImage(AdminArticleItem current) {
+    final thumb = current.thumbnailUrl.trim();
+    Widget img;
+    if (thumb.startsWith('data:image')) {
+      try {
+        final commaIndex = thumb.indexOf(',');
+        final base64Data = commaIndex != -1 ? thumb.substring(commaIndex + 1) : thumb;
+        final bytes = base64Decode(base64Data);
+        img = Image.memory(bytes, fit: BoxFit.cover);
+      } catch (_) {
+        img = _buildHeroPlaceholder();
+      }
+    } else if (thumb.startsWith('http://') || thumb.startsWith('https://')) {
+      img = Image.network(
+        thumb,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _buildHeroPlaceholder(),
+      );
+    } else if (current.imageAsset.isNotEmpty &&
+        !current.imageAsset.startsWith('http')) {
+      img = Image.asset(
+        current.imageAsset,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _buildHeroPlaceholder(),
+      );
+    } else {
+      img = _buildHeroPlaceholder();
+    }
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(20),
       child: AspectRatio(
         aspectRatio: 16 / 9,
-        child: Image.asset(
-          current.imageAsset,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Container(
-            color: const Color(0xFFE2E8F0),
-            child: const Center(
-              child: Icon(
-                Icons.image_outlined,
-                size: 48,
-                color: _DetailColors.textLight,
-              ),
-            ),
-          ),
+        child: img,
+      ),
+    );
+  }
+
+  Widget _buildHeroPlaceholder() {
+    return Container(
+      color: const Color(0xFFE2E8F0),
+      child: const Center(
+        child: Icon(
+          Icons.image_outlined,
+          size: 48,
+          color: _DetailColors.textLight,
         ),
       ),
     );

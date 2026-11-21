@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -58,16 +59,66 @@ class ArticleDetailPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Gambar Utama / Hero Banner
+              // 1. Gambar Utama / Hero Banner (Thumbnail Besar)
               _buildHeroBanner(context),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
 
-              // 2. Daftar Seksi Konten Artikel
-              ...article.sections.map((section) => _buildSection(context, section)),
+              // 2. Judul Artikel
+              Text(
+                article.title,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1E293B),
+                  height: 1.35,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 10),
 
-              // 3. Tautan Sumber Eksternal di Bagian Bawah
-              _buildExternalSourceFooter(context),
+              // 3. Sumber & Tanggal
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF9E5),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFFDE68A), width: 1),
+                    ),
+                    child: Text(
+                      article.source,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFB45309),
+                      ),
+                    ),
+                  ),
+                  if (article.date.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      article.date,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF94A3B8),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              // 4. Isi Artikel Lengkap (Menggunakan field content)
+              _buildArticleContent(context),
               const SizedBox(height: 24),
+
+              // 5. Tautan Sumber Eksternal di Bagian Bawah jika ada URL
+              if (article.url.isNotEmpty) ...[
+                _buildExternalSourceFooter(context),
+                const SizedBox(height: 24),
+              ],
             ],
           ),
         ),
@@ -75,9 +126,45 @@ class ArticleDetailPage extends StatelessWidget {
     );
   }
 
-  /// Banner gambar utama yang responsif terhadap lebar layar perangkat
-  /// Banner gambar utama yang responsif terhadap lebar layar perangkat.
-  /// Menampilkan ilustrasi statis proporsional dengan BoxFit.cover tanpa tombol play.
+  /// Menampilkan konten artikel lengkap (mengutamakan field content)
+  Widget _buildArticleContent(BuildContext context) {
+    // Jika artikel memiliki bab khusus kaya (seperti diagnosis box atau info cards)
+    final hasRichSections = article.sections.length > 1 ||
+        (article.sections.isNotEmpty &&
+            (article.sections.first.infoCards.isNotEmpty ||
+                article.sections.first.doctorConsultation != null ||
+                article.sections.first.diagnosisBox != null));
+
+    if (hasRichSections) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: article.sections
+            .map((section) => _buildSection(context, section))
+            .toList(),
+      );
+    }
+
+    // Artikel dari admin atau standar: tampilkan isi artikel lengkap
+    final contentText = article.content.trim();
+    if (contentText.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final paragraphs = contentText
+        .split(RegExp(r'\n+'))
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty)
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: paragraphs
+          .map((p) => _buildParagraphOrItem(context, p))
+          .toList(),
+    );
+  }
+
+  /// Banner gambar utama yang responsif terhadap lebar layar perangkat (Thumbnail besar)
   Widget _buildHeroBanner(BuildContext context) {
     return Container(
       width: double.infinity,
@@ -96,30 +183,43 @@ class ArticleDetailPage extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: AspectRatio(
           aspectRatio: 16 / 9,
-          child: article.heroAssetPath.startsWith('http')
-              ? Image.network(
-                  article.heroAssetPath,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      _buildHeroFallback(context),
-                )
-              : Image.asset(
-                  article.heroAssetPath,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      _buildHeroFallback(context),
-                ),
+          child: _buildThumbnailImage(),
         ),
       ),
     );
   }
 
-  Widget _buildHeroFallback(BuildContext context) {
-    if (article.thumbnailUrl.startsWith('http')) {
+  Widget _buildThumbnailImage() {
+    final thumb = article.thumbnailUrl.trim();
+    if (thumb.startsWith('data:image')) {
+      try {
+        final base64Data = thumb.split(',').last;
+        return Image.memory(
+          base64Decode(base64Data),
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _buildHeroPlaceholder(),
+        );
+      } catch (_) {}
+    }
+    if (thumb.startsWith('http://') || thumb.startsWith('https://')) {
       return Image.network(
-        article.thumbnailUrl,
+        thumb,
         fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => _buildHeroPlaceholder(),
+        errorBuilder: (_, __, ___) => _buildHeroPlaceholder(),
+      );
+    }
+    if (article.heroAssetPath.startsWith('http')) {
+      return Image.network(
+        article.heroAssetPath,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _buildHeroPlaceholder(),
+      );
+    }
+    if (article.heroAssetPath.isNotEmpty) {
+      return Image.asset(
+        article.heroAssetPath,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _buildHeroPlaceholder(),
       );
     }
     return _buildHeroPlaceholder();

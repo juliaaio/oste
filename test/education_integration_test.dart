@@ -1,21 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oste/features/education/articles/article_detail_page.dart';
 import 'package:oste/features/education/education_page.dart';
-import 'package:oste/features/education/nutrisi/nutrisi_page.dart';
-import 'package:oste/features/education/olahraga/olahraga_page.dart';
-import 'package:oste/features/education/vitamin/vitamin_page.dart';
-import 'package:oste/models/education_model.dart';
-import 'package:oste/services/education_repository.dart';
+import 'package:oste/models/exercise_video_model.dart';
+import 'package:oste/services/article_repository.dart';
+import 'package:oste/services/exercise_video_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    EducationRepository().resetForTesting();
+    ExerciseVideoRepository().resetForTesting();
   });
 
-  group('EducationPage & EducationRepository Synchronization Tests', () {
-    testWidgets('Renders all initial education items from EducationRepository',
+  group('EducationPage, ArticleRepository & ExerciseVideoRepository Integration Tests', () {
+    testWidgets('Renders Hero banner, Artikel Kesehatan, and Olahraga video sections',
         (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -27,26 +26,22 @@ void main() {
       // Header Osteo Edukasi
       expect(find.text('Edukasi'), findsWidgets);
       expect(find.text('PANDUAN KESEHATAN TULANG'), findsOneWidget);
-      expect(find.text('Topik Edukasi'), findsOneWidget);
-      expect(find.text('3 Topik'), findsOneWidget);
 
-      // Initial education items
-      expect(find.text('Latihan Penguatan Tulang'), findsOneWidget);
-      expect(find.text('Asupan Nutrisi untuk Tulang Sehat'), findsOneWidget);
-      expect(find.text('Rekomendasi Vitamin D'), findsOneWidget);
+      // Section 1: Artikel Kesehatan
+      expect(find.text('Artikel Kesehatan'), findsOneWidget);
+      final publishedArticles = ArticleRepository().publishedArticles;
+      expect(publishedArticles.isNotEmpty, isTrue);
+      expect(find.text(publishedArticles.first.title), findsOneWidget);
 
-      // Category Badges
-      expect(find.text('Latihan'), findsOneWidget);
-      expect(find.text('Nutrisi'), findsOneWidget);
-      expect(find.text('Vitamin'), findsOneWidget);
-
-      // Category Icons
-      expect(find.byIcon(Icons.directions_run_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.restaurant_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.medication_rounded), findsOneWidget);
+      // Section 2: Olahraga
+      expect(find.text('Olahraga'), findsOneWidget);
+      final videos = ExerciseVideoRepository().allVideos;
+      expect(videos.isNotEmpty, isTrue);
+      expect(find.text(videos.first.title), findsOneWidget);
+      expect(find.text(videos.first.channel), findsOneWidget);
     });
 
-    testWidgets('Tapping education card navigates to the mapped category page',
+    testWidgets('Tapping article card navigates to ArticleDetailPage',
         (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -55,36 +50,16 @@ void main() {
       );
       await tester.pump();
 
-      // Tap on Latihan card -> should navigate to OlahragaPage
-      await tester.tap(find.text('Latihan Penguatan Tulang'));
-      await tester.pumpAndSettle();
-      expect(find.byType(OlahragaPage), findsOneWidget);
+      final firstArticle = ArticleRepository().publishedArticles.first;
 
-      // Pop back
-      final backButton = find.byIcon(Icons.arrow_back_ios_new_rounded);
-      expect(backButton, findsOneWidget);
-      await tester.tap(backButton);
+      await tester.tap(find.text(firstArticle.title));
       await tester.pumpAndSettle();
 
-      // Tap on Nutrisi card -> should navigate to NutrisiPage
-      await tester.tap(find.text('Asupan Nutrisi untuk Tulang Sehat'));
-      await tester.pumpAndSettle();
-      expect(find.byType(NutrisiPage), findsOneWidget);
-
-      // Pop back
-      final backButtonNutrisi = find.byIcon(Icons.arrow_back_ios_new_rounded);
-      expect(backButtonNutrisi, findsOneWidget);
-      await tester.tap(backButtonNutrisi);
-      await tester.pumpAndSettle();
-
-      // Tap on Vitamin card -> should navigate to VitaminPage
-      await tester.tap(find.text('Rekomendasi Vitamin D'));
-      await tester.pumpAndSettle();
-      expect(find.byType(VitaminPage), findsOneWidget);
+      expect(find.byType(ArticleDetailPage), findsOneWidget);
     });
 
     testWidgets(
-        'Admin adding an education item immediately appears in EducationPage without manual reload',
+        'Admin adding an exercise video immediately appears in EducationPage without manual reload',
         (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -93,16 +68,17 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Senam Lansia Tulang Kuat'), findsNothing);
-      expect(find.text('3 Topik'), findsOneWidget);
+      expect(find.text('Senam Peregangan Pagi Osteo'), findsNothing);
 
-      // Admin adds education item via EducationRepository
-      await EducationRepository().addEducation(
-        const EducationModel(
-          id: 'edu_test_add',
-          title: 'Senam Lansia Tulang Kuat',
-          category: 'Latihan',
-          description: 'Latihan senam ringan teratur untuk fleksibilitas sendi.',
+      // Admin adds video via ExerciseVideoRepository
+      await ExerciseVideoRepository().addVideo(
+        const ExerciseVideoModel(
+          id: 'vid_test_add',
+          title: 'Senam Peregangan Pagi Osteo',
+          youtubeUrl: 'https://youtu.be/test1234567',
+          thumbnailUrl: 'https://img.youtube.com/vi/test1234567/hqdefault.jpg',
+          duration: '08:30',
+          channel: 'Dokter Tulang Indonesia',
         ),
       );
 
@@ -110,12 +86,12 @@ void main() {
       await tester.pump();
 
       // Should immediately appear
-      expect(find.text('Senam Lansia Tulang Kuat'), findsOneWidget);
-      expect(find.text('4 Topik'), findsOneWidget);
+      expect(find.text('Senam Peregangan Pagi Osteo'), findsOneWidget);
+      expect(find.text('Dokter Tulang Indonesia'), findsOneWidget);
     });
 
     testWidgets(
-        'Admin editing an education item immediately reflects changes in EducationPage',
+        'Admin editing an exercise video immediately reflects changes in EducationPage',
         (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -124,28 +100,27 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Latihan Penguatan Tulang'), findsOneWidget);
+      final initialFirst = ExerciseVideoRepository().allVideos.first;
+      expect(find.text(initialFirst.title), findsOneWidget);
 
-      // Admin updates the item
-      await EducationRepository().updateEducation(
-        const EducationModel(
-          id: 'edu_1',
-          title: 'Latihan Penguatan Tulang Diperbarui',
-          category: 'Latihan',
-          description: 'Deskripsi baru setelah diedit admin.',
+      // Admin updates the video
+      await ExerciseVideoRepository().updateVideo(
+        initialFirst.copyWith(
+          title: 'Latihan Kekuatan Tulang (Versi Terbaru 2026)',
+          channel: 'Channel Diperbarui',
         ),
       );
 
       await tester.pump();
 
-      // Should immediately display the updated title & description
-      expect(find.text('Latihan Penguatan Tulang Diperbarui'), findsOneWidget);
-      expect(find.text('Deskripsi baru setelah diedit admin.'), findsOneWidget);
-      expect(find.text('Latihan Penguatan Tulang'), findsNothing);
+      // Should immediately display the updated title & channel
+      expect(find.text('Latihan Kekuatan Tulang (Versi Terbaru 2026)'), findsOneWidget);
+      expect(find.text('Channel Diperbarui'), findsOneWidget);
+      expect(find.text(initialFirst.title), findsNothing);
     });
 
     testWidgets(
-        'Admin deleting an education item immediately removes it from EducationPage',
+        'Admin deleting an exercise video immediately removes it from EducationPage',
         (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -154,17 +129,16 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Rekomendasi Vitamin D'), findsOneWidget);
-      expect(find.text('3 Topik'), findsOneWidget);
+      final videoToDelete = ExerciseVideoRepository().allVideos.last;
+      expect(find.text(videoToDelete.title), findsOneWidget);
 
-      // Admin deletes the vitamin item
-      await EducationRepository().deleteEducation('edu_3');
+      // Admin deletes the video
+      await ExerciseVideoRepository().deleteVideo(videoToDelete.id);
 
       await tester.pump();
 
-      // Should immediately disappear and count should update to 2 Topik
-      expect(find.text('Rekomendasi Vitamin D'), findsNothing);
-      expect(find.text('2 Topik'), findsOneWidget);
+      // Should immediately disappear
+      expect(find.text(videoToDelete.title), findsNothing);
     });
   });
 }

@@ -37,6 +37,8 @@ class EducationRepository extends ChangeNotifier {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _subscription;
   StreamSubscription<User?>? _authSubscription;
   bool _hasSyncedWithFirestore = false;
+  bool _hasCheckedMigration = false;
+  bool _isMigrating = false;
 
   // ===========================================================================
   // GETTERS
@@ -80,6 +82,7 @@ class EducationRepository extends ChangeNotifier {
   void resetForTesting() {
     _initLocalEducations();
     _hasSyncedWithFirestore = false;
+    _hasCheckedMigration = false;
     notifyListeners();
   }
 
@@ -122,20 +125,34 @@ class EducationRepository extends ChangeNotifier {
         debugPrint(
             '[EDUCATION-TRACE] Snapshot diterima dari Firestore koleksi "education": ${snapshot.docs.length} dokumen.');
 
+        // 1. Filter dokumen valid: abaikan dokumen metadata sistem yang berawalan `_meta`
+        final validDocs = snapshot.docs
+            .where((doc) => !doc.id.startsWith('_meta'))
+            .toList();
+
+        // 2. Cek apakah migrasi sudah pernah ditandai di Firestore
+        final hasMetaDoc = snapshot.docs.any((doc) =>
+            doc.id == '_meta_migration' &&
+            (doc.data()['hasMigrated'] == true));
+
+        // 3. Jika belum pernah migrasi atau belum dicek pada sesi ini, lakukan proses migrasi aman
+        if (!hasMetaDoc && !_hasCheckedMigration) {
+          _hasCheckedMigration = true;
+          _migrateInitialDataIfNeeded(snapshot.docs);
+        }
+
+        // 4. Urutkan dokumen valid: terbaru di atas berdasarkan createdAt
+        validDocs.sort((a, b) {
+          final ca = a.data()['createdAt'];
+          final cb = b.data()['createdAt'];
+          if (ca is Timestamp && cb is Timestamp) {
+            return cb.compareTo(ca);
+          }
+          return 0;
+        });
+
         final List<EducationModel> remoteItems = [];
-
-        // Urutkan dokumen: terbaru di atas berdasarkan createdAt
-        final docs = snapshot.docs.toList()
-          ..sort((a, b) {
-            final ca = a.data()['createdAt'];
-            final cb = b.data()['createdAt'];
-            if (ca is Timestamp && cb is Timestamp) {
-              return cb.compareTo(ca);
-            }
-            return 0;
-          });
-
-        for (final doc in docs) {
+        for (final doc in validDocs) {
           remoteItems.add(EducationModel.fromFirestore(doc));
         }
 
@@ -144,7 +161,7 @@ class EducationRepository extends ChangeNotifier {
         notifyListeners();
 
         debugPrint(
-            '[EDUCATION-TRACE] ✅ Cache lokal EducationRepository disinkronkan dengan Firestore (${_educations.length} item).');
+            '[EDUCATION-TRACE] ✅ Cache lokal EducationRepository disinkronkan dengan Firestore (${_educations.length} item aktif).');
       }, onError: (e, stack) {
         debugPrint(
             '[EDUCATION-TRACE] ❌ Error pada Firestore listener koleksi "education": $e');
@@ -153,6 +170,115 @@ class EducationRepository extends ChangeNotifier {
     } catch (e, stack) {
       debugPrint('[EDUCATION-TRACE] ❌ Gagal inisialisasi listener Firestore: $e');
       debugPrint('[EDUCATION-TRACE] Stack trace init: $stack');
+    }
+  }
+
+  /// Memeriksa dan memigrasikan materi dummy lama ke Firestore koleksi `education`
+  /// Dilengkapi dengan pencegahan duplikasi berdasarkan ID dan Judul (case-insensitive)
+  Future<void> _migrateInitialDataIfNeeded(
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> currentDocs) async {
+    if (_isMigrating) return;
+    _isMigrating = true;
+    final ref = _educationRef;
+    if (ref == null) {
+      _isMigrating = false;
+      return;
+    }
+
+    try {
+      debugPrint(
+          '[EDUCATION-TRACE] [MIGRATION] Menjalankan pengecekan duplikasi materi awal...');
+
+      // Ambil seluruh ID dan Judul yang sudah ada di Firestore
+      final existingIds = currentDocs
+          .map((d) => d.id.toLowerCase().trim())
+          .toSet();
+
+      final existingTitles = currentDocs
+          .map((d) => (d.data()['title'] ?? '').toString().toLowerCase().trim())
+          .where((t) => t.isNotEmpty)
+          .toSet();
+
+      final List<EducationModel> itemsToMigrate = [];
+
+      for (final item in initialEducationList) {
+        final idExists = existingIds.contains(item.id.toLowerCase().trim());
+        final titleExists = existingTitles.contains(item.title.toLowerCase().trim());
+
+        if (idExists || titleExists) {
+          debugPrint(
+              '[EDUCATION-TRACE] [MIGRATION] Materi "${item.title}" (ID: ${item.id}) sudah ada di Firestore. Melewati proses seed agar tidak duplikat.');
+        } else {
+          itemsToMigrate.add(item);
+        }
+      }
+
+      final batch = _firestore?.batch();
+      if (batch == null) {
+        _isMigrating = false;
+        return;
+      }
+
+      final now = DateTime.now();
+
+      if (itemsToMigrate.isNotEmpty) {
+        debugPrint(
+            '[EDUCATION-TRACE] [MIGRATION] Menemukan ${itemsToMigrate.length} materi lama yang belum ada di Firestore. Memigrasikan sekarang...');
+
+        for (int i = 0; i < itemsToMigrate.length; i++) {
+          final item = itemsToMigrate[i];
+          final docRef = ref.doc(item.id);
+
+          // Timestamp lampau yang bertingkat agar urutannya konsisten
+          final pastDate = now.subtract(Duration(days: (itemsToMigrate.length - i) * 2));
+
+          batch.set(
+            docRef,
+            {
+              ...item.toMap(),
+              'createdAt': Timestamp.fromDate(pastDate),
+              'updatedAt': Timestamp.fromDate(now),
+            },
+            SetOptions(merge: true),
+          );
+        }
+      } else {
+        debugPrint(
+            '[EDUCATION-TRACE] [MIGRATION] Seluruh materi awal sudah ada di Firestore. Tidak ada data baru yang perlu dimigrasikan.');
+      }
+
+      // Tandai bahwa migrasi awal telah berhasil diselesaikan agar tidak berulang
+      final metaRef = ref.doc('_meta_migration');
+      batch.set(
+        metaRef,
+        {
+          'hasMigrated': true,
+          'migratedAt': FieldValue.serverTimestamp(),
+          'totalInitialSeeded': itemsToMigrate.length,
+        },
+        SetOptions(merge: true),
+      );
+
+      await batch.commit();
+      debugPrint(
+          '[EDUCATION-TRACE] [MIGRATION] ✅ Proses migrasi selesai dan berhasil disimpan ke Firestore!');
+    } catch (e, stack) {
+      debugPrint('[EDUCATION-TRACE] [MIGRATION] ❌ Gagal melakukan migrasi data: $e');
+      debugPrint('[EDUCATION-TRACE] [MIGRATION] Stack trace: $stack');
+    } finally {
+      _isMigrating = false;
+    }
+  }
+
+  /// Memicu migrasi secara eksplisit jika diperlukan
+  Future<void> triggerMigration() async {
+    final ref = _educationRef;
+    if (ref == null) return;
+    try {
+      final snapshot = await ref.get();
+      await _migrateInitialDataIfNeeded(snapshot.docs);
+    } catch (e) {
+      debugPrint('[EDUCATION-TRACE] triggerMigration error: $e');
     }
   }
 

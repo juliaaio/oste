@@ -2,30 +2,39 @@ import 'package:flutter/material.dart';
 import 'package:oste/features/admin/articles/admin_articles_page.dart';
 import 'package:oste/features/admin/chat/admin_doctor_list_page.dart';
 import 'package:oste/features/admin/education/admin_education_page.dart';
-import 'package:oste/features/admin/profile/admin_profile_page.dart';
+import 'package:oste/features/admin/widgets/admin_bottom_navigation_bar.dart';
 import 'package:oste/services/article_repository.dart';
 import 'package:oste/services/article_service.dart';
 import 'package:oste/services/chat_service.dart';
 import 'package:oste/services/doctor_repository.dart';
+import 'package:oste/services/exercise_video_repository.dart';
 import 'package:oste/services/user_service.dart';
 
-/// Palet warna tema Admin Dashboard Osteo sesuai spesifikasi desain & screenshot
-class _AdminDashboardColors {
-  // Primary & Aksen Kuning
+/// Palet warna tema Admin Osteo: Modern, Clean, & Premium
+class _AdminColors {
   static const Color primaryYellow = Color(0xFFF7C948);
-  static const Color softYellowBg = Color(0xFFFFFBEA);
-  static const Color yellowCardBg = Color(0xFFFFF4D2);
-  static const Color yellowBorder = Color(0xFFFEED9F);
-  static const Color navActivePill = Color(0xFFFDE89C);
+  static const Color softButterYellow = Color(0xFFFFF9E5);
+  static const Color amberDark = Color(0xFFD97706);
+  static const Color yellowCardBg = Color(0xFFFFF7D6);
+  static const Color yellowBorder = Color(0xFFFDE68A);
 
-  // Background & Kartu
-  static const Color background = Colors.white;
-  static const Color cardBorder = Color(0xFFF2ECE1);
+  static const Color background = Color(0xFFFAF9F5);
+  static const Color cardSurface = Colors.white;
+  static const Color cardBorder = Color(0xFFF1F5F9);
+  static const Color searchBorder = Color(0xFFE2E8F0);
 
-  // Tipografi & Ikon
-  static const Color textMain = Color(0xFF332011);
-  static const Color textSecondary = Color(0xFF757575);
-  static const Color textDescription = Color(0xFF5A4433);
+  static const Color textMain = Color(0xFF1E293B);
+  static const Color textSecondary = Color(0xFF64748B);
+  static const Color textMuted = Color(0xFF94A3B8);
+
+  static const Color badgeGreen = Color(0xFF16A34A);
+  static const Color badgeGreenBg = Color(0xFFDCFCE7);
+  static const Color badgeBlue = Color(0xFF2563EB);
+  static const Color badgeBlueBg = Color(0xFFDBEAFE);
+  static const Color badgeOrange = Color(0xFFEA580C);
+  static const Color badgeOrangeBg = Color(0xFFFFEDD5);
+  static const Color badgePurple = Color(0xFF7C3AED);
+  static const Color badgePurpleBg = Color(0xFFF3E8FF);
 }
 
 /// Painter logo tulang Osteo miring dengan outline dan fill butter yellow
@@ -45,7 +54,7 @@ class _BoneLogoPainter extends CustomPainter {
 
     canvas.save();
     canvas.translate(w * 0.5, h * 0.5);
-    canvas.rotate(-0.65); // Kemiringan proporsional sesuai logo
+    canvas.rotate(-0.65);
 
     final fillPaint = Paint()
       ..color = fillColor
@@ -89,296 +98,7 @@ class _BoneLogoPainter extends CustomPainter {
       fillColor != oldDelegate.fillColor;
 }
 
-/// Painter ilustrasi laptop dengan logo tulang Osteo bercahaya di layar
-class _AdminLaptopPainter extends CustomPainter {
-  const _AdminLaptopPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    final strokePaint = Paint()
-      ..color = _AdminDashboardColors.textMain
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final screenFillPaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.fill;
-
-    final yellowSparkPaint = Paint()
-      ..color = _AdminDashboardColors.primaryYellow
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round;
-
-    // 1. Percikan sinar/radiance di kiri atas laptop
-    final sparkOrigin = Offset(w * 0.22, h * 0.20);
-    canvas.drawLine(
-      sparkOrigin + const Offset(-6, -4),
-      sparkOrigin + const Offset(-14, -8),
-      yellowSparkPaint,
-    );
-    canvas.drawLine(
-      sparkOrigin + const Offset(-2, -9),
-      sparkOrigin + const Offset(-4, -18),
-      yellowSparkPaint,
-    );
-    canvas.drawLine(
-      sparkOrigin + const Offset(5, -10),
-      sparkOrigin + const Offset(9, -17),
-      yellowSparkPaint,
-    );
-
-    // 2. Layar Laptop
-    final screenLeft = w * 0.22;
-    final screenTop = h * 0.22;
-    final screenRight = w * 0.88;
-    final screenBottom = h * 0.73;
-
-    final screenRRect = RRect.fromRectAndRadius(
-      Rect.fromLTRB(screenLeft, screenTop, screenRight, screenBottom),
-      const Radius.circular(8),
-    );
-
-    canvas.drawRRect(screenRRect, screenFillPaint);
-    canvas.drawRRect(screenRRect, strokePaint);
-
-    // 3. Logo Tulang Osteo di dalam layar
-    final boneCenter = Offset(
-      (screenLeft + screenRight) / 2,
-      (screenTop + screenBottom) / 2,
-    );
-    canvas.save();
-    canvas.translate(boneCenter.dx, boneCenter.dy);
-    canvas.rotate(-0.55);
-
-    final boneYellowPaint = Paint()
-      ..color = _AdminDashboardColors.primaryYellow
-      ..style = PaintingStyle.fill;
-    final boneStrokePaint = Paint()
-      ..color = const Color(0xFFE5A817)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..strokeCap = StrokeCap.round;
-
-    const boneW = 20.0;
-    const boneH = 6.5;
-    const r = 3.2;
-    final shaft = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset.zero, width: boneW, height: boneH),
-      const Radius.circular(boneH / 2),
-    );
-    canvas.drawRRect(shaft, boneYellowPaint);
-    canvas.drawRRect(shaft, boneStrokePaint);
-
-    // Lobus tulang kiri & kanan
-    canvas.drawCircle(const Offset(-boneW / 2, -r * 0.7), r, boneYellowPaint);
-    canvas.drawCircle(const Offset(-boneW / 2, r * 0.7), r, boneYellowPaint);
-    canvas.drawCircle(const Offset(-boneW / 2, -r * 0.7), r, boneStrokePaint);
-    canvas.drawCircle(const Offset(-boneW / 2, r * 0.7), r, boneStrokePaint);
-
-    canvas.drawCircle(const Offset(boneW / 2, -r * 0.7), r, boneYellowPaint);
-    canvas.drawCircle(const Offset(boneW / 2, r * 0.7), r, boneYellowPaint);
-    canvas.drawCircle(const Offset(boneW / 2, -r * 0.7), r, boneStrokePaint);
-    canvas.drawCircle(const Offset(boneW / 2, r * 0.7), r, boneStrokePaint);
-
-    canvas.restore();
-
-    // 4. Base / Keyboard Laptop
-    final baseTop = screenBottom;
-    final baseBottom = h * 0.83;
-    final baseLeft = w * 0.14;
-    final baseRight = w * 0.96;
-
-    final basePath = Path()
-      ..moveTo(screenLeft - 4, baseTop)
-      ..lineTo(baseLeft, baseBottom - 3)
-      ..quadraticBezierTo(baseLeft, baseBottom, baseLeft + 4, baseBottom)
-      ..lineTo(baseRight - 4, baseBottom)
-      ..quadraticBezierTo(baseRight, baseBottom, baseRight, baseBottom - 3)
-      ..lineTo(screenRight + 4, baseTop)
-      ..close();
-
-    canvas.drawPath(basePath, screenFillPaint);
-    canvas.drawPath(basePath, strokePaint);
-
-    // Lekukan bukaan laptop di tengah
-    const notchW = 12.0;
-    final notchPath = Path()
-      ..moveTo((baseLeft + baseRight) / 2 - notchW / 2, baseTop)
-      ..lineTo((baseLeft + baseRight) / 2 - notchW / 4, baseTop + 2.5)
-      ..lineTo((baseLeft + baseRight) / 2 + notchW / 4, baseTop + 2.5)
-      ..lineTo((baseLeft + baseRight) / 2 + notchW / 2, baseTop);
-    canvas.drawPath(notchPath, strokePaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// Painter outline stethoscope sesuai ikon acuan
-class _StethoscopePainter extends CustomPainter {
-  final Color color;
-  final double strokeWidth;
-
-  const _StethoscopePainter({
-    required this.color,
-    this.strokeWidth = 2.0,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final strokePaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final fillPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    final w = size.width;
-    final h = size.height;
-
-    // 1. Eartips di bagian atas
-    final leftTip = Offset(w * 0.26, h * 0.16);
-    final rightTip = Offset(w * 0.74, h * 0.16);
-    canvas.drawCircle(leftTip, strokeWidth * 0.85, fillPaint);
-    canvas.drawCircle(rightTip, strokeWidth * 0.85, fillPaint);
-
-    // 2. Tabung melengkung ke titik temu
-    final path = Path()
-      ..moveTo(leftTip.dx, leftTip.dy)
-      ..quadraticBezierTo(w * 0.22, h * 0.38, w * 0.50, h * 0.44)
-      ..moveTo(rightTip.dx, rightTip.dy)
-      ..quadraticBezierTo(w * 0.78, h * 0.38, w * 0.50, h * 0.44)
-      ..lineTo(w * 0.50, h * 0.62)
-      ..cubicTo(
-        w * 0.50,
-        h * 0.86,
-        w * 0.84,
-        h * 0.86,
-        w * 0.84,
-        h * 0.66,
-      )
-      ..lineTo(w * 0.84, h * 0.52);
-
-    canvas.drawPath(path, strokePaint);
-
-    // 3. Chestpiece / Diaphragm (lingkaran di ujung selang kanan)
-    final chestCenter = Offset(w * 0.84, h * 0.43);
-    canvas.drawCircle(chestCenter, w * 0.12, strokePaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _StethoscopePainter oldDelegate) =>
-      color != oldDelegate.color || strokeWidth != oldDelegate.strokeWidth;
-}
-
-/// Widget ikon Stethoscope outline
-class _StethoscopeIcon extends StatelessWidget {
-  final Color color;
-  final double size;
-  final double strokeWidth;
-
-  const _StethoscopeIcon({
-    this.color = _AdminDashboardColors.textMain,
-    this.size = 24.0,
-    this.strokeWidth = 2.0,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CustomPaint(
-        painter: _StethoscopePainter(color: color, strokeWidth: strokeWidth),
-      ),
-    );
-  }
-}
-
-/// Painter outline dokumen artikel dengan lipatan sudut kanan atas dan garis teks
-class _DocumentIconPainter extends CustomPainter {
-  final Color color;
-  final double strokeWidth;
-
-  const _DocumentIconPainter({
-    required this.color,
-    this.strokeWidth = 2.0,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final strokePaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final w = size.width;
-    final h = size.height;
-
-    final fold = w * 0.28;
-    final left = w * 0.18;
-    final top = h * 0.14;
-    final right = w * 0.82;
-    final bottom = h * 0.86;
-    final radius = w * 0.08;
-
-    // Garis outline dokumen dengan lipatan
-    final path = Path()
-      ..moveTo(left + radius, top)
-      ..lineTo(right - fold, top)
-      ..lineTo(right, top + fold)
-      ..lineTo(right, bottom - radius)
-      ..quadraticBezierTo(right, bottom, right - radius, bottom)
-      ..lineTo(left + radius, bottom)
-      ..quadraticBezierTo(left, bottom, left, bottom - radius)
-      ..lineTo(left, top + radius)
-      ..quadraticBezierTo(left, top, left + radius, top)
-      ..close()
-      ..moveTo(right - fold, top)
-      ..lineTo(right - fold, top + fold)
-      ..lineTo(right, top + fold);
-
-    canvas.drawPath(path, strokePaint);
-
-    // 3 garis artikel
-    final lineStartX = left + w * 0.14;
-    final lineEndX = right - w * 0.14;
-
-    canvas.drawLine(
-      Offset(lineStartX, top + h * 0.34),
-      Offset(lineEndX, top + h * 0.34),
-      strokePaint,
-    );
-    canvas.drawLine(
-      Offset(lineStartX, top + h * 0.48),
-      Offset(lineEndX, top + h * 0.48),
-      strokePaint,
-    );
-    canvas.drawLine(
-      Offset(lineStartX, top + h * 0.62),
-      Offset(lineStartX + (lineEndX - lineStartX) * 0.55, top + h * 0.62),
-      strokePaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _DocumentIconPainter oldDelegate) =>
-      color != oldDelegate.color || strokeWidth != oldDelegate.strokeWidth;
-}
-
-/// Halaman Dashboard Admin Osteo sesuai rancangan visual acuan
+/// Halaman Dashboard Admin Osteo: Modern, Bersih, & Konsisten dengan POV User
 class AdminDashboardPage extends StatefulWidget {
   const AdminDashboardPage({super.key});
 
@@ -392,41 +112,44 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     super.initState();
     final adminUid = UserService().currentUser?.uid ?? 'admin_osteo';
     ChatService().startListeningPatientConversations(adminUid);
-    // Sinkronisasi artikel default ke Firestore jika koleksi masih kosong
     ArticleService().seedDefaultArticlesIfEmpty();
-    // Sinkronisasi dokter default ke Firestore jika koleksi masih kosong
     DoctorRepository().seedDefaultDoctorsIfEmpty();
+    ExerciseVideoRepository().ensureListener();
   }
 
   @override
   Widget build(BuildContext context) {
+    final doctorRepo = DoctorRepository();
+    final articleRepo = ArticleRepository();
+    final videoRepo = ExerciseVideoRepository();
+
     return Scaffold(
-      backgroundColor: _AdminDashboardColors.background,
+      backgroundColor: _AdminColors.background,
       body: Stack(
         children: [
-          // 1. Gradasi halus butter yellow lembut ke putih di latar belakang atas
+          // Background Gradient Halus di Bagian Atas
           Positioned(
             top: 0,
             left: 0,
             right: 0,
-            height: 280,
+            height: 320,
             child: Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
                   colors: [
-                    const Color(0xFFFDEAA8).withValues(alpha: 0.50),
-                    const Color(0xFFFFF8E5).withValues(alpha: 0.25),
-                    Colors.white,
+                    const Color(0xFFFDE68A).withValues(alpha: 0.35),
+                    const Color(0xFFFFF9E5).withValues(alpha: 0.40),
+                    _AdminColors.background,
                   ],
-                  stops: const [0.0, 0.45, 1.0],
+                  stops: const [0.0, 0.50, 1.0],
                 ),
               ),
             ),
           ),
 
-          // 2. Konten utama dashboard (Scrollable & Responsive)
+          // Konten Utama Scrollable
           SafeArea(
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
@@ -436,89 +159,133 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 children: [
                   const SizedBox(height: 16),
 
-                  // A. Header (Logo Osteo, Dashboard Admin, Garis Aksen)
-                  _buildHeader(),
+                  // 1. Header Bar: Logo Osteo & Profil Admin
+                  _buildTopBar(context),
+                  const SizedBox(height: 20),
 
-                  const SizedBox(height: 18),
-
-                  // B. Welcome Card (Halo, Admin! & Ilustrasi Laptop)
-                  _buildWelcomeCard(),
-
-                  const SizedBox(height: 16),
-
-                  // C. Statistik Dashboard (Total Dokter & Total Artikel Aktual)
-                  _buildStatisticsSection(),
-
+                  // 2. Greeting Card Modern & Elegan
+                  _buildGreetingCard(),
                   const SizedBox(height: 22),
 
-                  // D. Menu Pengelolaan (Kelola Dokter, Edukasi, Artikel)
-                  _buildManagementSection(context),
+                  // 3. Ringkasan Statistik Sistem (4 Summary Cards)
+                  _buildSummarySection(doctorRepo, articleRepo, videoRepo),
+                  const SizedBox(height: 26),
 
-                  const SizedBox(height: 24),
+                  // 4. Menu Pengelolaan Utama
+                  _buildManagementSection(context),
+                  const SizedBox(height: 32),
                 ],
               ),
             ),
           ),
         ],
       ),
-      bottomNavigationBar: _buildBottomNavigationBar(context),
+      bottomNavigationBar: const AdminBottomNavigationBar(currentIndex: 0),
     );
   }
 
   // ===========================================================================
-  // A. HEADER: Logo Osteo, Judul Dashboard Admin, Garis Pendek Aksen
+  // 1. TOP BAR: Brand Logo Osteo & Admin Badge
   // ===========================================================================
-  Widget _buildHeader() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildTopBar(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        // Baris Logo Osteo (Tulang miring + Teks Osteo)
         Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(
-              width: 26,
-              height: 26,
-              child: CustomPaint(
-                painter: _BoneLogoPainter(
-                  outlineColor: _AdminDashboardColors.textMain,
-                  fillColor: _AdminDashboardColors.primaryYellow,
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _AdminColors.yellowBorder,
+                  width: 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: _AdminColors.primaryYellow.withValues(alpha: 0.15),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CustomPaint(
+                    painter: _BoneLogoPainter(
+                      outlineColor: _AdminColors.textMain,
+                      fillColor: _AdminColors.primaryYellow,
+                    ),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            const Text(
-              'Osteo',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: _AdminDashboardColors.textMain,
-                letterSpacing: -0.4,
-              ),
+            const SizedBox(width: 10),
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Osteo',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: _AdminColors.textMain,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                Text(
+                  'Portal Manajemen',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: _AdminColors.textSecondary,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
-        const SizedBox(height: 12),
 
-        // Judul Dashboard Admin
-        const Text(
-          'Dashboard Admin',
-          style: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w900,
-            color: _AdminDashboardColors.textMain,
-            letterSpacing: -0.6,
-          ),
-        ),
-        const SizedBox(height: 8),
-
-        // Garis pendek berwarna butter yellow sebagai aksen
+        // Badge Administrator
         Container(
-          width: 55,
-          height: 5,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: _AdminDashboardColors.primaryYellow,
-            borderRadius: BorderRadius.circular(4),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: _AdminColors.cardBorder,
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.verified_user_rounded,
+                size: 15,
+                color: _AdminColors.amberDark,
+              ),
+              SizedBox(width: 5),
+              Text(
+                'Admin',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: _AdminColors.textMain,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -526,71 +293,110 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   // ===========================================================================
-  // B. WELCOME CARD: Halo, Admin! + Ilustrasi Laptop dengan Logo Tulang
+  // 2. GREETING CARD: Sapaan Hangat & Tanggal
   // ===========================================================================
-  Widget _buildWelcomeCard() {
+  Widget _buildGreetingCard() {
+    final now = DateTime.now();
+    final days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    final months = [
+      '', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+    final dateString = '${days[now.weekday % 7]}, ${now.day} ${months[now.month]} ${now.year}';
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 18, 14, 18),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFFFFBEA),
-            Color(0xFFFFF4D2),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(20),
+        color: _AdminColors.yellowCardBg,
+        borderRadius: BorderRadius.circular(26),
         border: Border.all(
-          color: _AdminDashboardColors.yellowBorder.withValues(alpha: 0.8),
+          color: _AdminColors.yellowBorder,
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: _AdminDashboardColors.primaryYellow.withValues(alpha: 0.12),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            color: const Color(0xFFF59E0B).withValues(alpha: 0.09),
+            blurRadius: 18,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
-      child: Row(
+      child: Stack(
         children: [
-          // Teks sapaan & deskripsi
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Halo, Admin!',
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w900,
-                    color: _AdminDashboardColors.textMain,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  'Kelola data dokter, artikel,\ndan konten edukasi\nOsteo di sini.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    color: _AdminDashboardColors.textDescription,
-                    height: 1.35,
-                  ),
-                ),
-              ],
+          // Ornamen Lingkaran Halus di Latar Belakang Kanan
+          Positioned(
+            right: -10,
+            bottom: -15,
+            child: Container(
+              width: 100,
+              height: 100,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.4),
+              ),
             ),
           ),
 
-          // Ilustrasi laptop
-          const SizedBox(
-            width: 110,
-            height: 85,
-            child: CustomPaint(
-              painter: _AdminLaptopPainter(),
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Chip Tanggal Hari Ini
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: _AdminColors.yellowBorder.withValues(alpha: 0.6),
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.calendar_today_rounded,
+                      size: 12,
+                      color: _AdminColors.amberDark,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      dateString,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: _AdminColors.textMain,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Judul Sapaan
+              const Text(
+                'Halo, Administrator! 👋',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  color: _AdminColors.textMain,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              const SizedBox(height: 6),
+
+              // Deskripsi Singkat
+              const Text(
+                'Kelola master data dokter, publikasi artikel kesehatan, dan panduan video olahraga terpadu Osteo.',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF475569),
+                  height: 1.45,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -598,50 +404,87 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   // ===========================================================================
-  // C. STATISTIK DASHBOARD: Total Dokter & Total Artikel (Reaktif Realtime)
+  // 3. SUMMARY CARDS: 4 Kartu Statistik Terpadu
   // ===========================================================================
-  Widget _buildStatisticsSection() {
+  Widget _buildSummarySection(
+    DoctorRepository doctorRepo,
+    ArticleRepository articleRepo,
+    ExerciseVideoRepository videoRepo,
+  ) {
     return AnimatedBuilder(
-      animation: Listenable.merge([
-        DoctorRepository(),
-        ArticleRepository(),
-      ]),
+      animation: Listenable.merge([doctorRepo, articleRepo, videoRepo]),
       builder: (context, _) {
-        final totalDoctors = DoctorRepository().totalCount;
-        final totalArticles = ArticleRepository().totalCount;
+        final totalDoctors = doctorRepo.totalCount;
+        final totalArticles = articleRepo.totalCount;
+        final totalVideos = videoRepo.totalCount;
+        final activeDoctors = doctorRepo.activeCount;
 
-        return Row(
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Kartu Total Dokter
-            Expanded(
-              child: _buildStatCard(
-                icon: const _StethoscopeIcon(
-                  size: 26,
-                  color: _AdminDashboardColors.textMain,
-                  strokeWidth: 2.0,
-                ),
-                label: 'Total Dokter',
-                value: '$totalDoctors',
+            // Label Section
+            const Text(
+              'Ringkasan Data',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: _AdminColors.textMain,
+                letterSpacing: -0.3,
               ),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(height: 12),
 
-            // 2. Kartu Total Artikel
-            Expanded(
-              child: _buildStatCard(
-                icon: const SizedBox(
-                  width: 26,
-                  height: 26,
-                  child: CustomPaint(
-                    painter: _DocumentIconPainter(
-                      color: _AdminDashboardColors.textMain,
-                      strokeWidth: 2.0,
-                    ),
+            // Grid 2x2 Summary Cards
+            Row(
+              children: [
+                Expanded(
+                  child: _buildMetricCard(
+                    title: 'Total Dokter',
+                    value: '$totalDoctors',
+                    subtitle: '$activeDoctors Aktif',
+                    icon: Icons.medical_services_rounded,
+                    iconBg: _AdminColors.badgeBlueBg,
+                    iconColor: _AdminColors.badgeBlue,
                   ),
                 ),
-                label: 'Total Artikel',
-                value: '$totalArticles',
-              ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildMetricCard(
+                    title: 'Artikel Medis',
+                    value: '$totalArticles',
+                    subtitle: 'Terpublikasi',
+                    icon: Icons.menu_book_rounded,
+                    iconBg: _AdminColors.badgeOrangeBg,
+                    iconColor: _AdminColors.badgeOrange,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildMetricCard(
+                    title: 'Video Olahraga',
+                    value: '$totalVideos',
+                    subtitle: 'Panduan Aktif',
+                    icon: Icons.smart_display_rounded,
+                    iconBg: _AdminColors.badgePurpleBg,
+                    iconColor: _AdminColors.badgePurple,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildMetricCard(
+                    title: 'Status Sistem',
+                    value: 'Online',
+                    subtitle: 'Sinkron Cloud',
+                    icon: Icons.cloud_done_rounded,
+                    iconBg: _AdminColors.badgeGreenBg,
+                    iconColor: _AdminColors.badgeGreen,
+                  ),
+                ),
+              ],
             ),
           ],
         );
@@ -649,24 +492,27 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     );
   }
 
-  Widget _buildStatCard({
-    required Widget icon,
-    required String label,
+  Widget _buildMetricCard({
+    required String title,
     required String value,
+    required String subtitle,
+    required IconData icon,
+    required Color iconBg,
+    required Color iconColor,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: _AdminDashboardColors.cardBorder,
+          color: _AdminColors.cardBorder,
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.035),
-            blurRadius: 12,
+            color: const Color(0xFF1E293B).withValues(alpha: 0.035),
+            blurRadius: 14,
             offset: const Offset(0, 4),
           ),
         ],
@@ -674,41 +520,51 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Wadah ikon rounded square kuning lembut
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: _AdminDashboardColors.softYellowBg,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: _AdminDashboardColors.yellowBorder,
-                width: 1.2,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Center(
+                  child: Icon(
+                    icon,
+                    size: 20,
+                    color: iconColor,
+                  ),
+                ),
               ),
-            ),
-            child: Center(child: icon),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: _AdminColors.textSecondary,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
-
-          // Label Statistik
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: _AdminDashboardColors.textMain,
-            ),
-          ),
-          const SizedBox(height: 4),
-
-          // Nilai Angka Aktual
           Text(
             value,
             style: const TextStyle(
-              fontSize: 28,
+              fontSize: 24,
               fontWeight: FontWeight.w900,
-              color: _AdminDashboardColors.textMain,
+              color: _AdminColors.textMain,
               letterSpacing: -0.5,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: _AdminColors.textSecondary,
             ),
           ),
         ],
@@ -717,21 +573,20 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   // ===========================================================================
-  // D. MENU PENGELOLAAN: Kelola Dokter, Kelola Edukasi, Kelola Artikel
+  // 4. MANAGEMENT SECTION: 3 Menu Pengelolaan Utama
   // ===========================================================================
   Widget _buildManagementSection(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Judul Bagian dengan Aksen Garis Kuning Vertikal
         Row(
           children: [
             Container(
-              width: 4.5,
+              width: 4,
               height: 18,
               decoration: BoxDecoration(
-                color: _AdminDashboardColors.primaryYellow,
-                borderRadius: BorderRadius.circular(3),
+                color: _AdminColors.primaryYellow,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
             const SizedBox(width: 8),
@@ -739,8 +594,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               'Menu Pengelolaan',
               style: TextStyle(
                 fontSize: 17,
-                fontWeight: FontWeight.w900,
-                color: _AdminDashboardColors.textMain,
+                fontWeight: FontWeight.bold,
+                color: _AdminColors.textMain,
                 letterSpacing: -0.2,
               ),
             ),
@@ -749,14 +604,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         const SizedBox(height: 14),
 
         // 1. Kelola Dokter
-        _buildMenuActionCard(
-          icon: const _StethoscopeIcon(
-            size: 26,
-            color: _AdminDashboardColors.textMain,
-            strokeWidth: 2.0,
-          ),
+        _buildActionMenuCard(
+          icon: Icons.health_and_safety_rounded,
+          iconBg: const Color(0xFFEFF6FF),
+          iconColor: const Color(0xFF2563EB),
           title: 'Kelola Dokter',
-          description: 'Tambah, ubah, dan hapus data dokter',
+          subtitle: 'Tambah, edit jadwal, biaya konsultasi, dan pantau status aktif',
+          badgeText: 'Konsultasi',
           onTap: () {
             Navigator.push(
               context,
@@ -768,16 +622,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         ),
         const SizedBox(height: 12),
 
-        // 2. Kelola Edukasi
-        _buildMenuActionCard(
-          icon: const Icon(
-            Icons.menu_book_rounded,
-            size: 26,
-            color: _AdminDashboardColors.textMain,
-          ),
-          title: 'Kelola Edukasi',
-          description:
-              'Tambah, ubah, dan hapus materi latihan, nutrisi, dan vitamin',
+        // 2. Kelola Video Olahraga
+        _buildActionMenuCard(
+          icon: Icons.ondemand_video_rounded,
+          iconBg: const Color(0xFFFEF2F2),
+          iconColor: const Color(0xFFDC2626),
+          title: 'Kelola Video Olahraga',
+          subtitle: 'Kurasi video latihan YouTube untuk pencegahan & penguatan tulang',
+          badgeText: 'Edukasi Fisik',
           onTap: () {
             Navigator.push(
               context,
@@ -790,19 +642,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         const SizedBox(height: 12),
 
         // 3. Kelola Artikel
-        _buildMenuActionCard(
-          icon: const SizedBox(
-            width: 26,
-            height: 26,
-            child: CustomPaint(
-              painter: _DocumentIconPainter(
-                color: _AdminDashboardColors.textMain,
-                strokeWidth: 2.0,
-              ),
-            ),
-          ),
-          title: 'Kelola Artikel',
-          description: 'Tambah, ubah, dan hapus artikel',
+        _buildActionMenuCard(
+          icon: Icons.article_rounded,
+          iconBg: const Color(0xFFFFFBEB),
+          iconColor: const Color(0xFFD97706),
+          title: 'Kelola Artikel Kesehatan',
+          subtitle: 'Tulis dan publikasikan artikel medis terkini seputar osteoporosis',
+          badgeText: 'Artikel Medis',
           onTap: () {
             Navigator.push(
               context,
@@ -816,259 +662,130 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     );
   }
 
-  Widget _buildMenuActionCard({
-    required Widget icon,
+  Widget _buildActionMenuCard({
+    required IconData icon,
+    required Color iconBg,
+    required Color iconColor,
     required String title,
-    required String description,
+    required String subtitle,
+    required String badgeText,
     required VoidCallback onTap,
   }) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: _AdminDashboardColors.cardBorder,
+          color: _AdminColors.cardBorder,
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.035),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
+            color: const Color(0xFF1E293B).withValues(alpha: 0.035),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(24),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                // Wadah ikon kotak kuning muda
+                // Wadah Ikon Besar Modern
                 Container(
-                  width: 50,
-                  height: 50,
+                  width: 52,
+                  height: 52,
                   decoration: BoxDecoration(
-                    color: _AdminDashboardColors.yellowCardBg,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: _AdminDashboardColors.yellowBorder,
-                      width: 1.2,
+                    color: iconBg,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      icon,
+                      size: 26,
+                      color: iconColor,
                     ),
                   ),
-                  child: Center(child: icon),
                 ),
                 const SizedBox(width: 14),
 
-                // Judul & Deskripsi Singkat
+                // Judul, Subtitle, & Tag
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: _AdminDashboardColors.textMain,
-                          letterSpacing: -0.2,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: _AdminColors.textMain,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              badgeText,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: _AdminColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 4),
                       Text(
-                        description,
+                        subtitle,
                         style: const TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w400,
-                          color: _AdminDashboardColors.textSecondary,
-                          height: 1.3,
+                          color: _AdminColors.textSecondary,
+                          height: 1.35,
                         ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 10),
 
-                // Ikon Chevron Kanan
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: _AdminDashboardColors.textMain,
-                  size: 24,
+                // Panah Navigasi Minimalis
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Center(
+                    child: Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 13,
+                      color: _AdminColors.textSecondary,
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  // ===========================================================================
-  // E. BOTTOM NAVIGATION BAR: Beranda, Dokter, Edukasi, Artikel, Profil
-  // ===========================================================================
-  Widget _buildBottomNavigationBar(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, -3),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Container(
-          height: 68,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              // 1. Beranda (Menu Aktif dengan Indikator Butter Yellow)
-              _buildBottomNavItem(
-                iconWidget: const Icon(
-                  Icons.home_rounded,
-                  size: 22,
-                  color: _AdminDashboardColors.textMain,
-                ),
-                label: 'Beranda',
-                isActive: true,
-                onTap: () {
-                  // Berada di Beranda
-                },
-              ),
-
-              // 2. Dokter
-              _buildBottomNavItem(
-                iconWidget: const _StethoscopeIcon(
-                  size: 22,
-                  color: _AdminDashboardColors.textMain,
-                  strokeWidth: 1.8,
-                ),
-                label: 'Dokter',
-                isActive: false,
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const AdminDoctorListPage(),
-                    ),
-                  );
-                },
-              ),
-
-              // 3. Edukasi
-              _buildBottomNavItem(
-                iconWidget: const Icon(
-                  Icons.menu_book_outlined,
-                  size: 22,
-                  color: _AdminDashboardColors.textMain,
-                ),
-                label: 'Edukasi',
-                isActive: false,
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const AdminEducationPage(),
-                    ),
-                  );
-                },
-              ),
-
-              // 4. Artikel
-              _buildBottomNavItem(
-                iconWidget: const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CustomPaint(
-                    painter: _DocumentIconPainter(
-                      color: _AdminDashboardColors.textMain,
-                      strokeWidth: 1.8,
-                    ),
-                  ),
-                ),
-                label: 'Artikel',
-                isActive: false,
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const AdminArticlesPage(),
-                    ),
-                  );
-                },
-              ),
-
-              // 5. Profil
-              _buildBottomNavItem(
-                iconWidget: const Icon(
-                  Icons.person_outline_rounded,
-                  size: 22,
-                  color: _AdminDashboardColors.textMain,
-                ),
-                label: 'Profil',
-                isActive: false,
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const AdminProfilePage(),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBottomNavItem({
-    required Widget iconWidget,
-    required String label,
-    required bool isActive,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (isActive)
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                decoration: BoxDecoration(
-                  color: _AdminDashboardColors.navActivePill,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: iconWidget,
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: iconWidget,
-              ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
-                color: _AdminDashboardColors.textMain,
-              ),
-            ),
-          ],
         ),
       ),
     );

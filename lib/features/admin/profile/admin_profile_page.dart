@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:oste/features/admin/articles/add_article_page.dart';
 import 'package:oste/features/admin/articles/admin_articles_page.dart';
 import 'package:oste/features/admin/dashboard/admin_dashboard_page.dart';
+import 'package:oste/features/admin/widgets/admin_bottom_navigation_bar.dart';
 import 'package:oste/features/auth/login/login_page.dart';
 import 'package:oste/features/profile/change_password_page.dart';
 import 'package:oste/features/profile/edit_page.dart';
@@ -100,8 +101,6 @@ class AdminProfilePage extends StatefulWidget {
 }
 
 class _AdminProfilePageState extends State<AdminProfilePage> {
-  final int _currentNavIndex = 3; // Tab Profil aktif
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -224,7 +223,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
           ),
         ],
       ),
-      bottomNavigationBar: _buildBottomNavigationBar(context),
+      bottomNavigationBar: const AdminBottomNavigationBar(currentIndex: 4),
     );
   }
 
@@ -671,127 +670,6 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  // ===========================================================================
-  // 6. Bottom Navigation Bar: Dashboard, Artikel, Tambah, Profil (Aktif)
-  // ===========================================================================
-  Widget _buildBottomNavigationBar(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(
-          top: BorderSide(
-            color: Color(0xFFF1F5F9),
-            width: 1,
-          ),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, -3),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Container(
-          height: 64,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildNavItem(
-                index: 0,
-                icon: Icons.home_rounded,
-                label: 'Dashboard',
-                onTap: () {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const AdminDashboardPage(),
-                    ),
-                  );
-                },
-              ),
-              _buildNavItem(
-                index: 1,
-                icon: Icons.article_rounded,
-                label: 'Artikel',
-                onTap: () {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const AdminArticlesPage(),
-                    ),
-                  );
-                },
-              ),
-              _buildNavItem(
-                index: 2,
-                icon: Icons.add_circle_outline_rounded,
-                label: 'Tambah',
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const AddArticlePage(),
-                    ),
-                  );
-                },
-              ),
-              _buildNavItem(
-                index: 3,
-                icon: Icons.person_rounded,
-                label: 'Profil',
-                onTap: () {
-                  // Sudah di halaman Profil
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem({
-    required int index,
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    final isSelected = _currentNavIndex == index;
-    const activeColor = _ProfileColors.activeNavYellow;
-    const inactiveColor = _ProfileColors.textLight;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 24,
-              color: isSelected ? activeColor : inactiveColor,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? activeColor : inactiveColor,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

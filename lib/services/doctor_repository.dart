@@ -61,6 +61,13 @@ class DoctorRepository extends ChangeNotifier {
     _doctors.addAll(initialDoctorList);
   }
 
+  /// Memastikan listener Firestore aktif untuk sinkronisasi realtime
+  void ensureListener() {
+    if (_subscription == null && _doctorsRef != null) {
+      _initFirestoreListener();
+    }
+  }
+
   /// Mendengarkan perubahan koleksi `doctors` di Firestore secara realtime.
   /// Menjadikan Cloud Firestore sebagai Single Source of Truth mutlak.
   void _initFirestoreListener() {

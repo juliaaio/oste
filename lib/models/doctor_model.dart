@@ -23,6 +23,10 @@ class DoctorModel {
   final List<String> todaySchedule;
   final int consultationFee;
   final String consultationFeeFormatted;
+  final String nomorStr;
+  final String nomorSip;
+  final String jamMulai;
+  final String jamSelesai;
 
   const DoctorModel({
     required this.id,
@@ -57,23 +61,31 @@ class DoctorModel {
       'Jumat'
     ],
     this.isActive = true,
+    String? nomorStr,
+    String? nomorSip,
+    String? jamMulai,
+    String? jamSelesai,
   })  : specialist = specialist ?? speciality ?? 'Sp. Orthopaedi & Traumatologi',
         imageUrl = imageUrl ??
             photo ??
             'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=400&q=80',
-        rating = rating ?? 4.8,
+        rating = rating ?? 4.9,
         isOnline = isOnline ?? false,
         experienceYears = experienceYears ?? experience ?? 8,
-        patientCount = patientCount ?? reviewCount ?? 1000,
-        reviewCount = reviewCount ?? patientCount ?? 1000,
-        hospital = hospital ?? practicePlace ?? 'RS Orthopedi & Traumatologi',
+        patientCount = patientCount ?? reviewCount ?? 120,
+        reviewCount = reviewCount ?? patientCount ?? 120,
+        hospital = hospital ?? practicePlace ?? 'RS. Hayati II',
         biography = biography ??
             about ??
-            'Dokter spesialis ortopedi berpengalaman dalam penanganan kesehatan tulang, sendi, dan pencegahan osteoporosis.',
-        schedules = schedules ?? schedule ?? 'Senin - Jumat, 09:00 - 16:00',
+            'Dokter spesialis orthopedi yang berfokus pada pencegahan, diagnosis, dan penanganan gangguan tulang, termasuk osteoporosis.',
+        schedules = schedules ?? schedule ?? 'Senin - Jumat, 08.00 - 16.00',
         todaySchedule = availableHours ??
             todaySchedule ??
-            const ['09.00', '13.00', '19.00'];
+            const ['08.00', '13.00', '16.00'],
+        nomorStr = nomorStr ?? 'STR/001234/2020',
+        nomorSip = nomorSip ?? 'SIP/445/2020',
+        jamMulai = jamMulai ?? '08.00',
+        jamSelesai = jamSelesai ?? '16.00';
 
   // ===========================================================================
   // ALIAS GETTER UNTUK KONSISTENSI DUA ARAH (ADMIN & PASIEN)
@@ -99,6 +111,23 @@ class DoctorModel {
 
   /// Alias availableHours <-> todaySchedule
   List<String> get availableHours => todaySchedule;
+
+  /// Alias hari_praktik
+  List<String> get hariPraktik => availableDays;
+
+  /// Format jam praktik ringkas (contoh: 08.00 - 16.00)
+  String get jamPraktikFormatted => '$jamMulai - $jamSelesai';
+
+  /// Format ringkasan hari praktik (contoh: Senin - Jumat atau Senin, Rabu, Jumat)
+  String get hariPraktikFormatted {
+    if (availableDays.isEmpty) return 'Senin - Jumat';
+    if (availableDays.length == 5 &&
+        availableDays.contains('Senin') &&
+        availableDays.contains('Jumat')) {
+      return 'Senin - Jumat';
+    }
+    return availableDays.join(', ');
+  }
 
   /// Format tarif konsultasi
   String get feeFormatted => consultationFeeFormatted.isNotEmpty
@@ -136,6 +165,10 @@ class DoctorModel {
     List<String>? availableHours,
     List<String>? availableDays,
     bool? isActive,
+    String? nomorStr,
+    String? nomorSip,
+    String? jamMulai,
+    String? jamSelesai,
   }) {
     return DoctorModel(
       id: id ?? this.id,
@@ -158,73 +191,114 @@ class DoctorModel {
       todaySchedule: availableHours ?? todaySchedule ?? this.todaySchedule,
       availableDays: availableDays ?? this.availableDays,
       isActive: isActive ?? this.isActive,
+      nomorStr: nomorStr ?? this.nomorStr,
+      nomorSip: nomorSip ?? this.nomorSip,
+      jamMulai: jamMulai ?? this.jamMulai,
+      jamSelesai: jamSelesai ?? this.jamSelesai,
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
       'id': id,
+      'nama': name,
       'name': name,
-      'specialist': specialist,
-      'speciality': specialist,
+      'foto': imageUrl,
       'imageUrl': imageUrl,
       'photo': imageUrl,
-      'rating': rating,
-      'isOnline': isOnline,
-      'experienceYears': experienceYears,
-      'experience': experienceYears,
-      'patientCount': patientCount,
-      'reviewCount': reviewCount,
+      'spesialis': specialist,
+      'specialist': specialist,
+      'speciality': specialist,
+      'rumah_sakit': hospital,
       'hospital': hospital,
       'practicePlace': hospital,
+      'pengalaman': experienceYears,
+      'experienceYears': experienceYears,
+      'experience': experienceYears,
+      'nomor_str': nomorStr,
+      'nomorStr': nomorStr,
+      'nomor_sip': nomorSip,
+      'nomorSip': nomorSip,
+      'hari_praktik': availableDays,
+      'availableDays': availableDays,
+      'jam_mulai': jamMulai,
+      'jamMulai': jamMulai,
+      'jam_selesai': jamSelesai,
+      'jamSelesai': jamSelesai,
+      'deskripsi': biography,
       'biography': biography,
       'about': biography,
-      'email': email,
-      'phone': phone,
-      'consultationFee': consultationFee,
-      'consultationFeeFormatted': consultationFeeFormatted,
       'schedules': schedules,
       'schedule': schedules,
       'todaySchedule': todaySchedule,
       'availableHours': todaySchedule,
-      'availableDays': availableDays,
+      'rating': rating,
+      'isOnline': isOnline,
+      'patientCount': patientCount,
+      'reviewCount': reviewCount,
+      'email': email,
+      'phone': phone,
+      'consultationFee': consultationFee,
+      'consultationFeeFormatted': consultationFeeFormatted,
       'isActive': isActive,
     };
   }
 
   factory DoctorModel.fromMap(String id, Map<String, dynamic> map) {
+    final days = (map['hari_praktik'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        (map['availableDays'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        const ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+
+    final jMulai = (map['jam_mulai'] as String? ??
+            map['jamMulai'] as String? ??
+            '08.00')
+        .trim();
+    final jSelesai = (map['jam_selesai'] as String? ??
+            map['jamSelesai'] as String? ??
+            '16.00')
+        .trim();
+
     return DoctorModel(
       id: id,
-      name: (map['name'] as String? ?? '').trim(),
-      specialist: (map['specialist'] as String? ??
+      name: (map['nama'] as String? ?? map['name'] as String? ?? '').trim(),
+      specialist: (map['spesialis'] as String? ??
+              map['specialist'] as String? ??
               map['speciality'] as String? ??
               'Sp. Orthopaedi & Traumatologi')
           .trim(),
-      imageUrl: (map['imageUrl'] as String? ??
+      imageUrl: (map['foto'] as String? ??
+              map['imageUrl'] as String? ??
               map['photo'] as String? ??
               'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=400&q=80')
           .trim(),
-      rating: (map['rating'] as num?)?.toDouble() ?? 4.8,
+      rating: (map['rating'] as num?)?.toDouble() ?? 4.9,
       isOnline: map['isOnline'] as bool? ?? false,
-      experienceYears: (map['experienceYears'] as num? ??
+      experienceYears: (map['pengalaman'] as num? ??
+              map['experienceYears'] as num? ??
               map['experience'] as num? ??
-              8)
+              10)
           .toInt(),
       patientCount: (map['patientCount'] as num? ??
               map['reviewCount'] as num? ??
-              1000)
+              120)
           .toInt(),
       reviewCount: (map['reviewCount'] as num? ??
               map['patientCount'] as num? ??
-              1000)
+              120)
           .toInt(),
-      hospital: (map['hospital'] as String? ??
+      hospital: (map['rumah_sakit'] as String? ??
+              map['hospital'] as String? ??
               map['practicePlace'] as String? ??
-              'RS Orthopedi & Traumatologi')
+              'RS. Hayati II')
           .trim(),
-      biography: (map['biography'] as String? ??
+      biography: (map['deskripsi'] as String? ??
+              map['biography'] as String? ??
               map['about'] as String? ??
-              'Dokter spesialis ortopedi berpengalaman dalam penanganan kesehatan tulang, sendi, dan pencegahan osteoporosis.')
+              'Dokter spesialis orthopedi yang berfokus pada pencegahan, diagnosis, dan penanganan gangguan tulang, termasuk osteoporosis.')
           .trim(),
       email: (map['email'] as String? ?? '').trim(),
       phone: (map['phone'] as String? ?? '').trim(),
@@ -233,7 +307,7 @@ class DoctorModel {
           (map['consultationFeeFormatted'] as String? ?? 'Rp 50.000').trim(),
       schedules: (map['schedules'] as String? ??
               map['schedule'] as String? ??
-              'Senin - Jumat, 09:00 - 16:00')
+              '${days.join(', ')}, $jMulai - $jSelesai')
           .trim(),
       todaySchedule: (map['todaySchedule'] as List<dynamic>?)
               ?.map((e) => e.toString())
@@ -241,12 +315,19 @@ class DoctorModel {
           (map['availableHours'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
-          const ['09.00', '13.00', '19.00'],
-      availableDays: (map['availableDays'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          const ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'],
+          const ['08.00', '13.00', '16.00'],
+      availableDays: days,
       isActive: map['isActive'] as bool? ?? true,
+      nomorStr: (map['nomor_str'] as String? ??
+              map['nomorStr'] as String? ??
+              'STR/001234/2020')
+          .trim(),
+      nomorSip: (map['nomor_sip'] as String? ??
+              map['nomorSip'] as String? ??
+              'SIP/445/2020')
+          .trim(),
+      jamMulai: jMulai,
+      jamSelesai: jSelesai,
     );
   }
 

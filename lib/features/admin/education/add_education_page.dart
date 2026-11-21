@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../../models/education_model.dart';
-import '../../../services/education_repository.dart';
+import '../../../models/exercise_video_model.dart';
+import '../../../services/exercise_video_repository.dart';
+import '../widgets/admin_bottom_navigation_bar.dart';
 
-/// Palet warna tema Tambah Edukasi sesuai identitas visual Osteo
-class _AddEducationColors {
+/// Palet warna tema Tambah Video Olahraga sesuai identitas visual Osteo
+class _AddVideoColors {
   static const Color primaryYellow = Color(0xFFF7C948);
   static const Color softYellowBg = Color(0xFFFFFBEA);
   static const Color yellowBorder = Color(0xFFFEED9F);
@@ -12,17 +13,9 @@ class _AddEducationColors {
   static const Color textMain = Color(0xFF332011);
   static const Color textSecondary = Color(0xFF6B635B);
   static const Color textMuted = Color(0xFF8A827A);
-
-  // Kategori
-  static const Color latihanBg = Color(0xFFE0F2FE);
-  static const Color latihanText = Color(0xFF0284C7);
-  static const Color nutrisiBg = Color(0xFFFEF3C7);
-  static const Color nutrisiText = Color(0xFFD97706);
-  static const Color vitaminBg = Color(0xFFF3E8FF);
-  static const Color vitaminText = Color(0xFF9333EA);
 }
 
-/// Halaman Tambah Edukasi untuk POV Admin
+/// Halaman Tambah Video Olahraga untuk POV Admin
 class AddEducationPage extends StatefulWidget {
   const AddEducationPage({super.key});
 
@@ -34,23 +27,20 @@ class _AddEducationPageState extends State<AddEducationPage> {
   final _formKey = GlobalKey<FormState>();
 
   final _titleController = TextEditingController();
-  final _imageUrlController = TextEditingController();
-  final _descriptionController = TextEditingController();
-  final _contentController = TextEditingController();
-  final _authorController = TextEditingController(text: 'Tim Medis Osteo');
+  final _youtubeUrlController = TextEditingController();
+  final _thumbnailUrlController = TextEditingController();
+  final _durationController = TextEditingController(text: '10:00');
+  final _channelController = TextEditingController(text: 'Osteo Fit');
 
-  String _selectedCategory = 'Latihan';
   bool _isLoading = false;
-
-  final List<String> _categories = ['Latihan', 'Nutrisi', 'Vitamin'];
 
   @override
   void dispose() {
     _titleController.dispose();
-    _imageUrlController.dispose();
-    _descriptionController.dispose();
-    _contentController.dispose();
-    _authorController.dispose();
+    _youtubeUrlController.dispose();
+    _thumbnailUrlController.dispose();
+    _durationController.dispose();
+    _channelController.dispose();
     super.dispose();
   }
 
@@ -60,36 +50,33 @@ class _AddEducationPageState extends State<AddEducationPage> {
     setState(() => _isLoading = true);
 
     try {
-      final defaultImage = _selectedCategory == 'Latihan'
-          ? 'assets/images/bone_peak_exercise.png'
-          : (_selectedCategory == 'Nutrisi'
-              ? 'assets/images/calcium_rich_foods.png'
-              : 'assets/images/sun_vitamin_d_bone.png');
+      final youtube = _youtubeUrlController.text.trim();
+      var thumbnail = _thumbnailUrlController.text.trim();
 
-      final newEdu = EducationModel(
-        id: 'edu_${DateTime.now().millisecondsSinceEpoch}',
+      // Jika thumbnail dikosongkan, otomatis ekstrak dari YouTube URL
+      if (thumbnail.isEmpty && youtube.isNotEmpty) {
+        thumbnail = ExerciseVideoModel.extractYoutubeThumbnail(youtube);
+      }
+
+      final newVideo = ExerciseVideoModel(
+        id: 'vid_${DateTime.now().millisecondsSinceEpoch}',
         title: _titleController.text.trim(),
-        category: _selectedCategory,
-        imageUrl: _imageUrlController.text.trim().isNotEmpty
-            ? _imageUrlController.text.trim()
-            : defaultImage,
-        description: _descriptionController.text.trim(),
-        content: _contentController.text.trim(),
-        author: _authorController.text.trim().isNotEmpty
-            ? _authorController.text.trim()
-            : 'Tim Medis Osteo',
+        youtubeUrl: youtube,
+        thumbnailUrl: thumbnail,
+        duration: _durationController.text.trim().isNotEmpty
+            ? _durationController.text.trim()
+            : '10:00',
+        channel: _channelController.text.trim().isNotEmpty
+            ? _channelController.text.trim()
+            : 'Osteo Fit',
       );
 
-      print("=== MULAI SIMPAN EDUKASI ===");
-
-await EducationRepository().addEducation(newEdu);
-
-print("=== SELESAI SIMPAN EDUKASI ===");
+      await ExerciseVideoRepository().addVideo(newVideo);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Materi edukasi berhasil ditambahkan.'),
+          content: Text('Video olahraga berhasil ditambahkan.'),
           backgroundColor: Color(0xFF16A34A),
         ),
       );
@@ -98,7 +85,7 @@ print("=== SELESAI SIMPAN EDUKASI ===");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal menambahkan edukasi: $e'),
+          content: Text('Gagal menambahkan video: $e'),
           backgroundColor: const Color(0xFFE11D48),
         ),
       );
@@ -110,7 +97,7 @@ print("=== SELESAI SIMPAN EDUKASI ===");
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _AddEducationColors.background,
+      backgroundColor: _AddVideoColors.background,
       body: Stack(
         children: [
           // Latar belakang gradasi butter yellow di kanan atas
@@ -138,7 +125,7 @@ print("=== SELESAI SIMPAN EDUKASI ===");
           SafeArea(
             child: Column(
               children: [
-                // Header dengan tombol kembali & judul Tambah Edukasi
+                // Header dengan tombol kembali & judul
                 Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -150,211 +137,178 @@ print("=== SELESAI SIMPAN EDUKASI ===");
                         child: const Padding(
                           padding: EdgeInsets.all(6),
                           child: Icon(
-                            Icons.chevron_left_rounded,
-                            size: 28,
-                            color: _AddEducationColors.textMain,
+                            Icons.arrow_back_rounded,
+                            size: 24,
+                            color: _AddVideoColors.textMain,
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       const Text(
-                        'Tambah Edukasi',
+                        'Tambah Video Olahraga',
                         style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          color: _AddEducationColors.textMain,
-                          letterSpacing: -0.4,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: _AddVideoColors.textMain,
+                          letterSpacing: -0.3,
                         ),
                       ),
                     ],
                   ),
                 ),
 
-                // Form Scrollable
+                // Form Input Video
                 Expanded(
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 8),
+                        horizontal: 20, vertical: 12),
                     child: Form(
                       key: _formKey,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Judul Materi Edukasi
-                          _buildFieldLabel('Judul Materi Edukasi *'),
+                          // Judul Video
+                          _buildFieldLabel('Judul Video Olahraga *'),
                           const SizedBox(height: 6),
                           TextFormField(
                             controller: _titleController,
                             style: const TextStyle(
                               fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: _AddEducationColors.textMain,
+                              fontWeight: FontWeight.w600,
                             ),
                             decoration: _inputDecoration(
-                              hintText: 'Contoh: Latihan Penguatan Tulang',
-                              prefixIcon: Icons.menu_book_rounded,
+                              hintText:
+                                  'Contoh: Latihan Penguatan Tulang & Pencegahan Osteoporosis',
+                              prefixIcon: Icons.fitness_center_rounded,
                             ),
                             validator: (val) {
                               if (val == null || val.trim().isEmpty) {
-                                return 'Judul edukasi wajib diisi';
+                                return 'Judul video wajib diisi';
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 16),
 
-                          // Pilihan Kategori (Latihan, Nutrisi, Vitamin)
-                          _buildFieldLabel('Kategori Edukasi *'),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: _categories.map((cat) {
-                              final isSelected = _selectedCategory == cat;
-                              Color chipBg;
-                              Color chipText;
-
-                              if (cat == 'Latihan') {
-                                chipBg = _AddEducationColors.latihanBg;
-                                chipText = _AddEducationColors.latihanText;
-                              } else if (cat == 'Nutrisi') {
-                                chipBg = _AddEducationColors.nutrisiBg;
-                                chipText = _AddEducationColors.nutrisiText;
-                              } else {
-                                chipBg = _AddEducationColors.vitaminBg;
-                                chipText = _AddEducationColors.vitaminText;
-                              }
-
-                              return Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 4),
-                                  child: InkWell(
-                                    onTap: () {
-                                      setState(() {
-                                        _selectedCategory = cat;
-                                      });
-                                    },
-                                    borderRadius: BorderRadius.circular(14),
-                                    child: Container(
-                                      height: 42,
-                                      decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? _AddEducationColors.primaryYellow
-                                            : chipBg.withValues(alpha: 0.6),
-                                        borderRadius:
-                                            BorderRadius.circular(14),
-                                        border: Border.all(
-                                          color: isSelected
-                                              ? _AddEducationColors.primaryYellow
-                                              : Colors.transparent,
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          cat,
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: isSelected
-                                                ? FontWeight.w900
-                                                : FontWeight.w700,
-                                            color: isSelected
-                                                ? _AddEducationColors.textMain
-                                                : chipText,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                          const SizedBox(height: 16),
-
-                          // URL Thumbnail / Foto
-                          _buildFieldLabel('URL Thumbnail / Gambar'),
+                          // URL YouTube
+                          _buildFieldLabel('URL Video YouTube *'),
                           const SizedBox(height: 6),
                           TextFormField(
-                            controller: _imageUrlController,
+                            controller: _youtubeUrlController,
                             style: const TextStyle(fontSize: 13),
                             decoration: _inputDecoration(
                               hintText:
-                                  'https://... (kosongkan untuk gambar default)',
+                                  'https://youtu.be/... atau https://www.youtube.com/watch?v=...',
+                              prefixIcon: Icons.play_circle_outline_rounded,
+                            ),
+                            validator: (val) {
+                              if (val == null || val.trim().isEmpty) {
+                                return 'URL YouTube wajib diisi';
+                              }
+                              if (!val.trim().contains('youtu')) {
+                                return 'Masukkan URL YouTube yang valid';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+
+                          // URL Thumbnail (Opsional)
+                          _buildFieldLabel('URL Thumbnail (Opsional)'),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Kosongkan jika ingin mengambil thumbnail otomatis dari YouTube',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: _AddVideoColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          TextFormField(
+                            controller: _thumbnailUrlController,
+                            style: const TextStyle(fontSize: 13),
+                            decoration: _inputDecoration(
+                              hintText:
+                                  'https://img.youtube.com/vi/... (opsional)',
                               prefixIcon: Icons.image_outlined,
                             ),
                           ),
                           const SizedBox(height: 16),
 
-                          // Deskripsi Singkat
-                          _buildFieldLabel('Deskripsi Singkat *'),
-                          const SizedBox(height: 6),
-                          TextFormField(
-                            controller: _descriptionController,
-                            maxLines: 2,
-                            style: const TextStyle(fontSize: 13.5, height: 1.35),
-                            decoration: _inputDecoration(
-                              hintText:
-                                  'Penjelasan ringkas tentang materi edukasi...',
-                              prefixIcon: Icons.description_outlined,
-                            ),
-                            validator: (val) {
-                              if (val == null || val.trim().isEmpty) {
-                                return 'Deskripsi singkat wajib diisi';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 16),
+                          // Durasi & Nama Channel (Row 2 kolom)
+                          Row(
+                            children: [
+                              // Durasi Video
+                              Expanded(
+                                flex: 45,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    _buildFieldLabel('Durasi *'),
+                                    const SizedBox(height: 6),
+                                    TextFormField(
+                                      controller: _durationController,
+                                      style: const TextStyle(fontSize: 13),
+                                      decoration: _inputDecoration(
+                                        hintText: 'Misal: 15:40',
+                                        prefixIcon: Icons.access_time_rounded,
+                                      ),
+                                      validator: (val) {
+                                        if (val == null || val.trim().isEmpty) {
+                                          return 'Wajib diisi';
+                                        }
+                                        return null;
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
 
-                          // Konten Edukasi Lengkap
-                          _buildFieldLabel('Konten Materi Lengkap *'),
-                          const SizedBox(height: 6),
-                          TextFormField(
-                            controller: _contentController,
-                            maxLines: 5,
-                            style: const TextStyle(fontSize: 13.5, height: 1.45),
-                            decoration: _inputDecoration(
-                              hintText:
-                                  'Tuliskan isi materi, langkah latihan, atau panduan nutrisi...',
-                              prefixIcon: Icons.article_outlined,
-                            ),
-                            validator: (val) {
-                              if (val == null || val.trim().isEmpty) {
-                                return 'Konten materi lengkap wajib diisi';
-                              }
-                              return null;
-                            },
+                              // Nama Channel
+                              Expanded(
+                                flex: 55,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    _buildFieldLabel('Nama Channel *'),
+                                    const SizedBox(height: 6),
+                                    TextFormField(
+                                      controller: _channelController,
+                                      style: const TextStyle(fontSize: 13),
+                                      decoration: _inputDecoration(
+                                        hintText: 'Misal: Osteo Fit Official',
+                                        prefixIcon: Icons.smart_display_rounded,
+                                      ),
+                                      validator: (val) {
+                                        if (val == null || val.trim().isEmpty) {
+                                          return 'Wajib diisi';
+                                        }
+                                        return null;
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 28),
 
-                          // Penulis / Tim Medis
-                          _buildFieldLabel('Penulis / Sumber Medis'),
-                          const SizedBox(height: 6),
-                          TextFormField(
-                            controller: _authorController,
-                            style: const TextStyle(fontSize: 13.5),
-                            decoration: _inputDecoration(
-                              hintText: 'Contoh: Tim Medis Osteo',
-                              prefixIcon: Icons.verified_user_outlined,
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-
-                          // Tombol Simpan Edukasi
+                          // Tombol Simpan
                           SizedBox(
                             width: double.infinity,
-                            height: 48,
+                            height: 52,
                             child: ElevatedButton(
                               onPressed: _isLoading ? null : _handleSave,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor:
-                                    _AddEducationColors.primaryYellow,
-                                foregroundColor:
-                                    _AddEducationColors.textMain,
+                                backgroundColor: _AddVideoColors.primaryYellow,
+                                foregroundColor: _AddVideoColors.textMain,
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
+                                  borderRadius: BorderRadius.circular(16),
                                 ),
                               ),
                               child: _isLoading
@@ -363,18 +317,25 @@ print("=== SELESAI SIMPAN EDUKASI ===");
                                       height: 22,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2.2,
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                          _AddEducationColors.textMain,
-                                        ),
+                                        color: _AddVideoColors.textMain,
                                       ),
                                     )
-                                  : const Text(
-                                      'Simpan Edukasi',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w800,
-                                      ),
+                                  : const Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.check_circle_outline_rounded,
+                                            size: 20),
+                                        SizedBox(width: 8),
+                                        Text(
+                                          'Simpan Video Olahraga',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: -0.2,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                             ),
                           ),
@@ -389,16 +350,17 @@ print("=== SELESAI SIMPAN EDUKASI ===");
           ),
         ],
       ),
+      bottomNavigationBar: const AdminBottomNavigationBar(currentIndex: 2),
     );
   }
 
-  Widget _buildFieldLabel(String text) {
+  Widget _buildFieldLabel(String label) {
     return Text(
-      text,
+      label,
       style: const TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w700,
-        color: _AddEducationColors.textMain,
+        color: _AddVideoColors.textMain,
       ),
     );
   }
@@ -410,41 +372,45 @@ print("=== SELESAI SIMPAN EDUKASI ===");
     return InputDecoration(
       hintText: hintText,
       hintStyle: const TextStyle(
-        color: _AddEducationColors.textMuted,
         fontSize: 13,
-        fontWeight: FontWeight.w400,
+        color: _AddVideoColors.textMuted,
       ),
       prefixIcon: Icon(
         prefixIcon,
-        color: _AddEducationColors.textSecondary,
+        color: _AddVideoColors.textSecondary,
         size: 20,
       ),
       filled: true,
       fillColor: Colors.white,
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(
-          color: _AddEducationColors.cardBorder,
-          width: 1.1,
-        ),
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(
-          color: _AddEducationColors.cardBorder,
-          width: 1.1,
+          color: Color(0xFFE2E8F0),
+          width: 1.2,
         ),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(
-          color: _AddEducationColors.primaryYellow,
-          width: 1.5,
+          color: _AddVideoColors.primaryYellow,
+          width: 1.8,
+        ),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(
+          color: Color(0xFFEF4444),
+          width: 1.2,
+        ),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(
+          color: Color(0xFFEF4444),
+          width: 1.6,
         ),
       ),
     );
   }
 }
-

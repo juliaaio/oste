@@ -173,5 +173,15 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAuthenticated();
     }
+
+    // -------------------------------------------------------------------------
+    // 11. Koleksi Video Olahraga (exercise_videos)
+    // -------------------------------------------------------------------------
+    // - Video olahraga dapat dibaca publik/seluruh pengguna aplikasi.
+    // - Admin dan pengguna terautentikasi dapat menulis/mengelola video olahraga.
+    match /exercise_videos/{videoId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
   }
 }

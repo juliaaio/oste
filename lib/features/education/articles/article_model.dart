@@ -32,11 +32,15 @@ class ArticleModel {
     this.status = 'Dipublikasikan',
     String? imageAsset,
     String? heroAssetPath,
-    this.description = '',
+    String? imageUrl,
+    String? heroImage,
+    String? description,
+    String? shortDescription,
     String content = '',
     this.source = 'Osteo Admin',
     this.url = '',
     String? thumbnailUrl,
+    String? thumbnail,
     this.videoUrl,
     this.videoBadgeText = 'Tonton Video',
     this.bannerBottomText,
@@ -47,9 +51,12 @@ class ArticleModel {
   })  : category = category ?? appBarTitle ?? 'Edukasi Tulang',
         imageAsset = imageAsset ??
             heroAssetPath ??
+            imageUrl ??
+            heroImage ??
             'assets/images/osteoporosis_hero.jpg',
+        description = description ?? shortDescription ?? '',
         _content = content,
-        _thumbnailUrl = thumbnailUrl,
+        _thumbnailUrl = thumbnailUrl ?? thumbnail,
         _sourceActionLabel = sourceActionLabel,
         _sourceColor = sourceColor,
         _sourceInitial = sourceInitial;
@@ -57,6 +64,15 @@ class ArticleModel {
   // ===========================================================================
   // GETTER UNTUK KOMPATIBILITAS TAMPILAN PASIEN & ADMIN
   // ===========================================================================
+
+  /// Getter kompatibilitas untuk deskripsi singkat artikel
+  String get shortDescription =>
+      description.isNotEmpty ? description : content;
+
+  /// Getter kompatibilitas untuk gambar artikel
+  String get imageUrl => imageAsset;
+  String get heroImage => imageAsset;
+  String get thumbnail => thumbnailUrl;
 
   /// Judul yang tampil pada AppBar di halaman detail artikel
   String get appBarTitle =>
@@ -179,6 +195,7 @@ class ArticleModel {
       'content': content,
       'source': source,
       'url': url,
+      'articleUrl': url,
     };
   }
 
@@ -189,7 +206,10 @@ class ArticleModel {
   }) {
     final title = (map['title'] as String? ?? '').trim();
     final rawContent = (map['content'] as String? ?? '').trim();
-    final desc = (map['description'] as String? ?? rawContent).trim();
+    final desc = (map['description'] as String? ??
+            map['shortDescription'] as String? ??
+            rawContent)
+        .trim();
 
     List<ArticleSection> parsedSections;
     if (fallbackSections != null && fallbackSections.isNotEmpty) {
@@ -213,6 +233,8 @@ class ArticleModel {
 
     final image = (map['imageAsset'] as String? ??
             map['heroAssetPath'] as String? ??
+            map['imageUrl'] as String? ??
+            map['heroImage'] as String? ??
             'assets/images/osteoporosis_hero.jpg')
         .trim();
 
@@ -230,7 +252,7 @@ class ArticleModel {
       description: desc,
       content: rawContent,
       source: (map['source'] as String? ?? 'Osteo Admin').trim(),
-      url: (map['url'] as String? ?? '').trim(),
+      url: (map['articleUrl'] as String? ?? map['url'] as String? ?? '').trim(),
       sections: parsedSections,
     );
   }
