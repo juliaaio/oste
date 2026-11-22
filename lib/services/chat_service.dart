@@ -146,14 +146,35 @@ class ConversationSummary {
         (pName.toLowerCase().contains('admin')) ||
         (data['patientId']?.toString().toLowerCase().contains('admin') ?? false);
 
-    final rawStatus = data['consultationStatus']?.toString().toLowerCase().trim() ?? '';
+    // Ambil status tersimpan dari Firestore sebagai SOURCE OF TRUTH MUTLAK
+    // Mendukung key 'consultationStatus', 'status', dan 'consultation_status'
+    final rawStatus = (data['consultationStatus'] ??
+            data['status'] ??
+            data['consultation_status'])
+        ?.toString()
+        .toLowerCase()
+        .trim() ??
+        '';
+
     String consultationStatus;
-    if (rawStatus == 'completed') {
+    if (rawStatus == 'completed' || rawStatus == 'selesai') {
       consultationStatus = 'completed';
-    } else if (docUnread > 0 && !isDocRead) {
+    } else if (rawStatus == 'active' || rawStatus == 'aktif') {
+      consultationStatus = 'active';
+    } else if (rawStatus == 'unread' || rawStatus == 'belum dibaca') {
       consultationStatus = 'unread';
     } else {
-      consultationStatus = 'active';
+      // SOURCE OF TRUTH: Tidak menghitung ulang status berdasarkan isi pesan.
+      // Dokumen yang belum memiliki status secara default adalah 'unread'.
+      consultationStatus = 'unread';
+      // Simpan permanen ke dokumen Firestore agar field status terisi secara permanen
+      try {
+        doc.reference.set({
+          'consultationStatus': 'unread',
+          'status': 'unread',
+          'consultation_status': 'unread',
+        }, SetOptions(merge: true)).catchError((_) {});
+      } catch (_) {}
     }
 
     return ConversationSummary(
@@ -381,10 +402,13 @@ class ChatService extends ChangeNotifier {
     _doctorConversationsSubscriptions.clear();
   }
 
-  /// Total pesan belum dibaca di semua percakapan dokter (untuk badge dokter)
+  /// Jumlah chat yang perlu ditangani dokter: status 'unread' atau 'active'
+  /// Digunakan untuk badge bottom navigation bar
   int get totalUnreadCount => _conversations
-      .where((c) => !isDummyConversation(c.chatId, c.patientName))
-      .fold(0, (total, c) => total + c.unreadCountDoctor);
+      .where((c) =>
+          !isDummyConversation(c.chatId, c.patientName) &&
+          (c.consultationStatus == 'unread' || c.consultationStatus == 'active'))
+      .length;
 
   /// Tandai percakapan sebagai sudah dibaca oleh dokter.
   ///
@@ -392,21 +416,13 @@ class ChatService extends ChangeNotifier {
   /// serta menandai pesan yang belum dibaca dari pasien sebagai dibaca (isRead = true).
   Future<void> markConversationAsRead(String chatId) async {
     final idx = _conversations.indexWhere((c) => c.chatId == chatId);
-    String targetStatus = 'active';
     if (idx >= 0) {
-      final currentStatus = _conversations[idx].consultationStatus;
-      // Jika statusnya sudah 'completed', jangan ubah menjadi 'active'
-      // saat dokter hanya membuka untuk melihat riwayat percakapan
-      if (currentStatus == 'completed') {
-        targetStatus = 'completed';
-      } else {
-        targetStatus = 'active';
-      }
-
+      // HANYA reset counter unread dokter.
+      // JANGAN ubah consultationStatus di sini! Status disimpan permanen di Firestore
+      // dan hanya berpindah status saat aksi dokter (balas pesan -> active, selesaikan -> completed).
       _conversations[idx] = _conversations[idx].copyWith(
         unreadCount: 0,
         unreadCountDoctor: 0,
-        consultationStatus: targetStatus,
       );
       notifyListeners();
     }
@@ -432,14 +448,13 @@ class ChatService extends ChangeNotifier {
       final chatDocRef =
           FirebaseFirestore.instance.collection('chats').doc(chatId);
 
+      // PENTING: Hanya update counter unread & isRead.
+      // consultationStatus / status TIDAK disentuh agar status permanen di Firestore tidak tereset.
       final Map<String, dynamic> updateData = {
         'unreadCount': 0,
         'unreadCountDoctor': 0,
         'isRead': true,
       };
-      if (targetStatus == 'active') {
-        updateData['consultationStatus'] = 'active';
-      }
 
       await chatDocRef.set(updateData, SetOptions(merge: true));
 
@@ -808,9 +823,7 @@ class ChatService extends ChangeNotifier {
       final existing = _conversations[idxDoc];
       // Determine new consultationStatus
       final String newStatus = isFromDoctor
-          ? (existing.consultationStatus == 'completed'
-              ? 'active'
-              : existing.consultationStatus)
+          ? 'active'
           : (existing.consultationStatus == 'completed'
               ? 'unread'
               : existing.consultationStatus);
@@ -860,9 +873,7 @@ class ChatService extends ChangeNotifier {
     if (idxPat >= 0) {
       final existing = _patientConversations[idxPat];
       final String newStatus = isFromDoctor
-          ? (existing.consultationStatus == 'completed'
-              ? 'active'
-              : existing.consultationStatus)
+          ? 'active'
           : (existing.consultationStatus == 'completed'
               ? 'unread'
               : existing.consultationStatus);
@@ -935,15 +946,50 @@ class ChatService extends ChangeNotifier {
       // - Pasien mengirim pesan pada chat 'active' -> tetap 'active'
       // - Pasien mengirim pesan pada chat baru -> 'unread'
       // - Dokter mengirim pesan -> selalu 'active'
-      final String firestoreStatus = isFromDoctor
-          ? 'active'
-          : (existingStatusBeforeUpdate == 'completed'
-              ? 'unread'
-              : (existingStatusBeforeUpdate != null &&
-                      existingStatusBeforeUpdate.isNotEmpty
-                  ? existingStatusBeforeUpdate
-                  : 'unread'));
+      String firestoreStatus = 'unread';
+      if (isFromDoctor) {
+        firestoreStatus = 'active';
+      } else {
+        String currentStatus = existingStatusBeforeUpdate ?? '';
+        if (currentStatus.isEmpty) {
+          try {
+            final snap = await chatDocRef.get();
+            if (snap.exists) {
+              final d = snap.data();
+              currentStatus = (d?['consultationStatus'] ??
+                      d?['status'] ??
+                      d?['consultation_status'])
+                  ?.toString()
+                  .toLowerCase()
+                  .trim() ??
+                  '';
+            }
+          } catch (_) {}
+        }
+
+        if (currentStatus == 'completed' || currentStatus == 'selesai') {
+          firestoreStatus = 'unread';
+        } else if (currentStatus == 'active' || currentStatus == 'aktif') {
+          firestoreStatus = 'active';
+        } else {
+          firestoreStatus = 'unread';
+        }
+      }
       chatMeta['consultationStatus'] = firestoreStatus;
+      chatMeta['status'] = firestoreStatus;
+      chatMeta['consultation_status'] = firestoreStatus;
+
+      // Pastikan status di cache memori sinkron dengan status Firestore yang disimpan
+      if (idxDoc >= 0) {
+        _conversations[idxDoc] = _conversations[idxDoc].copyWith(
+          consultationStatus: firestoreStatus,
+        );
+      }
+      if (idxPat >= 0) {
+        _patientConversations[idxPat] = _patientConversations[idxPat].copyWith(
+          consultationStatus: firestoreStatus,
+        );
+      }
 
       if (effectiveDoctorId.isNotEmpty) {
         chatMeta['doctorId'] = effectiveDoctorId;
@@ -1106,26 +1152,56 @@ class ChatService extends ChangeNotifier {
       completedAt: now,
     );
 
-    // 1. Simpan consultation history ke ConsultationHistoryService (in-memory update)
-    ConsultationHistoryService().addConsultation(historyItem);
-
-    // 2. Simpan consultation history langsung ke Firestore: users/{uid}/riwayat_konsultasi/{consultationId}
-    if (patientId.isNotEmpty) {
-      await ConsultationHistoryService().saveConsultation(
-        historyItem,
-        targetUserId: patientId,
-      );
-    }
-
-    // 3. Update status chats/{chatId} di Firestore
+    // 1. Update status chats/{chatId} di Firestore PERTAMA KALI agar status mutlak tersimpan permanen
     try {
       await FirebaseFirestore.instance
           .collection('chats')
           .doc(chatId)
-          .set({'consultationStatus': 'completed'}, SetOptions(merge: true));
-      debugPrint('[ChatService] Konsultasi $chatId diselesaikan.');
+          .set({
+            'consultationStatus': 'completed',
+            'status': 'completed',
+            'consultation_status': 'completed',
+          }, SetOptions(merge: true));
+      debugPrint('[ChatService] Konsultasi $chatId berhasil diselesaikan & disimpan permanen ke Firestore.');
     } catch (e) {
-      debugPrint('[ChatService] Gagal menyelesaikan konsultasi: $e');
+      debugPrint('[ChatService] Gagal simpan status completed ke Firestore: $e');
+    }
+
+    // 2. Simpan consultation history ke ConsultationHistoryService & Firestore
+    try {
+      ConsultationHistoryService().addConsultation(historyItem);
+      if (patientId.isNotEmpty) {
+        await ConsultationHistoryService().saveConsultation(
+          historyItem,
+          targetUserId: patientId,
+        );
+      }
+    } catch (e) {
+      debugPrint('[ChatService] Warning simpan riwayat konsultasi pasien: $e');
+    }
+  }
+
+  /// Memperbarui status konsultasi secara permanen ke Firestore
+  Future<void> updateConsultationStatus(String chatId, String newStatus) async {
+    final idx = _conversations.indexWhere((c) => c.chatId == chatId);
+    if (idx >= 0) {
+      _conversations[idx] = _conversations[idx].copyWith(
+        consultationStatus: newStatus,
+      );
+      notifyListeners();
+    }
+
+    try {
+      final chatDocRef =
+          FirebaseFirestore.instance.collection('chats').doc(chatId);
+      await chatDocRef.set({
+        'consultationStatus': newStatus,
+        'status': newStatus,
+        'consultation_status': newStatus,
+      }, SetOptions(merge: true));
+      debugPrint('[ChatService] Status chat $chatId berhasil disimpan ke Firestore: $newStatus');
+    } catch (e) {
+      debugPrint('[ChatService] Gagal simpan status chat ke Firestore: $e');
     }
   }
 

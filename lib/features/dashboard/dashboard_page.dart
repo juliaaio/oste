@@ -8,6 +8,8 @@ import 'package:oste/features/education/education_page.dart';
 import 'package:oste/features/education/tahukah_anda/tahukah_anda_page.dart';
 import 'package:oste/features/history/history_page.dart';
 import 'package:oste/features/history/widgets/screening_progress_section.dart';
+import 'package:oste/features/dashboard/widgets/daily_target_dashboard_card.dart';
+import 'package:oste/features/daily_target/services/daily_target_service.dart';
 import 'package:oste/features/profile/profile_page.dart';
 import 'package:oste/features/screening/hasil_page.dart';
 import 'package:oste/features/screening/screening_page.dart';
@@ -77,6 +79,7 @@ class _DashboardPageState extends State<DashboardPage>
           patientName: UserService().currentUser?.name ?? '',
         );
         ChatService().startListeningPatientConversations(patientUid);
+        DailyTargetService().startListening();
       }
     } catch (_) {}
   }
@@ -96,6 +99,7 @@ class _DashboardPageState extends State<DashboardPage>
           patientUid,
           patientName: UserService().currentUser?.name ?? '',
         );
+        DailyTargetService().startListening();
       }
     } catch (_) {}
   }
@@ -452,6 +456,8 @@ class _DashboardPageState extends State<DashboardPage>
                     const _MainMenuSection(),
                     const SizedBox(height: 16),
                     const ScreeningProgressSection(),
+                    const SizedBox(height: 16),
+                    const DailyTargetDashboardCard(),
                     const SizedBox(height: 16),
                     const _ArticleCarouselSection(),
                     const SizedBox(height: 16),

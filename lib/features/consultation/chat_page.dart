@@ -19,6 +19,7 @@ class ChatPage extends StatefulWidget {
   final String? patientInitial;
   final bool isPatientOnline;
   final String? initialStatus;
+  final bool isFromUnreadCategory;
 
   const ChatPage({
     super.key,
@@ -31,6 +32,7 @@ class ChatPage extends StatefulWidget {
     this.patientInitial,
     this.isPatientOnline = true,
     this.initialStatus,
+    this.isFromUnreadCategory = false,
   });
 
   @override
@@ -46,6 +48,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   StreamSubscription<List<ChatMessage>>? _messageSubscription;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _chatMetaSubscription;
   String _consultationStatus = 'active';
+  bool _isUnreadRoom = false;
 
   String get _effectiveChatId {
     if (widget.chatId != null && widget.chatId!.isNotEmpty) {
@@ -112,6 +115,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
 
     // Inisialisasi status konsultasi awal
+    _isUnreadRoom = widget.isFromUnreadCategory || widget.initialStatus == 'unread';
+
     if (widget.initialStatus != null && widget.initialStatus!.isNotEmpty) {
       _consultationStatus = widget.initialStatus!;
     } else {
@@ -162,13 +167,27 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         .listen((snap) {
       if (snap.exists && mounted) {
         final data = snap.data();
-        final status =
-            data?['consultationStatus']?.toString().toLowerCase().trim();
+        final status = (data?['consultationStatus'] ??
+                data?['status'] ??
+                data?['consultation_status'])
+            ?.toString()
+            .toLowerCase()
+            .trim();
         if (status != null &&
-            (status == 'unread' || status == 'active' || status == 'completed')) {
-          if (_consultationStatus != status) {
+            (status == 'unread' ||
+                status == 'active' ||
+                status == 'completed' ||
+                status == 'selesai' ||
+                status == 'aktif' ||
+                status == 'belum dibaca')) {
+          final normalizedStatus = (status == 'selesai')
+              ? 'completed'
+              : (status == 'aktif'
+                  ? 'active'
+                  : (status == 'belum dibaca' ? 'unread' : status));
+          if (_consultationStatus != normalizedStatus) {
             setState(() {
-              _consultationStatus = status;
+              _consultationStatus = normalizedStatus;
             });
           }
         }
@@ -290,6 +309,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
       setState(() {
         _messages.add(doctorMsg);
+        // Otomatis berpindah ke 'active' saat dokter membalas pesan pasien
+        _consultationStatus = 'active';
+        _isUnreadRoom = false;
       });
 
       _scrollToBottom();
@@ -716,7 +738,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         },
       ),
       actions: [
-        if (widget.isDoctorPOV && _consultationStatus == 'active')
+        if (widget.isDoctorPOV &&
+            _consultationStatus == 'active' &&
+            !widget.isFromUnreadCategory)
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: Center(

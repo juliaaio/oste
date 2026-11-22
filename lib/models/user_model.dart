@@ -100,13 +100,16 @@ class UserModel {
         parsedRole = 'admin';
       } else if (data['isDoctor'] == true ||
           data['is_doctor'] == true ||
-          data['doctor'] == true) {
+          data['doctor'] == true ||
+          (data['specialist'] != null &&
+              data['specialist'].toString().trim().isNotEmpty) ||
+          (data['linkedDoctorId'] != null &&
+              data['linkedDoctorId'].toString().trim().isNotEmpty) ||
+          (data['linked_doctor_id'] != null &&
+              data['linked_doctor_id'].toString().trim().isNotEmpty)) {
         parsedRole = 'doctor';
-      } else if (data['isPatient'] == true ||
-          data['is_patient'] == true ||
-          data['patient'] == true ||
-          data['isUser'] == true ||
-          data['is_user'] == true) {
+      } else {
+        // Default role aman untuk pengguna di koleksi 'users' adalah 'patient'
         parsedRole = 'patient';
       }
     }

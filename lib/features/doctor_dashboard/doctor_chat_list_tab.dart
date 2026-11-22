@@ -49,22 +49,17 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
           return !ChatService.isDummyConversation(item.chatId, item.patientName);
         }).toList();
 
-        // 2. Bagi menjadi 4 kategori saling lepas (mutually exclusive)
+        // 2. Bagi menjadi 4 kategori berdasarkan consultationStatus dari Firestore
         // All: seluruh percakapan pasien
-        // Unread: chat yang benar-benar belum dibaca dokter (unreadCountDoctor > 0)
-        // Active: konsultasi berlangsung DAN pasien sedang Online
-        // Completed: konsultasi yang statusnya selesai
+        // Unread: chat yang statusnya 'unread' di Firestore (pasien kirim, belum dibalas dokter)
+        // Active: chat yang statusnya 'active' di Firestore (dokter sudah buka & balas)
+        // Completed: chat yang statusnya 'completed' di Firestore (konsultasi diselesaikan)
         final allList = cleanList;
         final unreadList = cleanList
-            .where((c) => c.unreadCountDoctor > 0)
+            .where((c) => c.consultationStatus == 'unread')
             .toList();
         final activeList = cleanList
-            .where((c) =>
-                c.consultationStatus != 'completed' &&
-                PatientPresenceService().isOnline(
-                  c.patientId,
-                  fallback: c.isOnline,
-                ))
+            .where((c) => c.consultationStatus == 'active')
             .toList();
         final completedList = cleanList
             .where((c) => c.consultationStatus == 'completed')
@@ -291,7 +286,7 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final item = filtered[index];
-        return _buildPatientConversationCard(context, item);
+        return _buildPatientConversationCard(context, item, categoryType: categoryType);
       },
     );
   }
@@ -391,8 +386,9 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
   /// Kartu percakapan pasien sesuai mockup Figma
   Widget _buildPatientConversationCard(
     BuildContext context,
-    ConversationSummary item,
-  ) {
+    ConversationSummary item, {
+    String categoryType = 'all',
+  }) {
     final isPatientOnline = PatientPresenceService().isOnline(
       item.patientId,
       fallback: item.isOnline,
@@ -400,6 +396,9 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
 
     return InkWell(
       onTap: () async {
+        final bool isUnread = categoryType == 'unread' ||
+            (categoryType == 'all' && item.consultationStatus == 'unread');
+
         // Tandai percakapan sebagai sudah dibaca SEGERA sebelum buka halaman chat
         // agar badge hilang instan dan chat keluar dari tab Unread
         ChatService().markConversationAsRead(item.chatId);
@@ -423,7 +422,8 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
               patientInitial: item.patientInitial,
               isPatientOnline: isPatientOnline,
               isDoctorPOV: true, // POV DOKTER AKTIF!
-              initialStatus: item.consultationStatus,
+              initialStatus: isUnread ? 'unread' : item.consultationStatus,
+              isFromUnreadCategory: isUnread,
             ),
           ),
         );

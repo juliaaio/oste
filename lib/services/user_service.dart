@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:oste/models/user_model.dart';
+import 'package:oste/services/chat_service.dart';
 import 'package:oste/services/doctor_presence_service.dart';
 import 'package:oste/services/history_service.dart';
 import 'package:oste/services/patient_presence_service.dart';
@@ -292,26 +293,53 @@ class UserService extends ChangeNotifier {
           }
 
           // Periksa apakah dokter terverifikasi
-          if (loadedUser.isDoctor) {
-            _currentUser = loadedUser;
-            debugPrint('[AUTH-TRACE] Berhasil diverifikasi sebagai DOKTER: role="${loadedUser.role}"');
+          final isDoctorDoc = loadedUser.isDoctor ||
+              rawData['isDoctor'] == true ||
+              rawData['is_doctor'] == true ||
+              rawData['doctor'] == true ||
+              (rawData['specialist'] != null &&
+                  rawData['specialist'].toString().trim().isNotEmpty) ||
+              (rawData['linkedDoctorId'] != null &&
+                  rawData['linkedDoctorId'].toString().trim().isNotEmpty) ||
+              (rawData['linked_doctor_id'] != null &&
+                  rawData['linked_doctor_id'].toString().trim().isNotEmpty);
+
+          if (isDoctorDoc) {
+            _currentUser = loadedUser.isDoctor
+                ? loadedUser
+                : loadedUser.copyWith(role: 'doctor');
+            debugPrint('[AUTH-TRACE] Berhasil diverifikasi sebagai DOKTER: role="${_currentUser?.role}"');
             notifyListeners();
             return _currentUser;
           }
 
-          // Periksa apakah pasien / user terverifikasi
-          if (loadedUser.isPatient) {
-            _currentUser = loadedUser;
-            debugPrint('[AUTH-TRACE] Terverifikasi sebagai PASIEN/USER: role="${loadedUser.role}"');
-            notifyListeners();
-            return _currentUser;
+          // Periksa apakah pasien / user terverifikasi atau default-kan ke pasien
+          final rawRole = rawData['role']?.toString().trim() ?? '';
+          final effectiveUser = (loadedUser.isPatient || loadedUser.role.isEmpty)
+              ? (loadedUser.role.isEmpty
+                  ? loadedUser.copyWith(role: 'patient')
+                  : loadedUser)
+              : loadedUser;
+
+          _currentUser = effectiveUser;
+
+          // Jika role di dokumen Firestore sebelumnya kosong atau belum ada,
+          // sinkronkan otomatis role: 'patient' agar dokumen di database lengkap
+          if (rawRole.isEmpty) {
+            try {
+              FirebaseFirestore.instance
+                  .collection(_kUsersCollection)
+                  .doc(uid)
+                  .set({'role': 'patient'}, SetOptions(merge: true));
+              debugPrint('[AUTH-TRACE] Berhasil mengisikan role default "patient" ke users/$uid');
+            } catch (syncErr) {
+              debugPrint('[AUTH-TRACE] Gagal sync role default ke Firestore (abaikan jika offline): $syncErr');
+            }
           }
 
-          // Dokumen users ditemukan tetapi role tidak valid / belum dikenali
-          debugPrint('[AUTH-TRACE] ⚠️ Dokumen users/$uid ada namun role ("${loadedUser.role}") tidak dikenali.');
-          _currentUser = null;
+          debugPrint('[AUTH-TRACE] Terverifikasi sebagai PASIEN/USER: role="${effectiveUser.role}"');
           notifyListeners();
-          return null;
+          return _currentUser;
         }
       } catch (e) {
         debugPrint('[AUTH-TRACE] Error memeriksa users/$uid: $e');
@@ -481,6 +509,10 @@ class UserService extends ChangeNotifier {
       // Jika pasien, set status kehadiran menjadi offline
       await PatientPresenceService().setOffline(uid);
     }
+    try {
+      ChatService().stopListeningDoctorConversations();
+      ChatService().stopListeningPatientConversations();
+    } catch (_) {}
     try {
       await FirebaseAuth.instance.signOut();
     } catch (_) {}
