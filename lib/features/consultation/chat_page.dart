@@ -311,7 +311,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         _messages.add(doctorMsg);
         // Otomatis berpindah ke 'active' saat dokter membalas pesan pasien
         _consultationStatus = 'active';
-        _isUnreadRoom = false;
+        // PENTING: Pertahankan _isUnreadRoom agar tombol 'Selesaikan' TIDAK muncul
+        // di dalam room chat yang dibuka dari kategori unread
       });
 
       _scrollToBottom();
@@ -740,7 +741,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       actions: [
         if (widget.isDoctorPOV &&
             _consultationStatus == 'active' &&
-            !widget.isFromUnreadCategory)
+            !widget.isFromUnreadCategory &&
+            !_isUnreadRoom)
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: Center(

@@ -164,17 +164,15 @@ class ConversationSummary {
     } else if (rawStatus == 'unread' || rawStatus == 'belum dibaca') {
       consultationStatus = 'unread';
     } else {
-      // SOURCE OF TRUTH: Tidak menghitung ulang status berdasarkan isi pesan.
-      // Dokumen yang belum memiliki status secara default adalah 'unread'.
-      consultationStatus = 'unread';
-      // Simpan permanen ke dokumen Firestore agar field status terisi secara permanen
-      try {
-        doc.reference.set({
-          'consultationStatus': 'unread',
-          'status': 'unread',
-          'consultation_status': 'unread',
-        }, SetOptions(merge: true)).catchError((_) {});
-      } catch (_) {}
+      // SOURCE OF TRUTH: Tidak menghitung ulang status jika sudah ada status tersimpan.
+      // Jika dokumen belum memiliki status eksplisit di Firestore:
+      // - Jika sudah dibaca dokter (docUnread == 0 && isDocRead == true), status 'active'
+      // - Jika belum dibaca dokter, status 'unread'
+      if (docUnread == 0 && isDocRead) {
+        consultationStatus = 'active';
+      } else {
+        consultationStatus = 'unread';
+      }
     }
 
     return ConversationSummary(
@@ -402,27 +400,32 @@ class ChatService extends ChangeNotifier {
     _doctorConversationsSubscriptions.clear();
   }
 
-  /// Jumlah chat yang perlu ditangani dokter: status 'unread' atau 'active'
+  /// Jumlah chat yang perlu ditangani dokter: status 'unread'
   /// Digunakan untuk badge bottom navigation bar
   int get totalUnreadCount => _conversations
       .where((c) =>
           !isDummyConversation(c.chatId, c.patientName) &&
-          (c.consultationStatus == 'unread' || c.consultationStatus == 'active'))
+          c.consultationStatus == 'unread')
       .length;
 
   /// Tandai percakapan sebagai sudah dibaca oleh dokter.
   ///
-  /// Mereset unreadCount dokter di cache lokal dan Firestore,
-  /// serta menandai pesan yang belum dibaca dari pasien sebagai dibaca (isRead = true).
-  Future<void> markConversationAsRead(String chatId) async {
+  /// Mereset unreadCount dokter di cache lokal dan Firestore.
+  /// Jika [moveToActive] bernilai true (misalnya saat membuka chat dari kategori 'unread'),
+  /// status percakapan akan otomatis dipindahkan ke 'active' baik di memori maupun di Cloud Firestore.
+  Future<void> markConversationAsRead(String chatId, {bool moveToActive = false}) async {
     final idx = _conversations.indexWhere((c) => c.chatId == chatId);
+    String? newStatus;
     if (idx >= 0) {
-      // HANYA reset counter unread dokter.
-      // JANGAN ubah consultationStatus di sini! Status disimpan permanen di Firestore
-      // dan hanya berpindah status saat aksi dokter (balas pesan -> active, selesaikan -> completed).
-      _conversations[idx] = _conversations[idx].copyWith(
+      final current = _conversations[idx];
+      // Jika saat ini berstatus 'unread' dan dibuka/dibaca, atau eksplisit diminta moveToActive:
+      if (current.consultationStatus == 'unread' && moveToActive) {
+        newStatus = 'active';
+      }
+      _conversations[idx] = current.copyWith(
         unreadCount: 0,
         unreadCountDoctor: 0,
+        consultationStatus: newStatus ?? current.consultationStatus,
       );
       notifyListeners();
     }
@@ -448,13 +451,16 @@ class ChatService extends ChangeNotifier {
       final chatDocRef =
           FirebaseFirestore.instance.collection('chats').doc(chatId);
 
-      // PENTING: Hanya update counter unread & isRead.
-      // consultationStatus / status TIDAK disentuh agar status permanen di Firestore tidak tereset.
       final Map<String, dynamic> updateData = {
         'unreadCount': 0,
         'unreadCountDoctor': 0,
         'isRead': true,
       };
+      if (newStatus != null) {
+        updateData['consultationStatus'] = newStatus;
+        updateData['status'] = newStatus;
+        updateData['consultation_status'] = newStatus;
+      }
 
       await chatDocRef.set(updateData, SetOptions(merge: true));
 

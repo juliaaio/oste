@@ -400,8 +400,8 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
             (categoryType == 'all' && item.consultationStatus == 'unread');
 
         // Tandai percakapan sebagai sudah dibaca SEGERA sebelum buka halaman chat
-        // agar badge hilang instan dan chat keluar dari tab Unread
-        ChatService().markConversationAsRead(item.chatId);
+        // dan otomatis pindahkan ke kategori 'active' baik di memori maupun di Firestore
+        ChatService().markConversationAsRead(item.chatId, moveToActive: isUnread);
 
         if (!context.mounted) return;
 
