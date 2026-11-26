@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:oste/features/consultation/consultation_page.dart';
 import 'package:oste/features/education/articles/article_data.dart';
@@ -72,7 +74,9 @@ class _DashboardPageState extends State<DashboardPage>
     WidgetsBinding.instance.addObserver(this);
 
     try {
-      final patientUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      final patientUid = FirebaseAuth.instance.currentUser?.uid ??
+          UserService().currentUser?.uid ??
+          '';
       if (patientUid.isNotEmpty) {
         PatientPresenceService().setOnline(
           patientUid,
@@ -80,6 +84,7 @@ class _DashboardPageState extends State<DashboardPage>
         );
         ChatService().startListeningPatientConversations(patientUid);
         DailyTargetService().startListening();
+        HistoryService().startListening(patientUid);
       }
     } catch (_) {}
   }
@@ -87,7 +92,9 @@ class _DashboardPageState extends State<DashboardPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     try {
-      final patientUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      final patientUid = FirebaseAuth.instance.currentUser?.uid ??
+          UserService().currentUser?.uid ??
+          '';
       if (patientUid.isEmpty) return;
 
       if (state == AppLifecycleState.paused ||
@@ -100,6 +107,7 @@ class _DashboardPageState extends State<DashboardPage>
           patientName: UserService().currentUser?.name ?? '',
         );
         DailyTargetService().startListening();
+        HistoryService().startListening(patientUid);
       }
     } catch (_) {}
   }
@@ -107,11 +115,14 @@ class _DashboardPageState extends State<DashboardPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    final patientUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final patientUid = FirebaseAuth.instance.currentUser?.uid ??
+        UserService().currentUser?.uid ??
+        '';
     if (patientUid.isNotEmpty) {
       PatientPresenceService().setOffline(patientUid);
     }
     ChatService().stopListeningPatientConversations();
+    HistoryService().stopListening();
     super.dispose();
   }
 
@@ -819,7 +830,20 @@ class _HeaderSection extends StatelessWidget {
 class _LatestScreeningSection extends StatelessWidget {
   const _LatestScreeningSection();
 
-  static String _formatDate(DateTime dt) {
+  static String _formatDate(dynamic dateVal) {
+    DateTime dt;
+    if (dateVal is DateTime) {
+      dt = dateVal;
+    } else if (dateVal is Timestamp) {
+      dt = dateVal.toDate();
+    } else if (dateVal is String) {
+      dt = DateTime.tryParse(dateVal) ?? DateTime.now();
+    } else if (dateVal is int) {
+      dt = DateTime.fromMillisecondsSinceEpoch(dateVal);
+    } else {
+      dt = DateTime.now();
+    }
+
     const months = [
       'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
       'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
@@ -829,43 +853,105 @@ class _LatestScreeningSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final historyService = HistoryService();
+    String uid = '';
+    try {
+      uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    } catch (_) {}
+    if (uid.isEmpty) {
+      uid = UserService().currentUser?.uid ?? '';
+    }
 
-    return AnimatedBuilder(
-      animation: historyService,
+    if (uid.isNotEmpty) {
+      HistoryService().startListening(uid);
+    }
+
+    final Stream<QuerySnapshot<Map<String, dynamic>>>? stream = uid.isNotEmpty
+        ? FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid)
+            .collection('riwayat_skrining')
+            .snapshots(includeMetadataChanges: true)
+        : null;
+
+    return ListenableBuilder(
+      listenable: HistoryService(),
       builder: (context, _) {
-        final latest = historyService.latestScreening;
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: stream,
+          builder: (context, snapshot) {
+            dynamic latest;
+            DateTime? latestDate;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Judul section dan tanggal
-            const Text(
-              'Hasil Skrining Terbaru',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: _DashboardColors.textDark,
-                letterSpacing: -0.2,
-              ),
-            ),
-            if (latest != null) ...[
-              const SizedBox(height: 2),
-              Text(
-                _formatDate(latest.tanggal),
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w400,
-                  color: _DashboardColors.textMuted,
+            // 1. Ambil dokumen terbaru dari stream Firestore milik user login
+            if (snapshot.hasData && snapshot.data!.docs.isNotEmpty) {
+              for (final doc in snapshot.data!.docs) {
+                final data = Map<String, dynamic>.from(doc.data());
+                data['id'] = doc.id;
+
+                DateTime dt = DateTime.fromMillisecondsSinceEpoch(0);
+                final rawTanggal = data['tanggal'] ?? data['createdAt'];
+                if (rawTanggal is Timestamp) {
+                  dt = rawTanggal.toDate();
+                } else if (rawTanggal is String) {
+                  dt = DateTime.tryParse(rawTanggal) ?? dt;
+                } else if (rawTanggal is int) {
+                  dt = DateTime.fromMillisecondsSinceEpoch(rawTanggal);
+                } else if (rawTanggal is DateTime) {
+                  dt = rawTanggal;
+                }
+
+                if (latestDate == null || dt.isAfter(latestDate)) {
+                  latestDate = dt;
+                  latest = data;
+                }
+              }
+            }
+
+            // 2. Fallback / fast update dari HistoryService in-memory jika snapshot Firestore belum siap
+            final serviceLatest = HistoryService().latestScreening;
+            if (serviceLatest != null) {
+              DateTime? serviceDt;
+              try {
+                serviceDt = serviceLatest.tanggal;
+              } catch (_) {}
+              if (serviceDt != null && (latestDate == null || serviceDt.isAfter(latestDate))) {
+                latest = serviceLatest;
+                latestDate = serviceDt;
+              }
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Judul section dan tanggal
+                const Text(
+                  'Hasil Skrining Terbaru',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: _DashboardColors.textDark,
+                    letterSpacing: -0.2,
+                  ),
                 ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            if (latest == null)
-              _buildPlaceholder(context)
-            else
-              _buildResultCard(context, latest),
-          ],
+                if (latest != null && latestDate != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    _formatDate(latestDate),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                      color: _DashboardColors.textMuted,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                if (latest == null)
+                  _buildPlaceholder(context)
+                else
+                  _buildResultCard(context, latest),
+              ],
+            );
+          },
         );
       },
     );
@@ -987,10 +1073,51 @@ class _LatestScreeningSection extends StatelessWidget {
   }
 
   Widget _buildResultCard(BuildContext context, dynamic latest) {
-    final bool isPos = latest.isPositive;
+    final bool isMap = latest is Map<String, dynamic>;
+
+    final int probabilitas = isMap
+        ? ((latest['probabilitas'] ?? latest['probability'] ?? 0) as num).toInt()
+        : (latest.probabilitas as num).toInt();
+
+    final bool isPos = isMap
+        ? (latest['isPositive'] == true ||
+            (latest['prediction'] == 1) ||
+            (probabilitas >= 50))
+        : (latest.isPositive as bool? ?? (probabilitas >= 50));
+
     final Color borderColor = isPos ? const Color(0xFFFFE4E6) : const Color(0xFFDCFCE7);
     final Color statusColor = isPos ? _DashboardColors.redAlert : const Color(0xFF16A34A);
     final String statusText = isPos ? 'Terindikasi\nOsteoporosis' : 'Tidak Terindikasi\nOsteoporosis';
+
+    final double? modelConfidence = isMap
+        ? (latest['confidence'] ?? latest['modelConfidence'] as num?)?.toDouble()
+        : (latest.modelConfidence as num?)?.toDouble();
+
+    final String riskCategory = isMap
+        ? (latest['riskCategory'] ?? latest['riskTitle'] ?? (isPos ? 'risiko sedang' : 'risiko rendah')).toString()
+        : (latest.riskCategory ?? (isPos ? 'risiko sedang' : 'risiko rendah')).toString();
+
+    final String summary = isMap
+        ? (latest['summary'] ?? latest['riskDescription'] ?? '').toString()
+        : (latest.summary ?? '').toString();
+
+    final String screeningId = isMap
+        ? (latest['id'] ?? '').toString()
+        : (latest.id ?? '').toString();
+
+    final dynamic rawPredData = isMap
+        ? latest['predictionData']
+        : latest.predictionData;
+    final List<PredictionItem>? predictionData = rawPredData is List<PredictionItem>
+        ? rawPredData
+        : null;
+
+    final dynamic rawRecs = isMap
+        ? latest['recommendations']
+        : latest.recommendations;
+    final List<String>? recommendations = rawRecs is List<String>
+        ? rawRecs
+        : (rawRecs as List<dynamic>?)?.map((e) => e.toString()).toList();
 
     return InkWell(
       onTap: () {
@@ -998,13 +1125,13 @@ class _LatestScreeningSection extends StatelessWidget {
           context,
           MaterialPageRoute(
             builder: (_) => HasilScreeningPage(
-              scorePercentage: latest.probabilitas.toDouble(),
-              modelConfidence: latest.modelConfidence,
-              riskTitle: latest.riskCategory ?? (isPos ? 'risiko sedang' : 'risiko rendah'),
-              riskDescription: latest.summary ?? '',
-              predictionData: latest.predictionData,
-              recommendations: latest.recommendations,
-              screeningId: latest.id,
+              scorePercentage: probabilitas.toDouble(),
+              modelConfidence: modelConfidence,
+              riskTitle: riskCategory,
+              riskDescription: summary,
+              predictionData: predictionData,
+              recommendations: recommendations,
+              screeningId: screeningId,
               autoSave: false,
               source: 'history',
             ),
@@ -1032,14 +1159,14 @@ class _LatestScreeningSection extends StatelessWidget {
               height: 88,
               child: CustomPaint(
                 painter: _ScreeningGaugePainter(
-                  percentage: (latest.probabilitas / 100.0).clamp(0.0, 1.0),
+                  percentage: (probabilitas / 100.0).clamp(0.0, 1.0),
                 ),
                 child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '${latest.probabilitas}%',
+                        '$probabilitas%',
                         style: const TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.w800,
@@ -1109,8 +1236,9 @@ class _LatestScreeningSection extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    latest.summary ??
-                        'Berdasarkan data yang Anda masukkan, model memprediksi kemungkinan Anda mengalami osteoporosis sebesar ${latest.probabilitas}%.',
+                    summary.isNotEmpty
+                        ? summary
+                        : 'Berdasarkan data yang Anda masukkan, model memprediksi kemungkinan Anda mengalami osteoporosis sebesar $probabilitas%.',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(

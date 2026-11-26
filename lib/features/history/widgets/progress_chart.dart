@@ -108,10 +108,6 @@ class _ProgressChartState extends State<ProgressChart>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ── Keterangan Level Risiko (Legend) ──────────────────────────
-          _buildRiskLegend(),
-          const SizedBox(height: 16),
-
           // ── Area Grafik LineChart ────────────────────────────────────
           SizedBox(
             height: hasSameDay ? 215 : 200,
@@ -330,64 +326,6 @@ class _ProgressChartState extends State<ProgressChart>
           ),
         ],
       ),
-    );
-  }
-
-  /// Indikator Legenda 3 Warna Kategori Risiko
-  Widget _buildRiskLegend() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFAF9F5),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: const Color(0xFFF1F5F9),
-          width: 1,
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _buildLegendItem(const Color(0xFF10B981), '0–39% Rendah'),
-          _buildLegendDivider(),
-          _buildLegendItem(const Color(0xFFF59E0B), '40–69% Sedang'),
-          _buildLegendDivider(),
-          _buildLegendItem(const Color(0xFFEF4444), '70–100% Tinggi'),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLegendItem(Color color, String label) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-          ),
-        ),
-        const SizedBox(width: 5),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 10.5,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF64748B),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildLegendDivider() {
-    return Container(
-      width: 1,
-      height: 12,
-      color: const Color(0xFFE2E8F0),
     );
   }
 }

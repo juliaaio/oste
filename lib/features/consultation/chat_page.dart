@@ -47,8 +47,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   final List<ChatMessage> _messages = [];
   StreamSubscription<List<ChatMessage>>? _messageSubscription;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _chatMetaSubscription;
-  String _consultationStatus = 'active';
-  bool _isUnreadRoom = false;
+  String _consultationStatus = 'unread';
 
   String get _effectiveChatId {
     if (widget.chatId != null && widget.chatId!.isNotEmpty) {
@@ -114,9 +113,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       }
     }
 
-    // Inisialisasi status konsultasi awal
-    _isUnreadRoom = widget.isFromUnreadCategory || widget.initialStatus == 'unread';
-
+    // Inisialisasi status konsultasi awal dari initialStatus atau metadata cache ChatService
     if (widget.initialStatus != null && widget.initialStatus!.isNotEmpty) {
       _consultationStatus = widget.initialStatus!;
     } else {
@@ -126,6 +123,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       );
       if (found.chatId.isNotEmpty) {
         _consultationStatus = found.consultationStatus;
+      } else {
+        _consultationStatus = 'unread';
       }
     }
 
@@ -133,6 +132,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     final existingMessages = ChatService().getMessages(_effectiveChatId);
     if (existingMessages.isNotEmpty) {
       _messages.addAll(existingMessages);
+      _messages.sort((a, b) {
+        final aTime = ChatService.resolveMessageDateTime(a);
+        final bTime = ChatService.resolveMessageDateTime(b);
+        final cmp = aTime.compareTo(bTime);
+        if (cmp != 0) return cmp;
+        return a.id.compareTo(b.id);
+      });
     }
 
     // 2. Tandai pesan sebagai sudah dibaca sesuai peran pengguna saat ini
@@ -142,15 +148,26 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     _messageSubscription =
         ChatService().getMessagesStream(_effectiveChatId).listen((newMessages) {
       if (newMessages.isNotEmpty && mounted) {
+        final map = <String, ChatMessage>{};
+        for (final m in _messages) {
+          map[m.id] = m;
+        }
+        for (final m in newMessages) {
+          map[m.id] = m;
+        }
+        final list = map.values.toList();
+        list.sort((a, b) {
+          final aTime = ChatService.resolveMessageDateTime(a);
+          final bTime = ChatService.resolveMessageDateTime(b);
+          final cmp = aTime.compareTo(bTime);
+          if (cmp != 0) return cmp;
+          return a.id.compareTo(b.id);
+        });
+
         setState(() {
-          // Sinkronisasi list pesan dengan data real-time Firestore
-          final pendingLocal = _messages
-              .where((m) => !newMessages.any((nm) => nm.id == m.id))
-              .toList();
           _messages
             ..clear()
-            ..addAll(newMessages)
-            ..addAll(pendingLocal);
+            ..addAll(list);
         });
         _scrollToBottom();
 
@@ -309,10 +326,15 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
       setState(() {
         _messages.add(doctorMsg);
+        _messages.sort((a, b) {
+          final aTime = ChatService.resolveMessageDateTime(a);
+          final bTime = ChatService.resolveMessageDateTime(b);
+          final cmp = aTime.compareTo(bTime);
+          if (cmp != 0) return cmp;
+          return a.id.compareTo(b.id);
+        });
         // Otomatis berpindah ke 'active' saat dokter membalas pesan pasien
         _consultationStatus = 'active';
-        // PENTING: Pertahankan _isUnreadRoom agar tombol 'Selesaikan' TIDAK muncul
-        // di dalam room chat yang dibuka dari kategori unread
       });
 
       _scrollToBottom();
@@ -363,6 +385,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
     setState(() {
       _messages.add(userMsg);
+      _messages.sort((a, b) {
+        final aTime = ChatService.resolveMessageDateTime(a);
+        final bTime = ChatService.resolveMessageDateTime(b);
+        final cmp = aTime.compareTo(bTime);
+        if (cmp != 0) return cmp;
+        return a.id.compareTo(b.id);
+      });
     });
 
     _scrollToBottom();
@@ -387,6 +416,63 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     // Pesan balasan dari dokter akan diterima secara real-time via Firestore stream
   }
 
+  String _formatDateSeparator(DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final messageDay = DateTime(date.year, date.month, date.day);
+    final diff = today.difference(messageDay).inDays;
+
+    if (diff == 0) {
+      return 'Hari ini';
+    } else if (diff == 1) {
+      return 'Kemarin';
+    } else {
+      const days = [
+        'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'
+      ];
+      const months = [
+        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+      ];
+      final dayName = days[date.weekday - 1];
+      final monthName = months[date.month - 1];
+      return '$dayName, ${date.day} $monthName ${date.year}';
+    }
+  }
+
+  List<Widget> _buildMessageItems() {
+    final List<Widget> items = [];
+    DateTime? lastDay;
+
+    for (final msg in _messages) {
+      final msgDt = ChatService.resolveMessageDateTime(msg);
+      final msgDay = DateTime(msgDt.year, msgDt.month, msgDt.day);
+
+      if (lastDay == null || msgDay != lastDay) {
+        items.add(ChatDateBadge(dateText: _formatDateSeparator(msgDt)));
+        lastDay = msgDay;
+      }
+
+      items.add(
+        ChatBubble(
+          key: ValueKey(msg.id),
+          message: msg,
+          doctorAvatarUrl: widget.doctor.imageUrl,
+          isDoctorPOV: widget.isDoctorPOV,
+          patientInitial: _patientInitial,
+        ),
+      );
+    }
+
+    if (items.isEmpty) {
+      items.add(const ChatDateBadge());
+    }
+
+    items.add(const ChatDividerNotice());
+    items.add(const SizedBox(height: 8));
+    return items;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -401,25 +487,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 controller: _scrollController,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                children: [
-                  // Badge tanggal "Hari ini"
-                  const ChatDateBadge(),
-
-                  // Daftar pesan chat dengan POV dinamis
-                  ..._messages.map(
-                    (msg) => ChatBubble(
-                      key: ValueKey(msg.id),
-                      message: msg,
-                      doctorAvatarUrl: widget.doctor.imageUrl,
-                      isDoctorPOV: widget.isDoctorPOV,
-                      patientInitial: _patientInitial,
-                    ),
-                  ),
-
-                  // Garis pemisah
-                  const ChatDividerNotice(),
-                  const SizedBox(height: 8),
-                ],
+                children: _buildMessageItems(),
               ),
             ),
 
@@ -739,10 +807,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         },
       ),
       actions: [
-        if (widget.isDoctorPOV &&
-            _consultationStatus == 'active' &&
-            !widget.isFromUnreadCategory &&
-            !_isUnreadRoom)
+        if (widget.isDoctorPOV && _consultationStatus == 'active')
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: Center(

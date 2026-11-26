@@ -396,12 +396,8 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
 
     return InkWell(
       onTap: () async {
-        final bool isUnread = categoryType == 'unread' ||
-            (categoryType == 'all' && item.consultationStatus == 'unread');
-
-        // Tandai percakapan sebagai sudah dibaca SEGERA sebelum buka halaman chat
-        // dan otomatis pindahkan ke kategori 'active' baik di memori maupun di Firestore
-        ChatService().markConversationAsRead(item.chatId, moveToActive: isUnread);
+        // Tandai percakapan sebagai sudah dibaca
+        ChatService().markConversationAsRead(item.chatId);
 
         if (!context.mounted) return;
 
@@ -422,8 +418,7 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
               patientInitial: item.patientInitial,
               isPatientOnline: isPatientOnline,
               isDoctorPOV: true, // POV DOKTER AKTIF!
-              initialStatus: isUnread ? 'unread' : item.consultationStatus,
-              isFromUnreadCategory: isUnread,
+              initialStatus: item.consultationStatus,
             ),
           ),
         );

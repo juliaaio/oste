@@ -309,9 +309,11 @@ class ApiService {
     final now = DateTime.now();
     final timeStr =
         'Pukul ${now.hour.toString().padLeft(2, '0')}.${now.minute.toString().padLeft(2, '0')} WIB';
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = FirebaseAuth.instance.currentUser?.uid ??
+        UserService().currentUser?.uid ??
+        '';
 
-    if (uid == null) {
+    if (uid.isEmpty) {
       return 'local_${now.millisecondsSinceEpoch}';
     }
 
@@ -337,10 +339,15 @@ class ApiService {
       'waktu': timeStr,
       'prediction': apiResponse.prediction,
       'probability': apiResponse.probability,
+      'probabilitas': apiResponse.probability.toInt(),
       'confidence': apiResponse.confidence,
+      'modelConfidence': apiResponse.confidence,
       'riskTitle': riskTitle,
+      'riskCategory': riskTitle,
       'riskDescription': riskDescription,
+      'summary': riskDescription,
       'statusHasil': statusHasil,
+      'status': statusHasil,
       'isPositive': apiResponse.prediction == 1,
       'recommendations': recommendations,
       'input': payload.toJson(),

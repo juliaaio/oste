@@ -67,14 +67,25 @@ class ChatMessage {
   /// Membuat ChatMessage dari Map data Firestore
   factory ChatMessage.fromMap(String id, Map<String, dynamic> data) {
     DateTime? dt;
-    final rawCreated = data['createdAt'];
+    final rawCreated =
+        data['timestamp'] ?? data['createdAt'] ?? data['localTimestamp'];
     if (rawCreated is Timestamp) {
       dt = rawCreated.toDate();
     } else if (rawCreated is String) {
       dt = DateTime.tryParse(rawCreated);
     } else if (rawCreated is int) {
       dt = DateTime.fromMillisecondsSinceEpoch(rawCreated);
+    } else if (rawCreated is DateTime) {
+      dt = rawCreated;
     }
+
+    if (dt == null && id.startsWith('msg_')) {
+      final ms = int.tryParse(id.substring(4));
+      if (ms != null && ms > 0) {
+        dt = DateTime.fromMillisecondsSinceEpoch(ms);
+      }
+    }
+    dt ??= DateTime.now();
 
     DateTime? readDt;
     final rawReadAt = data['readAt'];
@@ -84,15 +95,17 @@ class ChatMessage {
       readDt = DateTime.tryParse(rawReadAt);
     } else if (rawReadAt is int) {
       readDt = DateTime.fromMillisecondsSinceEpoch(rawReadAt);
+    } else if (rawReadAt is DateTime) {
+      readDt = rawReadAt;
     }
 
     final isFromDoc = data['isFromDoctor'] as bool? ??
         (data['senderRole']?.toString().toLowerCase() == 'doctor');
     final isRead = data['isRead'] as bool? ?? false;
     final rawStatus = data['status']?.toString().toLowerCase().trim() ?? '';
-    final status = isRead
+    final status = (isRead || rawStatus == 'read')
         ? 'read'
-        : (rawStatus.isNotEmpty ? rawStatus : 'sent');
+        : (rawStatus == 'delivered' ? 'delivered' : 'sent');
 
     return ChatMessage(
       id: id,
@@ -104,7 +117,7 @@ class ChatMessage {
       receiverId: data['receiverId']?.toString() ?? '',
       senderRole: data['senderRole']?.toString() ??
           (isFromDoc ? 'doctor' : 'patient'),
-      isRead: isRead,
+      isRead: isRead || status == 'read',
       status: status,
       readAt: readDt,
       createdAt: dt,
@@ -128,9 +141,10 @@ class ChatMessage {
       'receiverId': receiverId,
       'senderRole': senderRole,
       'isRead': isRead || status == 'read',
-      'status': status,
+      'status': isRead ? 'read' : status,
       if (readAt != null) 'readAt': readAt!.toIso8601String(),
       if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
+      if (createdAt != null) 'localTimestamp': createdAt!.millisecondsSinceEpoch,
     };
   }
 }

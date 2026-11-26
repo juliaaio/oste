@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:oste/features/screening/hasil_page.dart';
 import 'package:oste/models/consultation_history_model.dart';
@@ -149,15 +150,22 @@ class HistoryModel {
       'tanggal': tanggal.toIso8601String(),
       'waktu': waktu,
       'probabilitas': probabilitas,
+      'probability': probabilitas,
       'status': status,
+      'statusHasil': status,
       'isPositive': isPositive,
       'type': type.name,
       'riskCategory': riskCategory,
+      'riskTitle': riskCategory,
       'summary': summary,
+      'riskDescription': summary,
       'modelConfidence': modelConfidence,
+      'confidence': modelConfidence,
       'recommendations': recommendations,
       'patientName': patientName,
+      'userName': patientName,
       'patientId': patientId,
+      'userId': patientId,
     };
   }
 
@@ -177,11 +185,21 @@ class HistoryModel {
       );
     }
 
+    DateTime parsedTanggal = DateTime.now();
+    final rawTanggal = map['tanggal'] ?? map['createdAt'];
+    if (rawTanggal is Timestamp) {
+      parsedTanggal = rawTanggal.toDate();
+    } else if (rawTanggal is String) {
+      parsedTanggal = DateTime.tryParse(rawTanggal) ?? DateTime.now();
+    } else if (rawTanggal is int) {
+      parsedTanggal = DateTime.fromMillisecondsSinceEpoch(rawTanggal);
+    } else if (rawTanggal is DateTime) {
+      parsedTanggal = rawTanggal;
+    }
+
     return HistoryModel(
       id: map['id'] as String? ?? '',
-      tanggal: map['tanggal'] is String
-          ? DateTime.tryParse(map['tanggal'] as String) ?? DateTime.now()
-          : (map['tanggal'] as DateTime? ?? DateTime.now()),
+      tanggal: parsedTanggal,
       waktu: map['waktu'] as String? ?? '',
       probabilitas: probInt,
       status: (map['statusHasil'] as String?) ??

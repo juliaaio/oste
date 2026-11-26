@@ -22,11 +22,19 @@ class DoctorHistoryTab extends StatefulWidget {
 class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
   int _selectedTabIndex = 0; // 0 = Skrining Pasien, 1 = Riwayat Konsultasi
   final Map<String, String> _patientNamesCache = {};
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
     _populateInitialNames();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _populateInitialNames() {
@@ -203,6 +211,21 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                     });
                   }
 
+                  final query = _searchQuery.trim().toLowerCase();
+                  final filteredScreenings = query.isEmpty
+                      ? liveScreenings
+                      : liveScreenings.where((item) {
+                          final name = _resolvePatientNameForScreening(item).toLowerCase();
+                          return name.contains(query);
+                        }).toList();
+
+                  final filteredConsultations = query.isEmpty
+                      ? consultations
+                      : consultations.where((c) {
+                          final name = _resolvePatientNameForConsultation(c).toLowerCase();
+                          return name.contains(query);
+                        }).toList();
+
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -267,13 +290,82 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                         ),
                       ),
 
+                      const SizedBox(height: 12),
+
+                      // ── Search Field: "Cari nama pasien..." ─────────────────
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Container(
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: const Color(0xFFE2E8F0),
+                              width: 1.2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.03),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: TextField(
+                            controller: _searchController,
+                            onChanged: (val) {
+                              setState(() {
+                                _searchQuery = val;
+                              });
+                            },
+                            decoration: InputDecoration(
+                              hintText: 'Cari nama pasien...',
+                              hintStyle: const TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF94A3B8),
+                                fontWeight: FontWeight.w400,
+                              ),
+                              prefixIcon: const Icon(
+                                Icons.search_rounded,
+                                color: Color(0xFF94A3B8),
+                                size: 22,
+                              ),
+                              suffixIcon: _searchQuery.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(
+                                        Icons.close_rounded,
+                                        size: 18,
+                                        color: Color(0xFF94A3B8),
+                                      ),
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        setState(() {
+                                          _searchQuery = '';
+                                        });
+                                      },
+                                    )
+                                  : null,
+                              border: InputBorder.none,
+                              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                          ),
+                        ),
+                      ),
+
                       const SizedBox(height: 14),
 
                       // ── Daftar Riwayat Berdasarkan Tab Terpilih ─────────────
                       Expanded(
                         child: _selectedTabIndex == 0
-                            ? _buildScreeningHistoryList(liveScreenings)
-                            : _buildConsultationHistoryList(consultations),
+                            ? _buildScreeningHistoryList(
+                                filteredScreenings,
+                                isSearching: query.isNotEmpty,
+                              )
+                            : _buildConsultationHistoryList(
+                                filteredConsultations,
+                                isSearching: query.isNotEmpty,
+                              ),
                       ),
                     ],
                   );
@@ -325,7 +417,10 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
   }
 
   /// Daftar riwayat skrining pasien
-  Widget _buildScreeningHistoryList(List<HistoryModel> liveScreenings) {
+  Widget _buildScreeningHistoryList(
+    List<HistoryModel> liveScreenings, {
+    bool isSearching = false,
+  }) {
     if (liveScreenings.isNotEmpty) {
       return ListView.separated(
         physics: const BouncingScrollPhysics(),
@@ -373,6 +468,38 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
             },
           );
         },
+      );
+    }
+
+    if (isSearching) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: const [
+            Icon(
+              Icons.search_off,
+              size: 48,
+              color: Color(0xFFCBD5E1),
+            ),
+            SizedBox(height: 10),
+            Text(
+              'Tidak ada pasien ditemukan',
+              style: TextStyle(
+                fontSize: 14,
+                color: Color(0xFF64748B),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Coba gunakan nama pasien yang lain.',
+              style: TextStyle(
+                fontSize: 12,
+                color: Color(0xFF94A3B8),
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -551,8 +678,43 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
   }
 
   /// Daftar riwayat konsultasi pasien
-  Widget _buildConsultationHistoryList(dynamic consultations) {
+  Widget _buildConsultationHistoryList(
+    dynamic consultations, {
+    bool isSearching = false,
+  }) {
     if (consultations == null || consultations.isEmpty) {
+      if (isSearching) {
+        return Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: const [
+              Icon(
+                Icons.search_off,
+                size: 48,
+                color: Color(0xFFCBD5E1),
+              ),
+              SizedBox(height: 10),
+              Text(
+                'Tidak ada pasien ditemukan',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Color(0xFF64748B),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              SizedBox(height: 4),
+              Text(
+                'Coba gunakan nama pasien yang lain.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF94A3B8),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
