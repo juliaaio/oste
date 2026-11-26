@@ -462,6 +462,9 @@ class ChatService extends ChangeNotifier {
       };
       if (newStatus != null) {
         updateData['consultationStatus'] = newStatus;
+        updateData['consultation_status'] = newStatus;
+        updateData['status'] = newStatus;
+        updateData['updatedAt'] = FieldValue.serverTimestamp();
       }
 
       try {
@@ -968,8 +971,8 @@ class ChatService extends ChangeNotifier {
             final snap = await chatDocRef.get();
             if (snap.exists) {
               final d = snap.data();
-              currentStatus = (d?['consultationStatus'] ??
-                      d?['status'] ??
+              currentStatus = (d?['status'] ??
+                      d?['consultationStatus'] ??
                       d?['consultation_status'])
                   ?.toString()
                   .toLowerCase()
@@ -988,6 +991,8 @@ class ChatService extends ChangeNotifier {
         }
       }
       chatMeta['consultationStatus'] = firestoreStatus;
+      chatMeta['consultation_status'] = firestoreStatus;
+      chatMeta['status'] = firestoreStatus;
 
       // Pastikan status di cache memori sinkron dengan status Firestore yang disimpan
       if (idxDoc >= 0) {
@@ -1168,25 +1173,7 @@ class ChatService extends ChangeNotifier {
     );
 
     // 1. Update status chats/{chatId} di Firestore PERTAMA KALI agar status mutlak tersimpan permanen
-    try {
-      final chatDocRef =
-          FirebaseFirestore.instance.collection('chats').doc(chatId);
-      await chatDocRef.update({
-        'consultationStatus': 'completed',
-      });
-      debugPrint('[ChatService] Konsultasi $chatId berhasil diselesaikan & di-update ke Firestore.');
-    } catch (e) {
-      try {
-        final chatDocRef =
-            FirebaseFirestore.instance.collection('chats').doc(chatId);
-        await chatDocRef.set({
-          'consultationStatus': 'completed',
-        }, SetOptions(merge: true));
-        debugPrint('[ChatService] Konsultasi $chatId berhasil di-set completed ke Firestore.');
-      } catch (err) {
-        debugPrint('[ChatService] Gagal simpan status completed ke Firestore: $err');
-      }
-    }
+    await _persistConsultationStatusToFirestore(chatId, 'completed');
 
     // 2. Simpan consultation history ke ConsultationHistoryService & Firestore
     try {
@@ -1199,6 +1186,36 @@ class ChatService extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('[ChatService] Warning simpan riwayat konsultasi pasien: $e');
+    }
+  }
+
+  /// Helper internal untuk menulis field status konsultasi secara konsisten ke Firestore
+  Future<void> _persistConsultationStatusToFirestore(
+    String chatId,
+    String newStatus,
+  ) async {
+    if (chatId.trim().isEmpty) return;
+    final statusPayload = <String, dynamic>{
+      'consultationStatus': newStatus,
+      'consultation_status': newStatus,
+      'status': newStatus,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    final chatDocRef =
+        FirebaseFirestore.instance.collection('chats').doc(chatId);
+    try {
+      await chatDocRef.update(statusPayload);
+      debugPrint(
+          '[ChatService] Status chat $chatId berhasil di-update ke Firestore: $newStatus');
+    } catch (e) {
+      try {
+        await chatDocRef.set(statusPayload, SetOptions(merge: true));
+        debugPrint(
+            '[ChatService] Status chat $chatId di-set ke Firestore: $newStatus');
+      } catch (err) {
+        debugPrint(
+            '[ChatService] Gagal simpan status chat $chatId ke Firestore: $err');
+      }
     }
   }
 
@@ -1219,25 +1236,7 @@ class ChatService extends ChangeNotifier {
       notifyListeners();
     }
 
-    try {
-      final chatDocRef =
-          FirebaseFirestore.instance.collection('chats').doc(chatId);
-      await chatDocRef.update({
-        'consultationStatus': newStatus,
-      });
-      debugPrint('[ChatService] Status chat $chatId berhasil di-update ke Firestore: $newStatus');
-    } catch (e) {
-      try {
-        final chatDocRef =
-            FirebaseFirestore.instance.collection('chats').doc(chatId);
-        await chatDocRef.set({
-          'consultationStatus': newStatus,
-        }, SetOptions(merge: true));
-        debugPrint('[ChatService] Status chat $chatId di-set ke Firestore: $newStatus');
-      } catch (err) {
-        debugPrint('[ChatService] Gagal simpan status chat ke Firestore: $err');
-      }
-    }
+    await _persistConsultationStatusToFirestore(chatId, newStatus);
   }
 
   /// Filter percakapan berdasarkan status konsultasi (bebas dari akun dummy)
