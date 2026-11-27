@@ -4,8 +4,11 @@ import 'package:oste/features/consultation/doctor_list_page.dart';
 import 'package:oste/features/dashboard/dashboard_page.dart';
 import 'package:oste/features/history/models/history_model.dart';
 import 'package:oste/features/screening/screening_page.dart';
+import 'package:oste/models/recommendation_model.dart';
 import 'package:oste/services/history_service.dart';
+import 'package:oste/services/recommendation_service.dart';
 import 'package:oste/services/user_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Palet warna resmi halaman Hasil Skrining Osteoporosis
 class _HasilColors {
@@ -228,10 +231,13 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
 
     final items =
         widget.predictionData ?? HasilScreeningPage._defaultPredictionData;
+    final evidenceRecs = RecommendationService().generateRecommendations(
+      predictionData: items,
+      stringRecommendations: widget.recommendations,
+      isPositive: isPos,
+    );
     final recs = widget.recommendations ??
-        (isPos
-            ? HasilScreeningPage._highRiskRecommendations
-            : HasilScreeningPage._lowRiskRecommendations);
+        evidenceRecs.map((r) => r.title).toList();
 
     final currentUser = UserService().currentUser;
     final patientName = (currentUser != null && currentUser.name.isNotEmpty)
@@ -257,6 +263,32 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
     HistoryService().addScreening(history);
   }
 
+  Future<void> _openRecommendationUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    try {
+      final launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tidak dapat membuka tautan edukasi resmi.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal membuka tautan: $e'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isPos = widget.prediction != null
@@ -264,10 +296,11 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
         : (widget.scorePercentage >= 50);
     final items =
         widget.predictionData ?? HasilScreeningPage._defaultPredictionData;
-    final recs = widget.recommendations ??
-        (isPos
-            ? HasilScreeningPage._highRiskRecommendations
-            : HasilScreeningPage._lowRiskRecommendations);
+    final evidenceRecs = RecommendationService().generateRecommendations(
+      predictionData: items,
+      stringRecommendations: widget.recommendations,
+      isPositive: isPos,
+    );
 
     return Scaffold(
       backgroundColor: _HasilColors.background,
@@ -454,7 +487,7 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
               // =============================================================
               // 5. Card Rekomendasi
               // =============================================================
-              _buildRecommendationsCard(recs),
+              _buildRecommendationsCard(evidenceRecs),
               const SizedBox(height: 24),
             ],
           ),
@@ -1013,9 +1046,9 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
   }
 
   // ---------------------------------------------------------------------------
-  // Widget 5: Card Rekomendasi
+  // Widget 5: Card Rekomendasi Berbasis Bukti (Evidence-Based)
   // ---------------------------------------------------------------------------
-  Widget _buildRecommendationsCard(List<String> recs) {
+  Widget _buildRecommendationsCard(List<Recommendation> recs) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1039,51 +1072,159 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
 
-        // Kontainer List Rekomendasi
-        Container(
-          decoration: BoxDecoration(
-            color: _HasilColors.recCardBg,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: _HasilColors.recCardBorder,
-              width: 1.2,
+        // List Kartu Rekomendasi
+        for (int i = 0; i < recs.length; i++) ...[
+          if (i > 0) const SizedBox(height: 12),
+          _buildRecommendationItemCard(recs[i]),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildRecommendationItemCard(Recommendation item) {
+    return Container(
+      decoration: BoxDecoration(
+        color: _HasilColors.recCardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: _HasilColors.recCardBorder,
+          width: 1.2,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x04000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Baris Judul & Emoji / Ikon
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              if (item.emoji != null && item.emoji!.isNotEmpty) ...[
+                Text(
+                  item.emoji!,
+                  style: const TextStyle(fontSize: 18),
+                ),
+                const SizedBox(width: 8),
+              ] else ...[
+                Icon(
+                  item.icon,
+                  size: 18,
+                  color: _HasilColors.amberAccent,
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Text(
+                  item.title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: _HasilColors.textDark,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Deskripsi Rekomendasi
+          Text(
+            item.description,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w400,
+              color: Color(0xFF475569),
+              height: 1.45,
             ),
           ),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 12),
+
+          // Garis pemisah tipis
+          const Divider(
+            color: Color(0xFFFDE68A),
+            height: 1,
+            thickness: 0.8,
+          ),
+          const SizedBox(height: 10),
+
+          // Info Sumber & Tombol Link Eksternal
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              for (int i = 0; i < recs.length; i++) ...[
-                if (i > 0) const SizedBox(height: 10),
-                Row(
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      Icons.check_circle_rounded,
-                      size: 18,
-                      color: _HasilColors.amberAccent,
+                    const Text(
+                      '📖 Sumber:',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: _HasilColors.textMuted,
+                      ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        recs[i],
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF334155),
-                          height: 1.35,
-                        ),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.sourceName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: _HasilColors.textDark,
                       ),
                     ),
                   ],
                 ),
-              ],
+              ),
+              const SizedBox(width: 10),
+
+              // Tombol "Pelajari Selengkapnya ↗"
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => _openRecommendationUrl(item.sourceUrl),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Text(
+                          'Pelajari Selengkapnya',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: _HasilColors.amberDark,
+                          ),
+                        ),
+                        SizedBox(width: 4),
+                        Icon(
+                          Icons.open_in_new_rounded,
+                          size: 13,
+                          color: _HasilColors.amberDark,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

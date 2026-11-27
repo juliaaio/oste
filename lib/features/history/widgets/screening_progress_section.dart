@@ -20,20 +20,27 @@ class ScreeningProgressSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid ??
-        UserService().currentUser?.uid ??
-        '';
+    String uid = '';
+    try {
+      uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    } catch (_) {}
+    if (uid.isEmpty) {
+      uid = UserService().currentUser?.uid ?? '';
+    }
 
     return ListenableBuilder(
       listenable: HistoryService(),
       builder: (context, _) {
-        final stream = uid.isNotEmpty
-            ? FirebaseFirestore.instance
+        Stream<QuerySnapshot<Map<String, dynamic>>>? stream;
+        if (uid.isNotEmpty) {
+          try {
+            stream = FirebaseFirestore.instance
                 .collection('users')
                 .doc(uid)
                 .collection('riwayat_skrining')
-                .snapshots(includeMetadataChanges: true)
-            : null;
+                .snapshots(includeMetadataChanges: true);
+          } catch (_) {}
+        }
 
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: stream,

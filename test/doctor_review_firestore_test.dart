@@ -252,6 +252,39 @@ void main() {
     expect(find.text('Cukup bagus'), findsOneWidget);
   });
 
+  testWidgets('DoctorReviewPage renders user review with letter avatar fallback when UserModel has no photoUrl', (tester) async {
+    final service = DoctorReviewService();
+    const docId = 'doc_current_user_avatar_test';
+
+    // Tambahkan review milik currentUser (testUser.uid = 'user_tester_99')
+    await service.saveOrUpdateReview(
+      doctorId: docId,
+      userId: testUser.uid,
+      userName: testUser.name,
+      rating: 5.0,
+      comment: 'Pelayanan dokter sangat memuaskan dan ramah',
+    );
+
+    // Buka DoctorReviewPage saat currentUser login sebagai UserModel
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DoctorReviewPage(
+          doctor: testDoctor.copyWith(id: docId),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Pastikan tidak ada exception / crash NoSuchMethodError: photoUrl
+    expect(tester.takeException(), isNull);
+
+    // Verifikasi nama user, review text, dan inisial huruf ditampilkan
+    expect(find.text(testUser.name), findsOneWidget);
+    expect(find.text('Pelayanan dokter sangat memuaskan dan ramah'), findsOneWidget);
+    // Inisial 'B' dari 'Budi Test'
+    expect(find.text('B'), findsOneWidget);
+  });
+
   testWidgets('Validation prevents submitting review with comment under 10 chars or over 500 chars', (tester) async {
     const docId = 'doc_validation_test';
 

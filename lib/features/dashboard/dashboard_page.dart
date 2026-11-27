@@ -115,12 +115,14 @@ class _DashboardPageState extends State<DashboardPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    final patientUid = FirebaseAuth.instance.currentUser?.uid ??
+    try {
+      final patientUid = FirebaseAuth.instance.currentUser?.uid ??
         UserService().currentUser?.uid ??
         '';
-    if (patientUid.isNotEmpty) {
-      PatientPresenceService().setOffline(patientUid);
-    }
+      if (patientUid.isNotEmpty) {
+        PatientPresenceService().setOffline(patientUid);
+      }
+    } catch (_) {}
     ChatService().stopListeningPatientConversations();
     HistoryService().stopListening();
     super.dispose();

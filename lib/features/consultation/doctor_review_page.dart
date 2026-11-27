@@ -4,6 +4,7 @@ import 'package:oste/features/consultation/doctor_data.dart';
 import 'package:oste/features/consultation/write_review_page.dart';
 import 'package:oste/models/doctor_model.dart';
 import 'package:oste/models/doctor_review_model.dart';
+import 'package:oste/models/user_model.dart';
 import 'package:oste/services/doctor_review_service.dart';
 import 'package:oste/services/user_service.dart';
 
@@ -410,7 +411,7 @@ class DoctorReviewPage extends StatelessWidget {
   /// Item Ulasan Pasien
   Widget _buildReviewItem({
     required DoctorReview review,
-    required dynamic currentUser,
+    required UserModel? currentUser,
   }) {
     User? firebaseUser;
     try {
@@ -433,10 +434,12 @@ class DoctorReviewPage extends StatelessWidget {
                 : (review.userName.isNotEmpty ? review.userName : 'Pengguna')))
         : (review.userName.isNotEmpty ? review.userName : 'Pengguna');
 
+    // UserModel tidak memiliki field photoUrl.
+    // Gunakan photoURL dari FirebaseAuth (jika user saat ini login via Google/Firebase Auth),
+    // atau review.userPhoto dari Firestore.
+    // Jika null atau kosong, _buildAvatar secara otomatis menampilkan fallback inisial nama.
     final String? photoUrl = isCurrentUser
-        ? (currentUser?.photoUrl ??
-            firebaseUser?.photoURL ??
-            review.userPhoto)
+        ? (firebaseUser?.photoURL ?? review.userPhoto)
         : review.userPhoto;
 
     return Container(

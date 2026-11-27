@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oste/features/consultation/doctor_data.dart';
 import 'package:oste/features/dashboard/dashboard_page.dart';
 import 'package:oste/features/history/history_page.dart';
 import 'package:oste/features/history/models/history_model.dart';
 import 'package:oste/features/history/widgets/history_card.dart';
 import 'package:oste/features/screening/hasil_page.dart';
+import 'package:oste/models/consultation_history_model.dart';
+import 'package:oste/services/consultation_history_service.dart';
 import 'package:oste/services/history_service.dart';
 import 'package:oste/services/screening_service.dart';
 
@@ -96,6 +99,17 @@ void main() {
       expect(historyService.latestScreening, isNotNull);
       expect(historyService.latestScreening!.id, 's1');
       expect(historyService.allHistories.any((h) => h.type == HistoryType.screening), isTrue);
+
+      ConsultationHistoryService().addConsultation(
+        ConsultationHistory(
+          id: 'c1',
+          doctor: doctorList[0],
+          date: '17 Nov 2026',
+          time: '10:00 WIB',
+          summary: 'Konsultasi selesai',
+          diagnosis: 'Osteopenia',
+        ),
+      );
       expect(historyService.allHistories.any((h) => h.type == HistoryType.consultation), isTrue);
     });
   });

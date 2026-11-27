@@ -427,6 +427,7 @@ class _EditArticlePageState extends State<EditArticlePage> {
             ),
           ),
         ),
+<<<<<<< HEAD
         const Text(
           'Edit Artikel',
           style: TextStyle(
@@ -434,6 +435,58 @@ class _EditArticlePageState extends State<EditArticlePage> {
             fontWeight: FontWeight.w800,
             color: _EditArticleColors.textHeading,
             letterSpacing: -0.3,
+=======
+
+        // Judul Halaman
+        Expanded(
+          child: Text(
+            'Edit Artikel',
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: _EditArticleColors.textDark,
+              letterSpacing: -0.2,
+            ),
+          ),
+        ),
+
+        // Tombol Lonceng Notifikasi melingkar warna putih
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(22),
+              onTap: () {
+                ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Belum ada notifikasi baru untuk Admin.'),
+                    duration: Duration(seconds: 2),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
+              child: const Icon(
+                Icons.notifications_none_rounded,
+                color: _EditArticleColors.textDark,
+                size: 22,
+              ),
+            ),
+>>>>>>> f7480b6 (julia)
           ),
         ),
         const SizedBox(width: 44),

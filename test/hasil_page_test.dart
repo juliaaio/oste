@@ -56,10 +56,10 @@ void main() {
     expect(find.text('22 tahun'), findsOneWidget);
     expect(find.text('Jenis kelamin'), findsOneWidget);
     expect(find.text('Perempuan'), findsOneWidget);
-    expect(find.text('Perubahan hormonal'), findsOneWidget);
-    expect(find.text('Pascamenopause'), findsOneWidget);
     expect(find.text('Ras/Etnis'), findsOneWidget);
     expect(find.text('Asia'), findsOneWidget);
+    expect(find.text('Berat badan'), findsOneWidget);
+    expect(find.text('Normal'), findsOneWidget);
 
     // Test expanding prediction items
     final expandFinder = find.text('Lihat selengkapnya');
