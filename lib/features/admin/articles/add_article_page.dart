@@ -597,26 +597,17 @@ class _AddArticlePageState extends State<AddArticlePage> {
             ),
           ),
         ),
-<<<<<<< HEAD
-        const Text(
-          'Tambah Artikel',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: _AddArticleColors.textHeading,
-            letterSpacing: -0.3,
-=======
-
         // Judul Halaman
-        Expanded(
+        const Expanded(
           child: Text(
             'Tambah Artikel',
+            textAlign: TextAlign.center,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 19,
+              fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: _AddArticleColors.textDark,
-              letterSpacing: -0.2,
+              color: _AddArticleColors.textHeading,
+              letterSpacing: -0.3,
             ),
           ),
         ),
@@ -656,10 +647,8 @@ class _AddArticlePageState extends State<AddArticlePage> {
                 size: 22,
               ),
             ),
->>>>>>> f7480b6 (julia)
           ),
         ),
-        const SizedBox(width: 44),
       ],
     );
   }
