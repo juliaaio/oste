@@ -1,7 +1,9 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:oste/features/doctor_dashboard/widgets/doctor_decorations.dart';
 import 'package:oste/models/doctor_schedule_model.dart';
 import 'package:oste/services/doctor_schedule_service.dart';
+import 'package:oste/services/user_service.dart';
 
 /// Halaman Form Edit Jadwal Praktik Dokter
 class EditDoctorSchedulePage extends StatefulWidget {
@@ -145,6 +147,24 @@ class _EditDoctorSchedulePageState extends State<EditDoctorSchedulePage> {
   }
 
   Future<void> _saveSchedule() async {
+    final currentUid = FirebaseAuth.instance.currentUser?.uid ??
+        UserService().currentUser?.uid ??
+        '';
+    final isDoctor = UserService().currentUser?.isDoctor ?? false;
+    if (!isDoctor ||
+        currentUid.isEmpty ||
+        (widget.doctorId.isNotEmpty && widget.doctorId != currentUid)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Hanya dokter yang sedang login yang dapat mengubah jadwal miliknya sendiri.'),
+          backgroundColor: Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     // Validasi jam mulai dan jam selesai
     final startMinutes = _startTime.hour * 60 + _startTime.minute;
     final endMinutes = _endTime.hour * 60 + _endTime.minute;

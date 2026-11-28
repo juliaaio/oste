@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:oste/features/consultation/chat_page.dart';
-import 'package:oste/features/consultation/doctor_data.dart';
 import 'package:oste/features/doctor_dashboard/widgets/doctor_decorations.dart';
+import 'package:oste/models/doctor_model.dart';
 import 'package:oste/services/chat_service.dart';
+import 'package:oste/services/doctor_repository.dart';
 import 'package:oste/services/patient_presence_service.dart';
+import 'package:oste/services/user_service.dart';
 
 /// Tab Chat Pasien sesuai Figma Screenshot 2
 class DoctorChatListTab extends StatefulWidget {
@@ -39,17 +41,14 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([ChatService(), PatientPresenceService()]),
-      builder: (context, _) {
-        final allConversations = ChatService().conversations;
+    final doctorUid = UserService().currentUser?.uid ?? '';
+    return StreamBuilder<List<ConversationSummary>>(
+      stream: ChatService().streamDoctorConversations(doctorUid),
+      initialData: ChatService().conversations,
+      builder: (context, snapshot) {
+        final cleanList = snapshot.data ?? ChatService().conversations;
 
-        // 1. Bersihkan akun dummy secara permanen
-        final cleanList = allConversations.where((item) {
-          return !ChatService.isDummyConversation(item.chatId, item.patientName);
-        }).toList();
-
-        // 2. Bagi menjadi 4 kategori berdasarkan consultationStatus dari Firestore
+        // Bagi menjadi 4 kategori berdasarkan consultationStatus dari Firestore
         // All: seluruh percakapan pasien
         // Unread: chat yang statusnya 'unread' di Firestore (pasien kirim, belum dibalas dokter)
         // Active: chat yang statusnya 'active' di Firestore (dokter sudah buka & balas)
@@ -402,10 +401,17 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
         if (!context.mounted) return;
 
         // Buka halaman chat konsultasi dalam POV DOKTER
-        final doctor = doctorList.firstWhere(
-          (d) => d.id == item.doctorId,
-          orElse: () => doctorList[0],
-        );
+        final currentUser = UserService().currentUser;
+        final doctor = DoctorRepository().getDoctorById(item.doctorId) ??
+            DoctorModel(
+              uid: currentUser?.uid ?? item.doctorId,
+              id: currentUser?.uid ?? item.doctorId,
+              name: currentUser?.name.isNotEmpty == true
+                  ? currentUser!.name
+                  : 'Dokter',
+              email: currentUser?.email ?? '',
+              specialist: currentUser?.specialist ?? '',
+            );
 
         await Navigator.push(
           context,
@@ -557,7 +563,7 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    item.lastMessage,
+                    item.latestMessage,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -583,7 +589,7 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  item.time,
+                  item.latestTimestamp,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: item.unreadCount > 0

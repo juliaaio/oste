@@ -1,18 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oste/features/consultation/chat_page.dart';
-import 'package:oste/features/consultation/consultation_history_card.dart';
 import 'package:oste/features/consultation/consultation_history_page.dart';
 import 'package:oste/features/consultation/consultation_summary_page.dart';
-import 'package:oste/features/consultation/doctor_card.dart';
-import 'package:oste/features/consultation/doctor_data.dart';
 import 'package:oste/features/consultation/doctor_list_page.dart';
 import 'package:oste/features/consultation/doctor_profile_page.dart';
 import 'package:oste/models/chat_message.dart';
 import 'package:oste/models/consultation_history_model.dart';
+import 'package:oste/models/doctor_model.dart';
 import 'package:oste/services/consultation_history_service.dart';
 
 void main() {
+  const doctorUid1 = 'firebase_uid_doc_andi_001';
+  const doctorUid2 = 'firebase_uid_doc_edwin_002';
+
+  const mockDoctor1 = DoctorModel(
+    uid: doctorUid1,
+    id: doctorUid1,
+    name: 'dr. Andi Wijaya, Sp.OT',
+    email: 'andi@osteocare.com',
+    specialist: 'Sp. Orthopaedi & Traumatologi',
+    hospital: 'RS Orthopedi & Traumatologi',
+    experienceYears: 10,
+    isActive: true,
+  );
+
+  const mockDoctor2 = DoctorModel(
+    uid: doctorUid2,
+    id: doctorUid2,
+    name: 'dr. Edwin Pratama, Sp.KFR',
+    email: 'edwin@osteocare.com',
+    specialist: 'Sp. Kedokteran Fisik & Rehabilitasi',
+    hospital: 'RS Siloam',
+    experienceYears: 8,
+    isActive: true,
+  );
+
   group('Consultation Models & Service Tests', () {
     test('ConsultationHistory has no dummy data initially', () {
       final service = ConsultationHistoryService();
@@ -25,7 +48,7 @@ void main() {
       final item = ConsultationHistory(
         id: 'test_c_1',
         chatId: 'chat_123',
-        doctorId: 'doc_1',
+        doctorId: doctorUid1,
         doctorName: 'dr. Andi Wijaya, Sp.OT',
         doctorPhoto: 'https://example.com/doc.jpg',
         patientId: 'patient_456',
@@ -46,7 +69,7 @@ void main() {
       final map = item.toFirestore();
       expect(map['consultationId'], 'test_c_1');
       expect(map['chatId'], 'chat_123');
-      expect(map['doctorId'], 'doc_1');
+      expect(map['doctorId'], doctorUid1);
       expect(map['doctorName'], 'dr. Andi Wijaya, Sp.OT');
       expect(map['doctorPhoto'], 'https://example.com/doc.jpg');
       expect(map['patientId'], 'patient_456');
@@ -58,7 +81,7 @@ void main() {
       final fromMapItem = ConsultationHistory.fromMap('test_c_1', {
         'consultationId': 'test_c_1',
         'chatId': 'chat_123',
-        'doctorId': 'doc_1',
+        'doctorId': doctorUid1,
         'doctorName': 'dr. Andi Wijaya, Sp.OT',
         'doctorPhoto': 'https://example.com/doc.jpg',
         'patientId': 'patient_456',
@@ -75,7 +98,7 @@ void main() {
       });
 
       expect(fromMapItem.id, 'test_c_1');
-      expect(fromMapItem.doctorId, 'doc_1');
+      expect(fromMapItem.doctorId, doctorUid1);
       expect(fromMapItem.doctorName, 'dr. Andi Wijaya, Sp.OT');
       expect(fromMapItem.doctorPhoto, 'https://example.com/doc.jpg');
       expect(fromMapItem.patientId, 'patient_456');
@@ -95,7 +118,7 @@ void main() {
 
       final testConsultation = ConsultationHistory(
         id: 'test_hist_${DateTime.now().millisecondsSinceEpoch}',
-        doctor: doctorList[1], // dr. Edwin
+        doctor: mockDoctor2,
         date: '17 September 2026',
         time: '15:00 WIB',
         summary: 'Uji riwayat konsultasi',
@@ -118,13 +141,13 @@ void main() {
       expect(service.allConsultations.length, equals(initialCount + 1));
       expect(service.allConsultations.first.id, equals(testConsultation.id));
 
-      final edwinHistories = service.getConsultationsByDoctorId(doctorList[1].id);
+      final edwinHistories = service.getConsultationsByDoctorId(mockDoctor2.uid);
       expect(edwinHistories.any((h) => h.id == testConsultation.id), isTrue);
     });
   });
 
   group('Consultation Widget Tests', () {
-    testWidgets('DoctorListPage renders top-left back button, search, and doctor cards', (tester) async {
+    testWidgets('DoctorListPage renders top-left back button, search, and empty or doctor list state', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: DoctorListPage(),
@@ -134,11 +157,10 @@ void main() {
       expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
       expect(find.text('Daftar Dokter'), findsOneWidget);
       expect(find.text('Cari nama dokter atau spesialisasi'), findsOneWidget);
-      expect(find.byType(DoctorCard), findsWidgets);
     });
 
     testWidgets('DoctorProfilePage displays doctor info, schedule, chat button and history button', (tester) async {
-      final testDoctor = doctorList[0]; // dr. Andi Wijaya
+      const testDoctor = mockDoctor1;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -156,8 +178,8 @@ void main() {
       expect(find.text('Riwayat Konsultasi'), findsOneWidget);
     });
 
-    testWidgets('ChatPage initial state shows only greeting and interactive input', (tester) async {
-      final testDoctor = doctorList[0];
+    testWidgets('ChatPage initial state shows empty chat notice without dummy greeting and interactive input', (tester) async {
+      const testDoctor = mockDoctor1;
       final startTime = DateTime(2026, 9, 17, 10, 30);
 
       await tester.pumpWidget(
@@ -168,58 +190,18 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
 
-      // Verify greeting message and timestamp
-      expect(find.text('10:30'), findsOneWidget);
-      expect(find.textContaining('Selamat pagi, Aulia'), findsOneWidget);
-
-      // Verify summary card is NOT visible yet
+      // Verify dummy greeting is NOT shown
+      expect(find.textContaining('Selamat pagi, Aulia'), findsNothing);
       expect(find.text('Lihat Ringkasan Konsultasi'), findsNothing);
 
       // Verify input is enabled
       expect(find.byType(TextField), findsOneWidget);
     });
 
-    testWidgets('ChatPage completes after turns, disables input, and shows summary card', (tester) async {
-      final testDoctor = doctorList[0];
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ChatPage(doctor: testDoctor),
-        ),
-      );
-
-      // Send message 1
-      await tester.enterText(find.byType(TextField), 'Halo dok');
-      await tester.tap(find.byIcon(Icons.send_rounded));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 850));
-
-      // Send message 2
-      await tester.enterText(find.byType(TextField), 'Bagaimana solusinya dok?');
-      await tester.tap(find.byIcon(Icons.send_rounded));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 850));
-
-      // Send message 3
-      await tester.enterText(find.byType(TextField), 'Terima kasih dok');
-      await tester.tap(find.byIcon(Icons.send_rounded));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 850));
-
-      // Wait for closing notice and summary card
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump(const Duration(milliseconds: 500));
-
-      // Summary card should now appear
-      expect(find.text('Lihat Ringkasan Konsultasi'), findsOneWidget);
-
-      // Input should be disabled with hint "Konsultasi telah selesai"
-      expect(find.text('Konsultasi telah selesai'), findsOneWidget);
-    });
-
     testWidgets('ConsultationHistoryPage renders empty state when no consultations exist', (tester) async {
-      final testDoctor = doctorList[0];
+      const testDoctor = mockDoctor1;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -233,7 +215,7 @@ void main() {
     });
 
     testWidgets('ConsultationSummaryPage displays stored consultation details with follow-up advice', (tester) async {
-      final testDoctor = doctorList[0];
+      const testDoctor = mockDoctor1;
       final storedItem = ConsultationHistory(
         id: 'test_hist_summary',
         doctor: testDoctor,

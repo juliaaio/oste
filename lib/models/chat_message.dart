@@ -142,7 +142,7 @@ class ChatMessage {
       'senderRole': senderRole,
       'isRead': isRead || status == 'read',
       'status': isRead ? 'read' : status,
-      if (readAt != null) 'readAt': readAt!.toIso8601String(),
+      'readAt': readAt != null ? Timestamp.fromDate(readAt!) : null,
       if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
       if (createdAt != null) 'localTimestamp': createdAt!.millisecondsSinceEpoch,
     };

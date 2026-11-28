@@ -7,6 +7,7 @@ import 'package:oste/features/history/models/history_model.dart';
 import 'package:oste/features/history/widgets/history_card.dart';
 import 'package:oste/features/screening/hasil_page.dart';
 import 'package:oste/models/consultation_history_model.dart';
+import 'package:oste/models/doctor_model.dart';
 import 'package:oste/services/consultation_history_service.dart';
 import 'package:oste/services/history_service.dart';
 import 'package:oste/services/screening_service.dart';
@@ -103,7 +104,13 @@ void main() {
       ConsultationHistoryService().addConsultation(
         ConsultationHistory(
           id: 'c1',
-          doctor: doctorList[0],
+          doctor: const DoctorModel(
+            uid: 'firebase_uid_doc_andi_001',
+            id: 'firebase_uid_doc_andi_001',
+            name: 'dr. Andi Wijaya, Sp.OT',
+            email: 'andi@osteocare.com',
+            specialist: 'Sp. Orthopaedi & Traumatologi',
+          ),
           date: '17 Nov 2026',
           time: '10:00 WIB',
           summary: 'Konsultasi selesai',

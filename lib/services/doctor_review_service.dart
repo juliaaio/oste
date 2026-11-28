@@ -21,18 +21,18 @@ class DoctorReviewService extends ChangeNotifier {
       _doctorDocSubscriptions = {};
 
   /// Referensi subcollection reviews pada Firestore:
-  /// doctors/{doctorId}/reviews
+  /// users/{doctorUid}/reviews
   CollectionReference<Map<String, dynamic>> _reviewsRef(String doctorId) {
     return FirebaseFirestore.instance
-        .collection('doctors')
+        .collection('users')
         .doc(doctorId)
         .collection('reviews');
   }
 
   /// Referensi dokumen dokter pada Firestore:
-  /// doctors/{doctorId}
+  /// users/{doctorUid}
   DocumentReference<Map<String, dynamic>> _doctorDocRef(String doctorId) {
-    return FirebaseFirestore.instance.collection('doctors').doc(doctorId);
+    return FirebaseFirestore.instance.collection('users').doc(doctorId);
   }
 
   /// Berlangganan data ulasan dan dokumen dokter secara realtime dari Firestore

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oste/features/consultation/chat_page.dart';
-import 'package:oste/features/consultation/doctor_data.dart';
 import 'package:oste/features/doctor_dashboard/doctor_chat_list_tab.dart';
+import 'package:oste/models/doctor_model.dart';
 import 'package:oste/models/user_model.dart';
 import 'package:oste/services/chat_service.dart';
 import 'package:oste/services/doctor_presence_service.dart';
@@ -52,17 +52,25 @@ void main() {
   });
 
   group('DoctorChatListTab & ChatPage Real-time Presence Tests', () {
-    const patientId = 'patient_siti';
+    const doctorUid = 'firebase_uid_doc_intan_001';
+    const patientId = 'firebase_uid_patient_siti_001';
     const patientName = 'Siti Rahmawati';
-    final doctor = doctorList[0];
+    const doctor = DoctorModel(
+      uid: doctorUid,
+      id: doctorUid,
+      name: 'dr. Intan Permata, Sp.OT',
+      email: 'intan@osteocare.com',
+      specialist: 'Dokter Spesialis Orthopedi',
+      isActive: true,
+    );
 
     setUp(() {
       ChatService().clearForTesting();
       PatientPresenceService().clearForTesting();
-      DoctorPresenceService().setOnline(doctor.id);
+      DoctorPresenceService().setOnline(doctor.uid);
       UserService().setCurrentUserForTesting(
         const UserModel(
-          uid: 'doc_1',
+          uid: doctorUid,
           name: 'dr. Intan Permata, Sp.OT',
           email: 'intan@osteocare.com',
           role: 'doctor',
@@ -79,6 +87,18 @@ void main() {
     testWidgets(
         'DoctorChatListTab updates badge and indicator from Offline to Online when patient comes online',
         (tester) async {
+      await ChatService().sendMessage(
+        chatId: ChatService.formatChatId(doctorId: doctorUid, patientId: patientId),
+        text: 'Halo dokter',
+        isFromDoctor: false,
+        senderId: patientId,
+        receiverId: doctorUid,
+        patientId: patientId,
+        patientName: patientName,
+        doctorId: doctorUid,
+        doctorName: doctor.name,
+      );
+
       // Pasien awalnya offline
       PatientPresenceService().setMockStatus(patientId, false);
 
@@ -112,7 +132,7 @@ void main() {
         MaterialApp(
           home: ChatPage(
             doctor: doctor,
-            chatId: 'chat_doc_1_$patientId',
+            chatId: 'chat_${doctorUid}_$patientId',
             patientId: patientId,
             patientName: patientName,
             patientInitial: 'S',

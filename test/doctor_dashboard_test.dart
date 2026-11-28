@@ -4,7 +4,9 @@ import 'package:oste/features/doctor_dashboard/doctor_dashboard_page.dart';
 import 'package:oste/features/history/models/history_model.dart';
 import 'package:oste/features/screening/hasil_page.dart';
 import 'package:oste/models/user_model.dart';
+import 'package:oste/services/chat_service.dart';
 import 'package:oste/services/history_service.dart';
+import 'package:oste/services/patient_presence_service.dart';
 import 'package:oste/services/user_service.dart';
 
 void main() {
@@ -22,7 +24,7 @@ void main() {
 
     test('Doctor role is correctly recognized via isDoctor getter', () {
       const doctor1 = UserModel(
-        uid: 'doc_1',
+        uid: 'firebase_uid_doc_1',
         name: 'dr. Intan Permata, Sp.OT',
         email: 'intan@osteocare.com',
         role: 'doctor',
@@ -30,7 +32,7 @@ void main() {
       );
 
       const doctor2 = UserModel(
-        uid: 'doc_2',
+        uid: 'firebase_uid_doc_2',
         name: 'dr. Andi Wijaya',
         email: 'andi@osteocare.com',
         role: 'dokter',
@@ -101,6 +103,32 @@ void main() {
 
     testWidgets('Tapping Chat Pasien card switches to Chat Pasien tab',
         (tester) async {
+      ChatService().clearForTesting();
+      PatientPresenceService().clearForTesting();
+      PatientPresenceService().setMockStatus('pat_siti', true);
+      PatientPresenceService().setMockStatus('pat_ahmad', false);
+
+      await ChatService().sendMessage(
+        chatId: 'chat_doc_test_pat_siti',
+        text: 'Halo dok, saya Siti',
+        isFromDoctor: false,
+        senderId: 'pat_siti',
+        receiverId: 'doc_test',
+        patientId: 'pat_siti',
+        patientName: 'Siti Rahmawati',
+        doctorId: 'doc_test',
+      );
+      await ChatService().sendMessage(
+        chatId: 'chat_doc_test_pat_ahmad',
+        text: 'Halo dok, saya Ahmad',
+        isFromDoctor: false,
+        senderId: 'pat_ahmad',
+        receiverId: 'doc_test',
+        patientId: 'pat_ahmad',
+        patientName: 'Ahmad Maulana',
+        doctorId: 'doc_test',
+      );
+
       await tester.pumpWidget(
         const MaterialApp(
           home: DoctorDashboardPage(),

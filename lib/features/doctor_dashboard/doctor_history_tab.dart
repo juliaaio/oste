@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:oste/features/consultation/consultation_summary_page.dart';
-import 'package:oste/features/consultation/doctor_data.dart';
 import 'package:oste/features/doctor_dashboard/widgets/doctor_decorations.dart';
 import 'package:oste/features/history/models/history_model.dart';
 import 'package:oste/features/screening/hasil_page.dart';
@@ -80,8 +79,7 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
     }
     final convs = ChatService().conversations;
     for (final conv in convs) {
-      if (conv.patientName.isNotEmpty &&
-          !ChatService.isDummyConversation(conv.chatId, conv.patientName)) {
+      if (conv.patientName.isNotEmpty) {
         return conv.patientName;
       }
     }
@@ -104,8 +102,7 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
     }
     final convs = ChatService().conversations;
     for (final conv in convs) {
-      if (conv.patientName.isNotEmpty &&
-          !ChatService.isDummyConversation(conv.chatId, conv.patientName)) {
+      if (conv.patientName.isNotEmpty) {
         return conv.patientName;
       }
     }

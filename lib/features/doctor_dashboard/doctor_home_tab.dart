@@ -266,78 +266,52 @@ class DoctorHomeTab extends StatelessWidget {
                                           ),
                                         ),
                                         const Spacer(),
-                                        // Badge toggle Online/Offline
-                                        GestureDetector(
-                                          onTap: () {
-                                            if (uid.isEmpty) return;
-                                            if (isOnline) {
-                                              DoctorPresenceService()
-                                                  .setOffline(uid);
-                                            } else {
-                                              final linkedId = UserService()
-                                                      .currentUser
-                                                      ?.linkedDoctorId ??
-                                                  '';
-                                              DoctorPresenceService().setOnline(
-                                                uid,
-                                                doctorId: linkedId.isNotEmpty
-                                                    ? linkedId
-                                                    : uid,
-                                              );
-                                            }
-                                          },
-                                          child: AnimatedContainer(
-                                            duration: const Duration(
-                                                milliseconds: 200),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 3,
-                                            ),
-                                            decoration: BoxDecoration(
+                                        // Badge status Online/Offline otomatis (tanpa toggle manual)
+                                        AnimatedContainer(
+                                          duration: const Duration(
+                                              milliseconds: 200),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: isOnline
+                                                ? const Color(0xFFDCFCE7)
+                                                : const Color(0xFFF1F5F9),
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                            border: Border.all(
                                               color: isOnline
-                                                  ? const Color(0xFFDCFCE7)
-                                                  : const Color(0xFFF1F5F9),
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                              border: Border.all(
-                                                color: isOnline
-                                                    ? const Color(0xFF86EFAC)
-                                                    : const Color(0xFFCBD5E1),
-                                                width: 0.8,
+                                                  ? const Color(0xFF86EFAC)
+                                                  : const Color(0xFFCBD5E1),
+                                              width: 0.8,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Container(
+                                                width: 6,
+                                                height: 6,
+                                                decoration: BoxDecoration(
+                                                  color: isOnline
+                                                      ? const Color(0xFF16A34A)
+                                                      : const Color(0xFF94A3B8),
+                                                  shape: BoxShape.circle,
+                                                ),
                                               ),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Container(
-                                                  width: 6,
-                                                  height: 6,
-                                                  decoration: BoxDecoration(
-                                                    color: isOnline
-                                                        ? const Color(
-                                                            0xFF16A34A)
-                                                        : const Color(
-                                                            0xFF94A3B8),
-                                                    shape: BoxShape.circle,
-                                                  ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                isOnline ? 'Online' : 'Offline',
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: isOnline
+                                                      ? const Color(0xFF15803D)
+                                                      : const Color(0xFF64748B),
                                                 ),
-                                                const SizedBox(width: 4),
-                                                Text(
-                                                  isOnline
-                                                      ? 'Online'
-                                                      : 'Offline',
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: isOnline
-                                                        ? const Color(
-                                                            0xFF15803D)
-                                                        : const Color(
-                                                            0xFF64748B),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ],

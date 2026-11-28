@@ -454,6 +454,10 @@ class UserService extends ChangeNotifier {
         return 'Akun Anda berhasil masuk autentikasi, namun role pengguna tidak ditemukan pada koleksi Firestore. Pastikan akun terdaftar di koleksi "admins" (untuk Admin) atau "users" (untuk Pasien).';
       }
 
+      if (user.isDoctor) {
+        await DoctorPresenceService().setOnline(uid, doctorId: uid);
+      }
+
       return null; // sukses
     } on FirebaseAuthException catch (e) {
       return _friendlyAuthError(e);

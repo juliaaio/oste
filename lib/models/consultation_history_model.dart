@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:oste/features/consultation/doctor_data.dart';
 import 'package:oste/models/chat_message.dart';
 import 'package:oste/models/doctor_model.dart';
+import 'package:oste/services/doctor_repository.dart';
 
 /// Model representasi data riwayat konsultasi medis yang telah selesai
 class ConsultationHistory {
@@ -88,13 +88,13 @@ class ConsultationHistory {
   /// Getter Doctor untuk kompatibilitas UI yang mengakses `consultation.doctor`
   Doctor get doctor {
     if (_doctor != null) return _doctor!;
-    final match = doctorList.where((d) => d.id == doctorId).toList();
-    if (match.isNotEmpty) {
-      final d = match.first;
+    final d = DoctorRepository().getDoctorById(doctorId);
+    if (d != null) {
       if (doctorName.isNotEmpty && d.name != doctorName) {
         return d.copyWith(
           name: doctorName,
-          specialist: doctorSpecialist.isNotEmpty ? doctorSpecialist : d.specialist,
+          specialist:
+              doctorSpecialist.isNotEmpty ? doctorSpecialist : d.specialist,
           imageUrl: doctorPhoto.isNotEmpty ? doctorPhoto : d.imageUrl,
           hospital: doctorHospital.isNotEmpty ? doctorHospital : d.hospital,
         );
@@ -102,6 +102,7 @@ class ConsultationHistory {
       return d;
     }
     return Doctor(
+      uid: doctorId,
       id: doctorId,
       name: doctorName.isNotEmpty ? doctorName : 'dr. Spesialis',
       specialist:

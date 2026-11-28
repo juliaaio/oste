@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:oste/features/consultation/doctor_data.dart';
 import 'package:oste/features/doctor_dashboard/doctor_chat_list_tab.dart';
 import 'package:oste/features/doctor_dashboard/doctor_history_tab.dart';
 import 'package:oste/features/doctor_dashboard/doctor_home_tab.dart';
@@ -35,45 +34,24 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
 
     final user = UserService().currentUser;
     final doctorUid = user?.uid ?? '';
-    final linkedDoctorId = user?.linkedDoctorId ?? '';
-
-    // Kumpulkan seluruh alias ID dokter yang relevan agar pesan dari pasien & admin selalu masuk
-    final additionalIds = <String>[];
-    if (linkedDoctorId.isNotEmpty) additionalIds.add(linkedDoctorId);
-    // Sertakan seluruh ID dokter katalog (doc_1 .. doc_5) agar percakapan ke profil dokter mana pun
-    // selalu tersinkronisasi dan masuk ke akun dokter pada perangkat kedua
-    for (final d in doctorList) {
-      additionalIds.add(d.id);
-    }
 
     if (doctorUid.isNotEmpty) {
       // Mulai sinkronisasi jadwal praktik dokter real-time
       DoctorScheduleService().startListening();
 
-      // Mulai memantau percakapan dari Firestore untuk UID dokter dan seluruh alias ID
-      ChatService().startListeningDoctorConversations(
-        doctorUid,
-        linkedDoctorId: linkedDoctorId,
-        additionalDoctorIds: additionalIds,
-      );
+      // Mulai memantau percakapan dari Firestore untuk UID Firebase dokter
+      ChatService().startListeningDoctorConversations(doctorUid);
 
-      // Set status dokter menjadi Online
+      // Set status dokter menjadi Online menggunakan UID Firebase
       DoctorPresenceService().setOnline(
         doctorUid,
-        doctorId: _resolveDoctorId(user?.email ?? ''),
+        doctorId: doctorUid,
       );
     }
   }
 
-  /// Ambil doctorId statis yang ditautkan ke akun dokter ini.
-  /// Field 'linkedDoctorId' disimpan di Firestore saat dokter pertama login.
   String _resolveDoctorId(String email) {
-    // Gunakan linkedDoctorId dari profil Firestore jika tersedia.
-    // Jika kosong, gunakan UID Firebase sebagai fallback.
-    final linkedId = UserService().currentUser?.linkedDoctorId ?? '';
-    return linkedId.isNotEmpty
-        ? linkedId
-        : (UserService().currentUser?.uid ?? '');
+    return UserService().currentUser?.uid ?? '';
   }
 
   @override

@@ -1,16 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oste/features/consultation/doctor_data.dart';
 import 'package:oste/features/consultation/doctor_profile_page.dart';
 import 'package:oste/features/consultation/doctor_review_page.dart';
 import 'package:oste/features/consultation/write_review_page.dart';
+import 'package:oste/models/doctor_model.dart';
 import 'package:oste/models/doctor_review_model.dart';
 import 'package:oste/models/user_model.dart';
 import 'package:oste/services/doctor_review_service.dart';
 import 'package:oste/services/user_service.dart';
 
 void main() {
-  final testDoctor = doctorList[0]; // doc_1
+  const doctorUid = 'firebase_uid_doc_andi_001';
+  const testDoctor = DoctorModel(
+    uid: doctorUid,
+    id: doctorUid,
+    name: 'dr. Andi Wijaya, Sp.OT',
+    email: 'andi@osteocare.com',
+    specialist: 'Sp. Orthopaedi & Traumatologi',
+    hospital: 'RS Orthopedi & Traumatologi',
+    isActive: true,
+  );
   final testUser = UserModel(
     uid: 'user_tester_99',
     name: 'Budi Test',
@@ -30,7 +39,7 @@ void main() {
     final now = DateTime.now();
     final review = DoctorReview(
       userId: 'user_123',
-      doctorId: 'doc_1',
+      doctorId: doctorUid,
       userName: 'Siti Rahma',
       userPhoto: 'https://example.com/photo.png',
       rating: 4.5,
@@ -51,7 +60,7 @@ void main() {
     expect(map['rating'], 4.5);
     expect(map['comment'], 'Pelayanan sangat bagus dan ramah.');
 
-    final fromMap = DoctorReview.fromMap(map, 'user_123', 'doc_1');
+    final fromMap = DoctorReview.fromMap(map, 'user_123', doctorUid);
     expect(fromMap.userId, 'user_123');
     expect(fromMap.userName, 'Siti Rahma');
     expect(fromMap.rating, 4.5);

@@ -3,18 +3,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oste/features/consultation/consultation_history_page.dart';
 import 'package:oste/features/consultation/consultation_summary_page.dart';
-import 'package:oste/features/consultation/doctor_data.dart';
 import 'package:oste/features/history/history_page.dart';
 import 'package:oste/models/consultation_history_model.dart';
+import 'package:oste/models/doctor_model.dart';
 import 'package:oste/services/consultation_history_service.dart';
 
 void main() {
+  const doctorUid1 = 'firebase_uid_doc_andi_001';
+  const doctorUid2 = 'firebase_uid_doc_siti_002';
+
   group('1. Dummy Data Elimination Tests', () {
     test('ConsultationHistoryService has no hardcoded seed data on initialization', () {
       final service = ConsultationHistoryService();
       service.clear();
       expect(service.allConsultations, isEmpty);
-      expect(service.getConsultationsByDoctorId('doc_1'), isEmpty);
+      expect(service.getConsultationsByDoctorId(doctorUid1), isEmpty);
     });
   });
 
@@ -24,7 +27,7 @@ void main() {
       final item = ConsultationHistory(
         id: 'consult_test_123',
         chatId: 'chat_test_123',
-        doctorId: 'doc_1',
+        doctorId: doctorUid1,
         doctorName: 'dr. Andi Wijaya, Sp.OT',
         doctorPhoto: 'https://example.com/dr_andi.png',
         patientId: 'user_patient_99',
@@ -48,7 +51,7 @@ void main() {
       // Periksa field minimal yang disyaratkan user
       expect(map['consultationId'], equals('consult_test_123'));
       expect(map['chatId'], equals('chat_test_123'));
-      expect(map['doctorId'], equals('doc_1'));
+      expect(map['doctorId'], equals(doctorUid1));
       expect(map['doctorName'], equals('dr. Andi Wijaya, Sp.OT'));
       expect(map['doctorPhoto'], equals('https://example.com/dr_andi.png'));
       expect(map['patientId'], equals('user_patient_99'));
@@ -64,7 +67,7 @@ void main() {
       final firestoreData = <String, dynamic>{
         'consultationId': 'consult_rec_456',
         'chatId': 'chat_rec_456',
-        'doctorId': 'doc_2',
+        'doctorId': doctorUid2,
         'doctorName': 'dr. Siti Rahma, Sp.KFR',
         'doctorPhoto': 'https://example.com/dr_siti.png',
         'doctorSpecialist': 'Spesialis Kedokteran Fisik & Rehabilitasi',
@@ -87,7 +90,7 @@ void main() {
 
       expect(parsed.id, equals('consult_rec_456'));
       expect(parsed.chatId, equals('chat_rec_456'));
-      expect(parsed.doctorId, equals('doc_2'));
+      expect(parsed.doctorId, equals(doctorUid2));
       expect(parsed.doctorName, equals('dr. Siti Rahma, Sp.KFR'));
       expect(parsed.doctorPhoto, equals('https://example.com/dr_siti.png'));
       expect(parsed.doctorSpecialist, equals('Spesialis Kedokteran Fisik & Rehabilitasi'));
@@ -103,7 +106,7 @@ void main() {
 
       // Verifikasi backward-compatibility getter .doctor
       expect(parsed.doctor.name, equals('dr. Siti Rahma, Sp.KFR'));
-      expect(parsed.doctor.id, equals('doc_2'));
+      expect(parsed.doctor.uid, equals(doctorUid2));
     });
   });
 
@@ -139,7 +142,13 @@ void main() {
     });
 
     testWidgets('ConsultationSummaryPage displays given consultation properly without dummy data', (tester) async {
-      final doc = doctorList.first;
+      const doc = DoctorModel(
+        uid: doctorUid1,
+        id: doctorUid1,
+        name: 'dr. Andi Wijaya, Sp.OT',
+        email: 'andi@osteocare.com',
+        specialist: 'Sp. Orthopaedi & Traumatologi',
+      );
       final item = ConsultationHistory(
         id: 'hist_summary_test',
         doctor: doc,

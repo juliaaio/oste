@@ -113,7 +113,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     final adminUid = UserService().currentUser?.uid ?? 'admin_osteo';
     ChatService().startListeningPatientConversations(adminUid);
     ArticleService().seedDefaultArticlesIfEmpty();
-    DoctorRepository().seedDefaultDoctorsIfEmpty();
+    DoctorRepository().ensureListener();
     ExerciseVideoRepository().ensureListener();
   }
 

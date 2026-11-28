@@ -1,10 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:oste/features/consultation/doctor_data.dart';
 import 'package:oste/features/consultation/write_review_page.dart';
 import 'package:oste/models/doctor_model.dart';
 import 'package:oste/models/doctor_review_model.dart';
 import 'package:oste/models/user_model.dart';
+import 'package:oste/services/doctor_repository.dart';
 import 'package:oste/services/doctor_review_service.dart';
 import 'package:oste/services/user_service.dart';
 
@@ -25,8 +25,29 @@ class DoctorReviewPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Gunakan dokter yang diterima atau fallback ke dokter pertama
-    final currentDoctor = doctor ?? doctorList[0];
+    // Gunakan dokter yang diterima atau fallback ke dokter aktif pertama
+    final currentDoctor =
+        doctor ?? DoctorRepository().activeDoctors.firstOrNull;
+    if (currentDoctor == null) {
+      return Scaffold(
+        backgroundColor: _background,
+        appBar: AppBar(
+          backgroundColor: _background,
+          elevation: 0,
+          title: const Text(
+            'Ulasan Pasien',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: _textDark,
+            ),
+          ),
+        ),
+        body: const Center(
+          child: Text('Data dokter belum tersedia.'),
+        ),
+      );
+    }
     final reviewService = DoctorReviewService();
     final userService = UserService();
 

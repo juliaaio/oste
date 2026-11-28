@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:oste/models/doctor_schedule_model.dart';
 import 'package:oste/services/user_service.dart';
 
-/// Layanan Real-time Pengelolaan Jadwal Praktik Dokter OsteoCare
+/// Layanan Real-time Pengelolaan Jadwal Praktik Dokter OsteoCare.
+/// Seluruh jadwal diidentifikasi menggunakan Firebase Authentication UID dokter (`users/{uid}`).
 class DoctorScheduleService extends ChangeNotifier {
   static final DoctorScheduleService _instance =
       DoctorScheduleService._internal();
@@ -16,7 +17,6 @@ class DoctorScheduleService extends ChangeNotifier {
   }
 
   final Map<String, DoctorSchedule> _schedules = {};
-  DoctorSchedule? _latestDoctorSchedule;
   StreamSubscription<QuerySnapshot>? _schedulesSubscription;
   StreamSubscription<QuerySnapshot>? _presenceSubscription;
   StreamSubscription<QuerySnapshot>? _usersSubscription;
@@ -27,8 +27,7 @@ class DoctorScheduleService extends ChangeNotifier {
     if (_isListening) return;
     _isListening = true;
 
-    // 1. Saluran Utama: Dengarkan dari koleksi 'doctor_presence'
-    // Koleksi ini memiliki izin baca global (isAuthenticated()) dan izin tulis resmi (isOwner())
+    // 1. Dengarkan dari koleksi 'doctor_presence' (keyed by doctorUid)
     try {
       _presenceSubscription = FirebaseFirestore.instance
           .collection('doctor_presence')
@@ -37,20 +36,17 @@ class DoctorScheduleService extends ChangeNotifier {
         for (final doc in snapshot.docs) {
           final data = doc.data();
           final rawSchedule = data['schedule'];
-          final docId = data['doctorId']?.toString() ?? '';
           final uid = doc.id;
 
           if (rawSchedule != null && rawSchedule is Map) {
             final schedule = DoctorSchedule.fromMap(
               rawSchedule,
-              defaultId: docId.isNotEmpty ? docId : uid,
+              defaultId: uid,
             );
-            _latestDoctorSchedule = schedule;
-            _schedules[schedule.doctorId] = schedule;
-            if (docId.isNotEmpty) _schedules[docId] = schedule;
-            _schedules[uid] = schedule;
-            // Sinkronkan ke 'doc_1' sebagai ID profil dokter utama di katalog
-            _schedules['doc_1'] = schedule.copyWith(doctorId: 'doc_1');
+            _schedules[uid] = schedule.copyWith(doctorId: uid);
+            if (schedule.doctorId.isNotEmpty) {
+              _schedules[schedule.doctorId] = schedule;
+            }
           }
         }
         notifyListeners();
@@ -61,7 +57,7 @@ class DoctorScheduleService extends ChangeNotifier {
       debugPrint('[DoctorScheduleService] Gagal subscribe doctor_presence: $e');
     }
 
-    // 2. Saluran Kedua: Dengarkan dari koleksi 'doctor_schedules'
+    // 2. Dengarkan dari koleksi 'doctor_schedules' (keyed by doctorUid)
     try {
       _schedulesSubscription = FirebaseFirestore.instance
           .collection('doctor_schedules')
@@ -69,29 +65,31 @@ class DoctorScheduleService extends ChangeNotifier {
           .listen((snapshot) {
         for (final doc in snapshot.docs) {
           final schedule = DoctorSchedule.fromFirestore(doc);
-          _latestDoctorSchedule = schedule;
-          _schedules[schedule.doctorId] = schedule;
           _schedules[doc.id] = schedule;
-          _schedules['doc_1'] = schedule.copyWith(doctorId: 'doc_1');
+          if (schedule.doctorId.isNotEmpty) {
+            _schedules[schedule.doctorId] = schedule;
+          }
         }
         notifyListeners();
       }, onError: (e) {
-        debugPrint('[DoctorScheduleService] Note: doctor_schedules fallback to presence: $e');
+        debugPrint(
+            '[DoctorScheduleService] Note: doctor_schedules fallback to presence: $e');
       });
     } catch (e) {
-      debugPrint('[DoctorScheduleService] Gagal subscribe doctor_schedules: $e');
+      debugPrint(
+          '[DoctorScheduleService] Gagal subscribe doctor_schedules: $e');
     }
 
-    // 3. Saluran Ketiga: Dengarkan jadwal dari koleksi 'users' dokter
+    // 3. Dengarkan jadwal dari koleksi 'users' untuk user dengan role == 'doctor'
     try {
       _usersSubscription = FirebaseFirestore.instance
           .collection('users')
+          .where('role', isEqualTo: 'doctor')
           .snapshots(includeMetadataChanges: true)
           .listen((snapshot) {
         for (final doc in snapshot.docs) {
           final data = doc.data();
           final rawSchedule = data['schedule'];
-          final role = data['role']?.toString().toLowerCase().trim() ?? '';
           final uid = doc.id;
 
           if (rawSchedule != null && rawSchedule is Map) {
@@ -99,15 +97,11 @@ class DoctorScheduleService extends ChangeNotifier {
               rawSchedule,
               defaultId: uid,
             );
-            _latestDoctorSchedule = schedule;
-            _schedules[schedule.doctorId] = schedule;
-            _schedules[uid] = schedule;
-            _schedules['doc_1'] = schedule.copyWith(doctorId: 'doc_1');
-          } else if (role == 'doctor' || role == 'dokter') {
-            // Ambil dari field status dan jam jika ada
+            _schedules[uid] = schedule.copyWith(doctorId: uid);
+          } else {
             final bool? isPracticeActive = data['isPracticeActive'] as bool?;
-            if (isPracticeActive != null && _schedules.containsKey('doc_1')) {
-              _schedules['doc_1'] = _schedules['doc_1']!.copyWith(
+            if (isPracticeActive != null && _schedules.containsKey(uid)) {
+              _schedules[uid] = _schedules[uid]!.copyWith(
                 isActive: isPracticeActive,
               );
             }
@@ -122,145 +116,113 @@ class DoctorScheduleService extends ChangeNotifier {
     }
   }
 
-  /// Mengambil jadwal praktik dokter berdasarkan doctorId
-  DoctorSchedule getSchedule(String doctorId, {String? fallbackDoctorName}) {
-    // 1. Cek langsung pada cache map
-    if (_schedules.containsKey(doctorId)) {
-      return _schedules[doctorId]!;
+  /// Mengambil jadwal praktik dokter berdasarkan UID Firebase dokter
+  DoctorSchedule getSchedule(String doctorUid, {String? fallbackDoctorName}) {
+    if (doctorUid.isNotEmpty && _schedules.containsKey(doctorUid)) {
+      return _schedules[doctorUid]!;
     }
 
-    // 2. Jika doctorId adalah 'doc_1' dan sudah ada jadwal terbaru yang tersimpan
-    if ((doctorId == 'doc_1' || doctorId.isEmpty) && _latestDoctorSchedule != null) {
-      return _latestDoctorSchedule!;
-    }
-
-    // 3. Cek linkedDoctorId atau UID pengguna aktif
     final currentUser = UserService().currentUser;
-    if (currentUser != null) {
-      if (currentUser.linkedDoctorId.isNotEmpty &&
-          _schedules.containsKey(currentUser.linkedDoctorId)) {
-        return _schedules[currentUser.linkedDoctorId]!;
-      }
-      if (currentUser.uid.isNotEmpty &&
-          _schedules.containsKey(currentUser.uid)) {
-        return _schedules[currentUser.uid]!;
-      }
+    if (doctorUid.isEmpty &&
+        currentUser != null &&
+        currentUser.uid.isNotEmpty &&
+        _schedules.containsKey(currentUser.uid)) {
+      return _schedules[currentUser.uid]!;
     }
 
-    // 4. Jika ada jadwal yang telah diedit di aplikasi, gunakan sebagai fallback utama
-    if (_latestDoctorSchedule != null && doctorId == 'doc_1') {
-      return _latestDoctorSchedule!;
-    }
-
-    // 5. Fallback default awal jika belum ada jadwal yang tersimpan di Firestore
     return DoctorSchedule.defaultSchedule(
-      doctorId,
+      doctorUid,
       doctorName: fallbackDoctorName ?? currentUser?.name,
     );
   }
 
-  /// Stream jadwal dokter tertentu untuk widget reaktif
-  Stream<DoctorSchedule> getScheduleStream(String doctorId,
+  /// Stream jadwal dokter tertentu untuk widget reaktif berdasarkan UID
+  Stream<DoctorSchedule> getScheduleStream(String doctorUid,
       {String? fallbackDoctorName}) {
     return FirebaseFirestore.instance
         .collection('doctor_presence')
         .snapshots(includeMetadataChanges: true)
-        .map((_) => getSchedule(doctorId, fallbackDoctorName: fallbackDoctorName))
+        .map((_) =>
+            getSchedule(doctorUid, fallbackDoctorName: fallbackDoctorName))
         .handleError((_) {
-      return getSchedule(doctorId, fallbackDoctorName: fallbackDoctorName);
+      return getSchedule(doctorUid, fallbackDoctorName: fallbackDoctorName);
     });
   }
 
-  /// Menyimpan dan menyinkronkan jadwal praktik dokter ke Firestore
+  /// Menyimpan dan menyinkronkan jadwal praktik dokter ke Firestore.
+  /// Hanya dokter yang sedang login yang boleh mengubah jadwal miliknya sendiri.
   Future<void> saveSchedule(DoctorSchedule schedule) async {
-    final authUser = FirebaseAuth.instance.currentUser;
+    User? authUser;
+    try {
+      authUser = FirebaseAuth.instance.currentUser;
+    } catch (_) {}
     final currentUser = UserService().currentUser;
+
     final doctorUid = (authUser != null && authUser.uid.isNotEmpty)
         ? authUser.uid
         : (currentUser?.uid ?? '');
-    final linkedId = currentUser?.linkedDoctorId.isNotEmpty == true
-        ? currentUser!.linkedDoctorId
-        : 'doc_1';
 
-    // 1. Update cache lokal seketika agar UI langsung responsif tanpa delay
-    _latestDoctorSchedule = schedule;
-    _schedules[schedule.doctorId] = schedule;
-    if (doctorUid.isNotEmpty) _schedules[doctorUid] = schedule;
-    if (linkedId.isNotEmpty) _schedules[linkedId] = schedule;
-    // Hubungkan juga ke 'doc_1' yang merupakan dokter utama di katalog pasien & admin
-    _schedules['doc_1'] = schedule.copyWith(doctorId: 'doc_1');
+    if (doctorUid.isEmpty || (currentUser != null && !currentUser.isDoctor)) {
+      throw Exception(
+          'Hanya dokter yang sedang login yang dapat mengubah jadwal praktik.');
+    }
+
+    if (schedule.doctorId.isNotEmpty && schedule.doctorId != doctorUid) {
+      throw Exception(
+          'Anda tidak memiliki izin untuk mengubah jadwal dokter lain.');
+    }
+
+    final normalizedSchedule = schedule.copyWith(doctorId: doctorUid);
+
+    // 1. Update cache lokal seketika agar UI langsung responsif
+    _schedules[doctorUid] = normalizedSchedule;
     notifyListeners();
 
     // 2. Saluran 1: Simpan ke 'doctor_presence/{doctorUid}'
-    if (doctorUid.isNotEmpty) {
-      try {
-        await FirebaseFirestore.instance
-            .collection('doctor_presence')
-            .doc(doctorUid)
-            .set({
-          'schedule': schedule.toMap(),
-          'doctorId': 'doc_1',
-          'linkedDoctorId': linkedId,
-          'doctorUid': doctorUid,
-          'isPracticeActive': schedule.isActive,
-          'lastSeen': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-        debugPrint('[DoctorScheduleService] Sukses simpan jadwal ke doctor_presence/$doctorUid');
-      } catch (e) {
-        debugPrint('[DoctorScheduleService] Note: doctor_presence write error: $e');
-      }
+    try {
+      await FirebaseFirestore.instance
+          .collection('doctor_presence')
+          .doc(doctorUid)
+          .set({
+        'schedule': normalizedSchedule.toMap(),
+        'doctorId': doctorUid,
+        'doctorUid': doctorUid,
+        'isPracticeActive': normalizedSchedule.isActive,
+        'lastSeen': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint(
+          '[DoctorScheduleService] Note: doctor_presence write error: $e');
     }
 
     // 3. Saluran 2: Simpan ke 'users/{doctorUid}'
-    if (doctorUid.isNotEmpty) {
-      try {
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(doctorUid)
-            .set({
-          'schedule': schedule.toMap(),
-          'schedules':
-              '${schedule.getRepeatDaysFormatted()}, ${schedule.getFormattedTimeRange()}',
-          'isPracticeActive': schedule.isActive,
-        }, SetOptions(merge: true));
-        debugPrint('[DoctorScheduleService] Sukses update profil users/$doctorUid');
-      } catch (e) {
-        debugPrint('[DoctorScheduleService] Note: users write error: $e');
-      }
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(doctorUid)
+          .set({
+        'schedule': normalizedSchedule.toMap(),
+        'schedules':
+            '${normalizedSchedule.getRepeatDaysFormatted()}, ${normalizedSchedule.getFormattedTimeRange()}',
+        'isPracticeActive': normalizedSchedule.isActive,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('[DoctorScheduleService] Note: users write error: $e');
     }
 
-    // 4. Saluran 3: Simpan ke 'doctor_schedules' ('doc_1' dan ID dokter)
+    // 4. Saluran 3: Simpan ke 'doctor_schedules/{doctorUid}'
     try {
       await FirebaseFirestore.instance
           .collection('doctor_schedules')
-          .doc('doc_1')
-          .set(schedule.copyWith(doctorId: 'doc_1').toMap(), SetOptions(merge: true));
-
-      if (schedule.doctorId != 'doc_1') {
-        await FirebaseFirestore.instance
-            .collection('doctor_schedules')
-            .doc(schedule.doctorId)
-            .set(schedule.toMap(), SetOptions(merge: true))
-            .catchError((_) {});
-      }
-      if (doctorUid.isNotEmpty && doctorUid != schedule.doctorId) {
-        await FirebaseFirestore.instance
-            .collection('doctor_schedules')
-            .doc(doctorUid)
-            .set(schedule.copyWith(doctorId: doctorUid).toMap(), SetOptions(merge: true))
-            .catchError((_) {});
-      }
-      debugPrint('[DoctorScheduleService] Sukses simpan ke doctor_schedules');
+          .doc(doctorUid)
+          .set(normalizedSchedule.toMap(), SetOptions(merge: true));
     } catch (e) {
-      debugPrint('[DoctorScheduleService] Note: doctor_schedules write error: $e');
+      debugPrint(
+          '[DoctorScheduleService] Note: doctor_schedules write error: $e');
     }
 
     notifyListeners();
-  }
-
-  /// Mengambil seluruh jadwal dokter yang tersimpan
-  List<DoctorSchedule> getAllSchedules() {
-    return _schedules.values.toList();
   }
 
   @override

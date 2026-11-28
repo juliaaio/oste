@@ -40,9 +40,7 @@ class _DoctorScheduleCardState extends State<DoctorScheduleCard> {
       ]),
       builder: (context, _) {
         final user = UserService().currentUser;
-        final doctorId = (user?.linkedDoctorId.isNotEmpty == true)
-            ? user!.linkedDoctorId
-            : 'doc_1';
+        final doctorId = user?.uid ?? '';
         final doctorName = (user != null && user.name.isNotEmpty)
             ? (user.name.startsWith('dr.') ? user.name : 'dr. ${user.name}')
             : 'dr. Intan Permata, Sp.OT';

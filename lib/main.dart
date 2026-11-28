@@ -9,6 +9,7 @@ import 'features/dashboard/dashboard_page.dart';
 import 'features/doctor_dashboard/doctor_dashboard_page.dart';
 import 'features/welcome/welcome_page.dart';
 import 'routes/app_routes.dart';
+import 'services/doctor_presence_service.dart';
 import 'services/user_service.dart';
 
 Future<void> main() async {
@@ -30,8 +31,39 @@ Future<void> main() async {
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final user = UserService().currentUser;
+    if (user == null || !user.isDoctor || user.uid.isEmpty) return;
+
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      DoctorPresenceService().setOffline(user.uid);
+    } else if (state == AppLifecycleState.resumed) {
+      DoctorPresenceService().setOnline(user.uid, doctorId: user.uid);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

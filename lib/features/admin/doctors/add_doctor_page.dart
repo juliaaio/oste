@@ -42,6 +42,9 @@ class AddDoctorPage extends StatefulWidget {
 class _AddDoctorPageState extends State<AddDoctorPage> {
   final _formKey = GlobalKey<FormState>();
 
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  bool _obscurePassword = true;
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _hospitalController =
       TextEditingController(text: 'RS. Hayati II');
@@ -105,6 +108,8 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
 
   @override
   void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
     _nameController.dispose();
     _hospitalController.dispose();
     _experienceController.dispose();
@@ -739,8 +744,9 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
       }
 
       final newDoctor = DoctorModel(
-        id: 'doc_${DateTime.now().millisecondsSinceEpoch}',
         name: _nameController.text.trim(),
+        email: _emailController.text.trim(),
+        role: 'doctor',
         specialist: _selectedSpecialist ?? 'Sp. Orthopaedi & Traumatologi',
         imageUrl: finalPhotoUrl,
         hospital: _hospitalController.text.trim().isNotEmpty
@@ -762,7 +768,11 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
         isOnline: false,
       );
 
-      await DoctorRepository().addDoctor(newDoctor);
+      await DoctorRepository().createDoctorWithAuth(
+        doctor: newDoctor,
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -914,6 +924,72 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
                   validator: (val) {
                     if (val == null || val.trim().isEmpty) {
                       return 'Nama dokter wajib diisi';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // 2a. Email Dokter *
+                _buildFieldLabel('Email Dokter', isRequired: true),
+                TextFormField(
+                  controller: _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: _AddDoctorColors.textMain,
+                  ),
+                  decoration: _inputDecoration(
+                    hintText: 'Contoh: dokter@osteo.id',
+                    prefixIcon: Icons.email_outlined,
+                  ),
+                  validator: (val) {
+                    final v = val?.trim() ?? '';
+                    if (v.isEmpty) {
+                      return 'Email dokter wajib diisi';
+                    }
+                    if (!v.contains('@') || !v.contains('.')) {
+                      return 'Format email tidak valid';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // 2b. Password Awal *
+                _buildFieldLabel('Password Awal', isRequired: true),
+                TextFormField(
+                  controller: _passwordController,
+                  obscureText: _obscurePassword,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: _AddDoctorColors.textMain,
+                  ),
+                  decoration: _inputDecoration(
+                    hintText: 'Minimal 6 karakter',
+                    prefixIcon: Icons.lock_outline_rounded,
+                  ).copyWith(
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: _AddDoctorColors.textSecondary,
+                        size: 20,
+                      ),
+                      onPressed: () {
+                        setState(() => _obscurePassword = !_obscurePassword);
+                      },
+                    ),
+                  ),
+                  validator: (val) {
+                    if (val == null || val.isEmpty) {
+                      return 'Password awal wajib diisi';
+                    }
+                    if (val.length < 6) {
+                      return 'Password minimal 6 karakter';
                     }
                     return null;
                   },

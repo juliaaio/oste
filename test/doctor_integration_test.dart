@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oste/features/consultation/doctor_card.dart';
-import 'package:oste/features/consultation/doctor_data.dart';
 import 'package:oste/features/consultation/doctor_list_page.dart';
 import 'package:oste/features/consultation/doctor_profile_page.dart';
 import 'package:oste/models/doctor_model.dart';
@@ -13,34 +12,25 @@ void main() {
 
   group('Doctor Architecture Integration & POV Tests', () {
     late DoctorRepository repo;
+    const testDoctorUid = 'firebase_uid_test_doc_001';
 
     setUp(() {
       repo = DoctorRepository();
     });
 
-    test('Point 8: Existing default doctors are loaded accurately with complete fields', () {
-      final initialDocs = repo.allDoctors;
-      expect(initialDocs.length, greaterThanOrEqualTo(5));
-
-      final firstDoc = repo.getDoctorById('doc_1');
-      expect(firstDoc, isNotNull);
-      expect(firstDoc!.name, equals('dr. Andi Wijaya, Sp.OT'));
-      expect(firstDoc.specialist, equals('Sp. Orthopaedi & Traumatologi'));
-      expect(firstDoc.speciality, equals('Sp. Orthopaedi & Traumatologi'));
-      expect(firstDoc.photo, equals(firstDoc.imageUrl));
-      expect(firstDoc.experience, equals(10));
-      expect(firstDoc.experienceYears, equals(10));
-      expect(firstDoc.practicePlace, equals('RS Orthopedi & Traumatologi'));
-      expect(firstDoc.hospital, equals('RS Orthopedi & Traumatologi'));
-      expect(firstDoc.consultationFee, equals(75000));
-      expect(firstDoc.isActive, isTrue);
+    test('Point 1: Repository starts empty without dummy seed doctors', () {
+      expect(repo.allDoctors.any((d) => d.id == 'doc_1'), isFalse);
     });
 
-    test('Point 3: Add doctor from POV Admin reflects immediately in POV Pasien', () async {
+    test('Point 3: Add doctor with Firebase UID reflects immediately in Admin & Patient view', () async {
       const newTestDoctor = DoctorModel(
-        id: 'test_doc_admin_new_1',
+        uid: testDoctorUid,
+        id: testDoctorUid,
         name: 'dr. Dokter Baru Integrasi, Sp.OT',
+        email: 'baru.integrasi@osteocare.com',
         specialist: 'Spesialis Rekonstruksi Tulang',
+        hospital: 'RS Orthopedi',
+        experienceYears: 7,
         consultationFee: 85000,
         consultationFeeFormatted: 'Rp 85.000',
         imageUrl: 'https://example.com/test_doctor.jpg',
@@ -51,94 +41,96 @@ void main() {
         isActive: true,
       );
 
-      // Admin adds doctor
       await repo.addDoctor(newTestDoctor);
 
-      // Verify in Admin view (allDoctors)
-      final adminCheck = repo.allDoctors.firstWhere((d) => d.id == newTestDoctor.id);
+      final adminCheck = repo.allDoctors.firstWhere((d) => d.uid == testDoctorUid);
       expect(adminCheck.name, equals('dr. Dokter Baru Integrasi, Sp.OT'));
 
-      // Verify in Patient view (activeDoctors & doctorList)
-      final patientCheck = repo.activeDoctors.where((d) => d.id == newTestDoctor.id);
+      final patientCheck = repo.activeDoctors.where((d) => d.uid == testDoctorUid);
       expect(patientCheck.isNotEmpty, isTrue);
-      expect(doctorList.any((d) => d.id == newTestDoctor.id), isTrue);
     });
 
-    test('Point 4: Edit doctor name, speciality, photo, fee, and schedule syncs to Patient view', () async {
+    test('Point 4: Edit doctor professional profile syncs to Patient view', () async {
       const updatedDoctor = DoctorModel(
-        id: 'test_doc_admin_new_1',
+        uid: testDoctorUid,
+        id: testDoctorUid,
         name: 'dr. Dokter Baru Diperbarui, Sp.OT(K)',
+        email: 'baru.integrasi@osteocare.com',
         specialist: 'Spesialis Tulang Dewasa & Anak',
-        consultationFee: 120000,
-        consultationFeeFormatted: 'Rp 120.000',
+        hospital: 'RS Siloam',
+        experienceYears: 12,
+        nomorStr: 'STR-998877',
+        nomorSip: 'SIP-112233',
         imageUrl: 'https://example.com/updated_photo.jpg',
         biography: 'Biografi dokter yang telah diperbarui.',
-        schedules: 'Jumat - Sabtu, 08:00 - 12:00',
-        todaySchedule: ['08.00', '11.00'],
-        availableDays: ['Jumat', 'Sabtu'],
         isActive: true,
       );
 
-      // Admin updates doctor
-      await repo.updateDoctor(updatedDoctor);
+      await repo.updateDoctorProfile(updatedDoctor);
 
-      // Verify in Patient view
-      final patientDoctor = repo.activeDoctors.firstWhere((d) => d.id == 'test_doc_admin_new_1');
+      final patientDoctor = repo.activeDoctors.firstWhere((d) => d.uid == testDoctorUid);
       expect(patientDoctor.name, equals('dr. Dokter Baru Diperbarui, Sp.OT(K)'));
       expect(patientDoctor.specialist, equals('Spesialis Tulang Dewasa & Anak'));
-      expect(patientDoctor.speciality, equals('Spesialis Tulang Dewasa & Anak'));
+      expect(patientDoctor.hospital, equals('RS Siloam'));
       expect(patientDoctor.imageUrl, equals('https://example.com/updated_photo.jpg'));
-      expect(patientDoctor.photo, equals('https://example.com/updated_photo.jpg'));
-      expect(patientDoctor.consultationFee, equals(120000));
-      expect(patientDoctor.schedules, equals('Jumat - Sabtu, 08:00 - 12:00'));
-      expect(patientDoctor.schedule, equals('Jumat - Sabtu, 08:00 - 12:00'));
+      expect(patientDoctor.experienceYears, equals(12));
     });
 
-    test('Point 5: Toggle doctor active status (deactivate) hides doctor from Patient view', () async {
-      // Deactivate doctor
-      await repo.toggleDoctorActiveStatus('test_doc_admin_new_1');
+    test('Point 5: Toggle doctor active status hides doctor from Patient view', () async {
+      await repo.toggleDoctorActiveStatus(testDoctorUid);
 
-      // Admin still sees the inactive doctor in allDoctors
-      final adminCheck = repo.allDoctors.firstWhere((d) => d.id == 'test_doc_admin_new_1');
+      final adminCheck = repo.allDoctors.firstWhere((d) => d.uid == testDoctorUid);
       expect(adminCheck.isActive, isFalse);
 
-      // Patient does NOT see inactive doctor in activeDoctors or doctorList
-      final patientCheck = repo.activeDoctors.where((d) => d.id == 'test_doc_admin_new_1');
+      final patientCheck = repo.activeDoctors.where((d) => d.uid == testDoctorUid);
       expect(patientCheck.isEmpty, isTrue);
-      expect(doctorList.any((d) => d.id == 'test_doc_admin_new_1'), isFalse);
+
+      // Re-activate for next test
+      await repo.toggleDoctorActiveStatus(testDoctorUid);
+      expect(repo.activeDoctors.any((d) => d.uid == testDoctorUid), isTrue);
     });
 
-    test('Point 6 & 9: Deleting doctor permanently removes doctor without dummy revival', () async {
-      // Delete test doctor
-      await repo.deleteDoctor('test_doc_admin_new_1');
+    test('Point 6: Soft-deleting doctor sets isActive = false and removes from Patient view', () async {
+      await repo.deleteDoctor(testDoctorUid);
 
-      // Verify removed from both Admin and Patient
-      expect(repo.allDoctors.any((d) => d.id == 'test_doc_admin_new_1'), isFalse);
-      expect(repo.activeDoctors.any((d) => d.id == 'test_doc_admin_new_1'), isFalse);
-      expect(doctorList.any((d) => d.id == 'test_doc_admin_new_1'), isFalse);
+      final adminCheck = repo.allDoctors.firstWhere((d) => d.uid == testDoctorUid);
+      expect(adminCheck.isActive, isFalse);
+      expect(repo.activeDoctors.any((d) => d.uid == testDoctorUid), isFalse);
     });
 
     test('Point 7: Doctor reviews, rating calculation and doctor profile compatibility', () async {
       final reviewService = DoctorReviewService();
       await reviewService.saveOrUpdateReview(
-        doctorId: 'doc_1',
+        doctorId: testDoctorUid,
         userId: 'user_test_1',
         userName: 'Pasien Uji',
         rating: 5.0,
         comment: 'Sangat profesional dan membantu.',
       );
-      final andiReviews = reviewService.getReviewsForDoctor('doc_1');
-      expect(andiReviews.isNotEmpty, isTrue);
+      final reviews = reviewService.getReviewsForDoctor(testDoctorUid);
+      expect(reviews.isNotEmpty, isTrue);
 
-      final rating = reviewService.getAverageRating('doc_1');
+      final rating = reviewService.getAverageRating(testDoctorUid);
       expect(rating, greaterThan(0.0));
       expect(rating, lessThanOrEqualTo(5.0));
 
-      final dist = reviewService.getStarDistributionPercentages('doc_1');
+      final dist = reviewService.getStarDistributionPercentages(testDoctorUid);
       expect(dist.containsKey(5), isTrue);
     });
 
     testWidgets('Point 2 & 7: DoctorListPage and DoctorProfilePage render with reactive model without runtime error', (tester) async {
+      // Ensure at least one active doctor exists in repository
+      await repo.addDoctor(
+        const DoctorModel(
+          uid: 'firebase_uid_active_doc_002',
+          id: 'firebase_uid_active_doc_002',
+          name: 'dr. Edwin Pratama, Sp.OT',
+          email: 'edwin@osteocare.com',
+          specialist: 'Sp. Orthopaedi',
+          isActive: true,
+        ),
+      );
+
       await tester.pumpWidget(
         const MaterialApp(
           home: DoctorListPage(),
@@ -149,7 +141,6 @@ void main() {
       expect(find.byType(DoctorListPage), findsOneWidget);
       expect(find.byType(DoctorCard), findsWidgets);
 
-      // Render profile page
       final sampleDoctor = repo.activeDoctors.first;
       await tester.pumpWidget(
         MaterialApp(
@@ -165,4 +156,3 @@ void main() {
     });
   });
 }
-

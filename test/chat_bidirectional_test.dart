@@ -3,13 +3,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:oste/features/consultation/chat_bubble.dart';
 import 'package:oste/features/consultation/chat_page.dart';
 import 'package:oste/features/consultation/doctor_card.dart';
-import 'package:oste/features/consultation/doctor_data.dart';
 import 'package:oste/models/chat_message.dart';
+import 'package:oste/models/doctor_model.dart';
 import 'package:oste/models/user_model.dart';
 import 'package:oste/services/chat_service.dart';
 import 'package:oste/services/user_service.dart';
 
 void main() {
+  const doctorUid = 'firebase_uid_doc_andi_001';
+  const patientUid = 'firebase_uid_pat_budi_001';
+
+  const mockDoctor = DoctorModel(
+    uid: doctorUid,
+    id: doctorUid,
+    name: 'dr. Andi Wijaya, Sp.OT',
+    email: 'andi.wijaya@osteocare.com',
+    specialist: 'Sp. Orthopaedi & Traumatologi',
+    hospital: 'RS Orthopedi & Traumatologi',
+    experienceYears: 10,
+    isActive: true,
+  );
+
+  const mockPatient = UserModel(
+    uid: patientUid,
+    name: 'Budi Hartono',
+    email: 'budi@gmail.com',
+    role: 'patient',
+  );
+
   group('ChatBubble POV Tests', () {
     testWidgets('Patient POV renders doctor message on left and patient on right',
         (tester) async {
@@ -18,6 +39,8 @@ void main() {
         text: 'Pesan dari dokter',
         time: '10:00',
         isFromDoctor: true,
+        senderId: doctorUid,
+        receiverId: patientUid,
       );
 
       const patientMsg = ChatMessage(
@@ -25,6 +48,8 @@ void main() {
         text: 'Pesan dari pasien',
         time: '10:01',
         isFromDoctor: false,
+        senderId: patientUid,
+        receiverId: doctorUid,
       );
 
       await tester.pumpWidget(
@@ -49,9 +74,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Di POV Pasien: pesan dokter memakai DoctorChatBubble (kiri)
       expect(find.byType(DoctorChatBubble), findsOneWidget);
-      // Pesan pasien memakai UserChatBubble (kanan)
       expect(find.byType(UserChatBubble), findsOneWidget);
       expect(find.byType(PatientChatBubble), findsNothing);
     });
@@ -62,14 +85,18 @@ void main() {
         id: 'msg_1',
         text: 'Dok, punggung saya sakit',
         time: '08:20',
-        isFromDoctor: false, // dari pasien
+        isFromDoctor: false,
+        senderId: patientUid,
+        receiverId: doctorUid,
       );
 
       const docMsg = ChatMessage(
         id: 'msg_2',
         text: 'Baik, silakan istirahat dulu',
         time: '08:22',
-        isFromDoctor: true, // dari dokter
+        isFromDoctor: true,
+        senderId: doctorUid,
+        receiverId: patientUid,
       );
 
       await tester.pumpWidget(
@@ -81,13 +108,13 @@ void main() {
                   message: patientMsg,
                   doctorAvatarUrl: '',
                   isDoctorPOV: true,
-                  patientInitial: 'S',
+                  patientInitial: 'B',
                 ),
                 ChatBubble(
                   message: docMsg,
                   doctorAvatarUrl: '',
                   isDoctorPOV: true,
-                  patientInitial: 'S',
+                  patientInitial: 'B',
                 ),
               ],
             ),
@@ -96,63 +123,74 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Di POV Dokter: pesan masuk pasien memakai PatientChatBubble (kiri) dengan inisial 'S'
       expect(find.byType(PatientChatBubble), findsOneWidget);
-      expect(find.text('S'), findsOneWidget);
-      // Pesan balasan dokter memakai UserChatBubble (kanan)
+      expect(find.text('B'), findsOneWidget);
       expect(find.byType(UserChatBubble), findsOneWidget);
       expect(find.byType(DoctorChatBubble), findsNothing);
     });
   });
 
   group('ChatPage Doctor Mode (POV Dokter) Tests', () {
+    final chatId = ChatService.formatChatId(
+      doctorId: doctorUid,
+      patientId: patientUid,
+    );
+
     setUp(() {
+      ChatService().clearForTesting();
       UserService().setCurrentUserForTesting(
         const UserModel(
-          uid: 'doc_intan',
-          name: 'dr. Intan Permata, Sp.OT',
-          email: 'intan@osteocare.com',
+          uid: doctorUid,
+          name: 'dr. Andi Wijaya, Sp.OT',
+          email: 'andi.wijaya@osteocare.com',
           role: 'doctor',
-          specialist: 'Dokter Spesialis Orthopedi',
+          specialist: 'Sp. Orthopaedi & Traumatologi',
         ),
       );
     });
 
     tearDown(() {
+      ChatService().clearForTesting();
       UserService().setCurrentUserForTesting(null);
     });
 
     testWidgets(
-        'Doctor POV header displays Patient Name, not Doctor Name, and no auto greeting',
+        'Doctor POV header displays Patient Name, not Doctor Name, and renders realtime messages without auto greeting',
         (tester) async {
+      await ChatService().sendMessage(
+        chatId: chatId,
+        text: 'Dok, saya masih merasakan nyeri punggung bawah.',
+        isFromDoctor: false,
+        senderId: patientUid,
+        receiverId: doctorUid,
+        patientName: 'Budi Hartono',
+        patientId: patientUid,
+        doctorId: doctorUid,
+        doctorName: mockDoctor.name,
+      );
+
       await tester.pumpWidget(
         MaterialApp(
           home: ChatPage(
-            doctor: doctorList[0],
-            chatId: 'chat_siti',
-            patientId: 'patient_siti',
-            patientName: 'Siti Rahmawati',
-            patientInitial: 'S',
+            doctor: mockDoctor,
+            chatId: chatId,
+            patientId: patientUid,
+            patientName: 'Budi Hartono',
+            patientInitial: 'B',
             isPatientOnline: true,
-            isDoctorPOV: true, // Mode dokter
+            isDoctorPOV: true,
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      // Header AppBar menampilkan nama Pasien
-      expect(find.text('Siti Rahmawati'), findsOneWidget);
+      expect(find.text('Budi Hartono'), findsOneWidget);
       expect(find.text('Pasien OsteoCare'), findsOneWidget);
       expect(find.text('Online'), findsOneWidget);
-      // Nama dokter TIDAK tampil di judul AppBar lawan bicara
-      expect(find.text(doctorList[0].name), findsNothing);
-
-      // Sapaan otomatis dokter bot ("Selamat pagi, Aulia...") TIDAK boleh muncul
+      expect(find.text(mockDoctor.name), findsNothing);
       expect(find.textContaining('Selamat pagi, Aulia'), findsNothing);
-
-      // Pesan pasien seeded 'chat_siti' tampil di sisi kiri
       expect(
-        find.textContaining('Dok, saya masih merasakan nyeri'),
+        find.text('Dok, saya masih merasakan nyeri punggung bawah.'),
         findsOneWidget,
       );
       expect(find.byType(PatientChatBubble), findsOneWidget);
@@ -161,12 +199,17 @@ void main() {
     testWidgets(
         'Doctor sends message manually without triggering any bot automated reply',
         (tester) async {
+      final manualChatId = ChatService.formatChatId(
+        doctorId: doctorUid,
+        patientId: 'firebase_uid_pat_ahmad_002',
+      );
+
       await tester.pumpWidget(
         MaterialApp(
           home: ChatPage(
-            doctor: doctorList[0],
-            chatId: 'chat_test_manual',
-            patientId: 'patient_test',
+            doctor: mockDoctor,
+            chatId: manualChatId,
+            patientId: 'firebase_uid_pat_ahmad_002',
             patientName: 'Ahmad Maulana',
             patientInitial: 'A',
             isPatientOnline: true,
@@ -176,73 +219,90 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Ketik pesan balasan dokter
       await tester.enterText(
         find.byType(TextField),
         'Halo Ahmad, silakan kurangi beban latihan.',
       );
       await tester.tap(find.byIcon(Icons.send_rounded));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 1000));
+      await tester.pump(const Duration(milliseconds: 500));
 
-      // Pesan dokter tampil di layar
       expect(
         find.text('Halo Ahmad, silakan kurangi beban latihan.'),
         findsOneWidget,
       );
-
-      // Pastikan pesan dokter tampil di sisi kanan (UserChatBubble)
       expect(find.byType(UserChatBubble), findsOneWidget);
-
-      // TIDAK ADA balasan bot otomatis
       expect(
         find.textContaining('Dari data kamu, coba atur pola makan'),
         findsNothing,
       );
       expect(find.text('Lihat Ringkasan Konsultasi'), findsNothing);
 
-      // Verifikasi pesan tersimpan di ChatService
-      final savedMessages = ChatService().getMessages('chat_test_manual');
+      final savedMessages = ChatService().getMessages(manualChatId);
       expect(savedMessages.isNotEmpty, isTrue);
       expect(savedMessages.last.text,
           equals('Halo Ahmad, silakan kurangi beban latihan.'));
       expect(savedMessages.last.isFromDoctor, isTrue);
+      expect(savedMessages.last.senderId, equals(doctorUid));
     });
 
     testWidgets(
-        'Patient POV still displays Doctor in header and supports patient consultation',
+        'Patient POV displays Doctor in header and streams bidirectional messages',
         (tester) async {
+      UserService().setCurrentUserForTesting(mockPatient);
+
+      await ChatService().sendMessage(
+        chatId: chatId,
+        text: 'Halo dok, saya ingin konsultasi tulang.',
+        isFromDoctor: false,
+        senderId: patientUid,
+        receiverId: doctorUid,
+        patientName: mockPatient.name,
+        patientId: patientUid,
+        doctorId: doctorUid,
+        doctorName: mockDoctor.name,
+      );
+
+      await ChatService().sendMessage(
+        chatId: chatId,
+        text: 'Halo Pak Budi, silakan ceritakan keluhannya.',
+        isFromDoctor: true,
+        senderId: doctorUid,
+        receiverId: patientUid,
+        patientName: mockPatient.name,
+        patientId: patientUid,
+        doctorId: doctorUid,
+        doctorName: mockDoctor.name,
+      );
+
       await tester.pumpWidget(
         MaterialApp(
           home: ChatPage(
-            doctor: doctorList[0],
-            isDoctorPOV: false, // Mode pasien
+            doctor: mockDoctor,
+            chatId: chatId,
+            patientId: patientUid,
+            isDoctorPOV: false,
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      // Header AppBar menampilkan nama Dokter
-      expect(find.text(doctorList[0].name), findsOneWidget);
-      expect(find.text(doctorList[0].specialist), findsOneWidget);
+      expect(find.text(mockDoctor.name), findsOneWidget);
+      expect(find.text(mockDoctor.specialist), findsOneWidget);
+      expect(find.text('Halo dok, saya ingin konsultasi tulang.'), findsOneWidget);
+      expect(find.text('Halo Pak Budi, silakan ceritakan keluhannya.'), findsOneWidget);
     });
   });
 
-  group('Patient Notification & Unread Indicator Tests', () {
-    const patientUid = 'patient_budi_123';
-    const docId = 'doc_1';
-    final chatId = ChatService.formatChatId(doctorId: docId, patientId: patientUid);
+  group('Patient Notification, Realtime Stream & Unread Indicator Tests', () {
+    final chatId = ChatService.formatChatId(
+      doctorId: doctorUid,
+      patientId: patientUid,
+    );
 
     setUp(() {
       ChatService().clearForTesting();
-      UserService().setCurrentUserForTesting(
-        const UserModel(
-          uid: patientUid,
-          name: 'Budi Hartono',
-          email: 'budi@gmail.com',
-          role: 'patient',
-        ),
-      );
+      UserService().setCurrentUserForTesting(mockPatient);
     });
 
     tearDown(() {
@@ -250,79 +310,76 @@ void main() {
       UserService().setCurrentUserForTesting(null);
     });
 
-    test('ChatService.formatChatId produces consistent deterministic chatId', () {
-      final id1 = ChatService.formatChatId(doctorId: 'doc_1', patientId: 'patient_budi_123');
-      final id2 = ChatService.formatChatId(doctorId: 'doc_1', patientId: 'patient_budi_123');
-      expect(id1, equals('chat_doc_1_patient_budi_123'));
+    test('ChatService.formatChatId produces consistent deterministic chatId using Firebase UIDs', () {
+      final id1 = ChatService.formatChatId(doctorId: doctorUid, patientId: patientUid);
+      final id2 = ChatService.formatChatId(doctorId: doctorUid, patientId: patientUid);
+      expect(id1, equals('chat_${doctorUid}_$patientUid'));
       expect(id1, equals(id2));
     });
 
-    test('Doctor sending reply updates patient unreadCount and message sender/receiver IDs', () async {
-      // 1. Pasien kirim pesan ke dokter
+    test('Bidirectional messaging updates unreadCount, sender/receiver UIDs, and emits on stream', () async {
       await ChatService().sendMessage(
         chatId: chatId,
         text: 'Halo dok, apakah suplemen kalsium aman?',
         isFromDoctor: false,
         senderId: patientUid,
-        receiverId: docId,
-        patientName: 'Budi Hartono',
+        receiverId: doctorUid,
+        patientName: mockPatient.name,
         patientId: patientUid,
-        doctorId: docId,
+        doctorId: doctorUid,
       );
 
       var messages = ChatService().getMessages(chatId);
       expect(messages.last.senderId, equals(patientUid));
-      expect(messages.last.receiverId, equals(docId));
+      expect(messages.last.receiverId, equals(doctorUid));
       expect(messages.last.isFromDoctor, isFalse);
 
-      // 2. Dokter membalas pesan pasien
       await ChatService().sendMessage(
         chatId: chatId,
         text: 'Aman jika dikonsumsi sesuai dosis harian ya Pak Budi.',
         isFromDoctor: true,
-        senderId: docId,
+        senderId: doctorUid,
         receiverId: patientUid,
-        patientName: 'Budi Hartono',
+        patientName: mockPatient.name,
         patientId: patientUid,
-        doctorId: docId,
+        doctorId: doctorUid,
       );
 
       messages = ChatService().getMessages(chatId);
       final docReply = messages.last;
-      expect(docReply.senderId, equals(docId));
+      expect(docReply.senderId, equals(doctorUid));
       expect(docReply.receiverId, equals(patientUid));
       expect(docReply.isFromDoctor, isTrue);
       expect(docReply.isRead, isFalse);
 
-      // 3. Indikator balasan belum dibaca bertambah untuk pasien
-      final unreadForDoc = ChatService().getPatientUnreadCountForDoctor(docId);
+      final streamMessages = await ChatService().getMessagesStream(chatId).first;
+      expect(streamMessages.length, equals(2));
+      expect(streamMessages.last.text,
+          equals('Aman jika dikonsumsi sesuai dosis harian ya Pak Budi.'));
+
+      final unreadForDoc = ChatService().getPatientUnreadCountForDoctor(doctorUid);
       expect(unreadForDoc, greaterThanOrEqualTo(1));
       expect(ChatService().totalPatientUnreadCount, greaterThanOrEqualTo(1));
     });
 
     test('Patient opening conversation updates isRead only for messages to patient and resets unread count', () async {
-      // Kirim pesan balasan dokter yang belum dibaca
       await ChatService().sendMessage(
         chatId: chatId,
         text: 'Silakan jadwalkan konsultasi lanjutan jika nyeri bertambah.',
         isFromDoctor: true,
-        senderId: docId,
+        senderId: doctorUid,
         receiverId: patientUid,
-        patientName: 'Budi Hartono',
+        patientName: mockPatient.name,
         patientId: patientUid,
-        doctorId: docId,
+        doctorId: doctorUid,
       );
 
-      // Pastikan ada pesan belum dibaca
-      expect(ChatService().getPatientUnreadCountForDoctor(docId), greaterThanOrEqualTo(1));
+      expect(ChatService().getPatientUnreadCountForDoctor(doctorUid), greaterThanOrEqualTo(1));
 
-      // Pasien membuka percakapan
       await ChatService().markConversationAsReadByPatient(chatId, patientUid);
 
-      // Unread count untuk pasien ter-reset ke 0
-      expect(ChatService().getPatientUnreadCountForDoctor(docId), equals(0));
+      expect(ChatService().getPatientUnreadCountForDoctor(doctorUid), equals(0));
 
-      // Pesan dari dokter berubah menjadi isRead = true
       final messages = ChatService().getMessages(chatId);
       final docMsgs = messages.where((m) => m.isFromDoctor);
       for (final m in docMsgs) {
@@ -331,23 +388,22 @@ void main() {
     });
 
     testWidgets('DoctorCard displays unread badge when doctor has replied', (tester) async {
-      // Set ada 2 pesan balasan dokter belum dibaca
       await ChatService().sendMessage(
         chatId: chatId,
         text: 'Pesan balasan dokter 1',
         isFromDoctor: true,
-        senderId: docId,
+        senderId: doctorUid,
         receiverId: patientUid,
-        patientName: 'Budi Hartono',
+        patientName: mockPatient.name,
         patientId: patientUid,
-        doctorId: docId,
+        doctorId: doctorUid,
       );
 
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: DoctorCard(
-              doctor: doctorList[0],
+              doctor: mockDoctor,
               onTap: () {},
             ),
           ),
@@ -355,14 +411,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Badge unread muncul di DoctorCard
       expect(find.textContaining('Balasan ('), findsOneWidget);
 
-      // Reset setelah dibaca
       await ChatService().markConversationAsReadByPatient(chatId, patientUid);
       await tester.pumpAndSettle();
 
-      // Setelah dibaca, teks kembali ke 'Lihat Profil'
       expect(find.text('Lihat Profil'), findsOneWidget);
     });
   });

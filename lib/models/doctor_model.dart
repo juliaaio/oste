@@ -3,8 +3,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 /// Data model tunggal dan terpadu untuk data dokter di OSTEOCARE.
 /// Digunakan bersama oleh POV Admin (CRUD & Manajemen Dokter)
 /// dan POV Pasien (Daftar Dokter, Profil, Jadwal, Rating, dan Konsultasi).
+/// Identitas utama menggunakan Firebase Authentication UID pada koleksi `users/{uid}`.
 class DoctorModel {
+  final String uid;
   final String id;
+  final String role;
   final String name;
   final String specialist;
   final String imageUrl;
@@ -29,13 +32,16 @@ class DoctorModel {
   final String jamSelesai;
 
   const DoctorModel({
-    required this.id,
+    String? uid,
+    String? id,
+    this.role = 'doctor',
     required this.name,
     String? specialist,
     String? speciality,
     double? rating,
     bool? isOnline,
     String? imageUrl,
+    String? photoUrl,
     String? photo,
     int? experienceYears,
     int? experience,
@@ -65,8 +71,12 @@ class DoctorModel {
     String? nomorSip,
     String? jamMulai,
     String? jamSelesai,
-  })  : specialist = specialist ?? speciality ?? 'Sp. Orthopaedi & Traumatologi',
+  })  : uid = uid ?? id ?? '',
+        id = id ?? uid ?? '',
+        specialist =
+            specialist ?? speciality ?? 'Sp. Orthopaedi & Traumatologi',
         imageUrl = imageUrl ??
+            photoUrl ??
             photo ??
             'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=400&q=80',
         rating = rating ?? 4.9,
@@ -94,8 +104,9 @@ class DoctorModel {
   /// Alias speciality <-> specialist
   String get speciality => specialist;
 
-  /// Alias photo <-> imageUrl
+  /// Alias photo / photoUrl <-> imageUrl
   String get photo => imageUrl;
+  String get photoUrl => imageUrl;
 
   /// Alias about <-> biography
   String get about => biography;
@@ -139,13 +150,16 @@ class DoctorModel {
   // ===========================================================================
 
   DoctorModel copyWith({
+    String? uid,
     String? id,
+    String? role,
     String? name,
     String? specialist,
     String? speciality,
     double? rating,
     bool? isOnline,
     String? imageUrl,
+    String? photoUrl,
     String? photo,
     int? experienceYears,
     int? experience,
@@ -170,13 +184,16 @@ class DoctorModel {
     String? jamMulai,
     String? jamSelesai,
   }) {
+    final resolvedUid = uid ?? id ?? this.uid;
     return DoctorModel(
-      id: id ?? this.id,
+      uid: resolvedUid,
+      id: resolvedUid,
+      role: role ?? this.role,
       name: name ?? this.name,
       specialist: specialist ?? speciality ?? this.specialist,
       rating: rating ?? this.rating,
       isOnline: isOnline ?? this.isOnline,
-      imageUrl: imageUrl ?? photo ?? this.imageUrl,
+      imageUrl: imageUrl ?? photoUrl ?? photo ?? this.imageUrl,
       experienceYears: experienceYears ?? experience ?? this.experienceYears,
       patientCount: patientCount ?? this.patientCount,
       reviewCount: reviewCount ?? this.reviewCount,
@@ -200,10 +217,13 @@ class DoctorModel {
 
   Map<String, dynamic> toMap() {
     return {
+      'uid': uid,
       'id': id,
+      'role': role,
       'nama': name,
       'name': name,
       'foto': imageUrl,
+      'photoUrl': imageUrl,
       'imageUrl': imageUrl,
       'photo': imageUrl,
       'spesialis': specialist,
@@ -215,8 +235,10 @@ class DoctorModel {
       'pengalaman': experienceYears,
       'experienceYears': experienceYears,
       'experience': experienceYears,
+      'nomorSTR': nomorStr,
       'nomor_str': nomorStr,
       'nomorStr': nomorStr,
+      'nomorSIP': nomorSip,
       'nomor_sip': nomorSip,
       'nomorSip': nomorSip,
       'hari_praktik': availableDays,
@@ -245,6 +267,11 @@ class DoctorModel {
   }
 
   factory DoctorModel.fromMap(String id, Map<String, dynamic> map) {
+    final resolvedUid =
+        (map['uid'] as String?)?.trim().isNotEmpty == true
+            ? (map['uid'] as String).trim()
+            : id;
+
     final days = (map['hari_praktik'] as List<dynamic>?)
             ?.map((e) => e.toString())
             .toList() ??
@@ -263,14 +290,19 @@ class DoctorModel {
         .trim();
 
     return DoctorModel(
-      id: id,
+      uid: resolvedUid,
+      id: resolvedUid,
+      role: (map['role'] as String?)?.trim().isNotEmpty == true
+          ? (map['role'] as String).trim()
+          : 'doctor',
       name: (map['nama'] as String? ?? map['name'] as String? ?? '').trim(),
       specialist: (map['spesialis'] as String? ??
               map['specialist'] as String? ??
               map['speciality'] as String? ??
               'Sp. Orthopaedi & Traumatologi')
           .trim(),
-      imageUrl: (map['foto'] as String? ??
+      imageUrl: (map['photoUrl'] as String? ??
+              map['foto'] as String? ??
               map['imageUrl'] as String? ??
               map['photo'] as String? ??
               'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=400&q=80')
@@ -318,11 +350,13 @@ class DoctorModel {
           const ['08.00', '13.00', '16.00'],
       availableDays: days,
       isActive: map['isActive'] as bool? ?? true,
-      nomorStr: (map['nomor_str'] as String? ??
+      nomorStr: (map['nomorSTR'] as String? ??
+              map['nomor_str'] as String? ??
               map['nomorStr'] as String? ??
               'STR/001234/2020')
           .trim(),
-      nomorSip: (map['nomor_sip'] as String? ??
+      nomorSip: (map['nomorSIP'] as String? ??
+              map['nomor_sip'] as String? ??
               map['nomorSip'] as String? ??
               'SIP/445/2020')
           .trim(),

@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
-import 'package:oste/features/consultation/doctor_data.dart';
 import 'package:oste/models/chat_message.dart';
 import 'package:oste/models/consultation_history_model.dart';
 import 'package:oste/services/consultation_history_service.dart';
+import 'package:oste/services/doctor_repository.dart';
 import 'package:oste/services/user_service.dart';
 
 /// Model metadata percakapan chat untuk daftar percakapan pasien-dokter
@@ -57,6 +57,12 @@ class ConversationSummary {
       lastSenderRole.toLowerCase() == 'admin' ||
       patientName.toLowerCase().contains('admin') ||
       patientId.toLowerCase().startsWith('admin');
+
+  /// Pesan terakhir untuk ditampilkan di chat list (alias lastMessage)
+  String get latestMessage => lastMessage;
+
+  /// Waktu terakhir untuk ditampilkan di chat list (alias time)
+  String get latestTimestamp => time;
 
   static const ConversationSummary empty = ConversationSummary(
     chatId: '',
@@ -125,7 +131,7 @@ class ConversationSummary {
     final pName = data['patientName']?.toString() ?? 'Pasien';
     final docId = data['doctorId']?.toString() ?? '';
     final docName = data['doctorName']?.toString() ?? '';
-    final rawTime = data['updatedAt'];
+    final rawTime = data['latestTimestamp'] ?? data['updatedAt'];
     String timeStr = data['lastMessageTime']?.toString() ?? '';
     if (timeStr.isEmpty && rawTime is Timestamp) {
       final dt = rawTime.toDate().toLocal();
@@ -139,7 +145,6 @@ class ConversationSummary {
         (data['unreadCountDoctor'] as num?)?.toInt() ??
         0;
     final patientUnread = (data['unreadCountPatient'] as num?)?.toInt() ?? 0;
-    final bool isDocRead = data['isRead'] as bool? ?? (docUnread == 0);
 
     final isAdminChat = (data['isAdminChat'] as bool? ?? false) ||
         (data['lastSenderRole']?.toString().toLowerCase() == 'admin') ||
@@ -176,7 +181,8 @@ class ConversationSummary {
       doctorName: docName,
       doctorSpecialist: data['doctorSpecialist']?.toString() ?? '',
       doctorImageUrl: data['doctorImageUrl']?.toString() ?? '',
-      lastMessage: data['lastMessage']?.toString() ?? '',
+      lastMessage:
+          (data['latestMessage'] ?? data['lastMessage'])?.toString() ?? '',
       time: timeStr,
       isOnline: data['isPatientOnline'] as bool? ?? false,
       unreadCount: docUnread,
@@ -196,88 +202,35 @@ class ChatService extends ChangeNotifier {
   static final ChatService _instance = ChatService._internal();
   factory ChatService() => _instance;
 
-  ChatService._internal() {
-    purgeAllDummyChats();
-  }
+  ChatService._internal();
 
-  /// Kumpulan ID percakapan dummy yang dihapus secara permanen
-  static const Set<String> dummyChatIds = {
-    'chat_siti',
-    'chat_ahmad',
-    'chat_dewi',
-    'chat_budi',
-    'chat_maya',
-    'chat_tono',
-    'chat_rina',
-    'chat_fajar',
-  };
-
-  /// Kumpulan nama pasien dummy yang dihapus secara permanen
-  static const Set<String> dummyPatientNames = {
-    'siti rahmawati',
-    'ahmad maulana',
-    'dewi lestari',
-    'budi santoso',
-    'maya sari',
-    'tono wirawan',
-    'rina amelia',
-    'fajar pratama',
-  };
-
-  /// Fungsi verifikasi apakah sebuah percakapan merupakan akun dummy.
-  ///
-  /// PENTING: Hanya gunakan exact match untuk chatId agar tidak memutus
-  /// chat real yang kebetulan mengandung nama dummy sebagai substring
-  /// (mis. chatId 'chat_doc1_ahmad_maulana_uid123' bukan dummy).
-  static bool isDummyConversation(String chatId, String patientName) {
-    final id = chatId.trim().toLowerCase();
-    final name = patientName.trim().toLowerCase();
-    // Exact match saja — substring match terlalu agresif dan bisa hapus chat real
-    if (dummyChatIds.contains(id)) return true;
-    // Exact match untuk nama pasien dummy (bukan substring)
-    if (dummyPatientNames.contains(name)) return true;
-    return false;
-  }
-
-  /// Menghapus seluruh percakapan dan pesan dummy dari Cloud Firestore dan memori lokal
-  Future<void> purgeAllDummyChats() async {
-    // 1. Hapus percakapan berdasarkan ID dokumen dummy dari Firestore
-    for (final id in dummyChatIds) {
-      try {
-        final docRef =
-            FirebaseFirestore.instance.collection('chats').doc(id);
-        final msgs = await docRef.collection('messages').get();
-        for (final m in msgs.docs) {
-          await m.reference.delete();
-        }
-        await docRef.delete();
-      } catch (_) {}
+  /// Stream daftar percakapan milik dokter langsung dari Firestore `chats` berdasarkan UID dokter
+  Stream<List<ConversationSummary>> streamDoctorConversations(String doctorUid) {
+    if (doctorUid.trim().isEmpty) {
+      return Stream.value(const []);
     }
-
-    // 2. Scan koleksi chats Firestore untuk menghapus dokumen dengan nama pasien dummy
     try {
-      final snapshot =
-          await FirebaseFirestore.instance.collection('chats').get();
-      for (final doc in snapshot.docs) {
-        final pName = doc.data()['patientName']?.toString() ?? '';
-        if (isDummyConversation(doc.id, pName)) {
-          final msgs = await doc.reference.collection('messages').get();
-          for (final m in msgs.docs) {
-            await m.reference.delete();
-          }
-          await doc.reference.delete();
-        }
-      }
-    } catch (_) {}
-
-    // 3. Bersihkan memori lokal
-    _conversations.removeWhere(
-        (c) => isDummyConversation(c.chatId, c.patientName));
-    _patientConversations.removeWhere(
-        (c) => isDummyConversation(c.chatId, c.patientName));
-    _localMessages.removeWhere(
-        (key, _) => isDummyConversation(key, ''));
-    notifyListeners();
+      return FirebaseFirestore.instance
+          .collection('chats')
+          .where('doctorId', isEqualTo: doctorUid.trim())
+          .snapshots(includeMetadataChanges: true)
+          .map((snapshot) {
+        final list = snapshot.docs
+            .map((doc) => ConversationSummary.fromFirestore(doc))
+            .toList();
+        list.sort((a, b) {
+          final aTime = a.updatedAt ?? DateTime(0);
+          final bTime = b.updatedAt ?? DateTime(0);
+          return bTime.compareTo(aTime);
+        });
+        _conversations
+          ..clear()
+          ..addAll(list);
+        return list;
+      }).handleError((_) => conversations);
+    } catch (_) {
+      return Stream.value(conversations);
+    }
   }
 
   /// Format ID percakapan konsisten dan deterministik dari identitas dokter dan pasien.
@@ -350,11 +303,6 @@ class ChatService extends ChangeNotifier {
 
           for (final doc in snapshot.docs) {
             final summary = ConversationSummary.fromFirestore(doc);
-            // Abaikan dan hapus percakapan dummy secara permanen dari Cloud Firestore
-            if (isDummyConversation(summary.chatId, summary.patientName)) {
-              doc.reference.delete().catchError((_) {});
-              continue;
-            }
             final idx =
                 _conversations.indexWhere((c) => c.chatId == summary.chatId);
             if (idx >= 0) {
@@ -395,9 +343,7 @@ class ChatService extends ChangeNotifier {
   /// Jumlah chat yang perlu ditangani dokter: status 'unread'
   /// Digunakan untuk badge bottom navigation bar
   int get totalUnreadCount => _conversations
-      .where((c) =>
-          !isDummyConversation(c.chatId, c.patientName) &&
-          c.consultationStatus == 'unread')
+      .where((c) => c.consultationStatus == 'unread')
       .length;
 
   /// Ekstraksi DateTime pesan secara aman dari Timestamp, localTimestamp, atau ID
@@ -523,10 +469,6 @@ class ChatService extends ChangeNotifier {
         _patientConversations.clear();
         for (final doc in snapshot.docs) {
           final summary = ConversationSummary.fromFirestore(doc);
-          if (isDummyConversation(summary.chatId, summary.patientName)) {
-            doc.reference.delete().catchError((_) {});
-            continue;
-          }
           _patientConversations.add(summary);
           // Jika pasien menerima pesan baru yang belum dibaca, perbarui status menjadi 'delivered'
           if (summary.unreadCountPatient > 0) {
@@ -719,7 +661,49 @@ class ChatService extends ChangeNotifier {
     return List.unmodifiable(_localMessages[chatId] ?? []);
   }
 
-  /// Stream pesan real-time dari Cloud Firestore dengan fallback cache lokal
+  /// Stream daftar percakapan milik pasien langsung dari Firestore berdasarkan UID pasien
+  Stream<List<ConversationSummary>> streamPatientConversations(
+      String patientUid) {
+    if (patientUid.trim().isEmpty) return Stream.value(const []);
+    try {
+      return FirebaseFirestore.instance
+          .collection('chats')
+          .where('patientId', isEqualTo: patientUid.trim())
+          .snapshots(includeMetadataChanges: true)
+          .map((snapshot) {
+        final list = snapshot.docs
+            .map((doc) => ConversationSummary.fromFirestore(doc))
+            .toList();
+        list.sort((a, b) {
+          final aTime = a.updatedAt ?? DateTime(0);
+          final bTime = b.updatedAt ?? DateTime(0);
+          return bTime.compareTo(aTime);
+        });
+        _patientConversations
+          ..clear()
+          ..addAll(list);
+        return list;
+      }).handleError((_) => patientConversations);
+    } catch (_) {
+      return Stream.value(patientConversations);
+    }
+  }
+
+  /// Ambil data percakapan pasien dengan dokter tertentu dari cache lokal
+  ConversationSummary? getPatientConversationForDoctor(String doctorUid) {
+    if (doctorUid.isEmpty) return null;
+    try {
+      return _patientConversations.firstWhere(
+        (c) =>
+            c.doctorId == doctorUid ||
+            c.chatId.startsWith('chat_${doctorUid}_'),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Stream pesan real-time langsung dari Cloud Firestore `chats/{chatId}/messages`
   Stream<List<ChatMessage>> getMessagesStream(String chatId) {
     try {
       return FirebaseFirestore.instance
@@ -728,35 +712,28 @@ class ChatService extends ChangeNotifier {
           .collection('messages')
           .snapshots(includeMetadataChanges: true)
           .map((snapshot) {
-        if (snapshot.docs.isNotEmpty) {
-          final firestoreMessages = snapshot.docs
-              .map((doc) => ChatMessage.fromFirestore(doc))
-              .toList();
+        final firestoreMessages = snapshot.docs
+            .map((doc) => ChatMessage.fromFirestore(doc))
+            .toList();
 
-          // Urutkan berdasarkan waktu pembuatan di Dart secara aman
-          // tanpa risiko dokumen di-drop oleh Firestore karena serverTimestamp pending/null
-          firestoreMessages.sort((a, b) {
-            final aTime = resolveMessageDateTime(a);
-            final bTime = resolveMessageDateTime(b);
-            final cmp = aTime.compareTo(bTime);
-            if (cmp != 0) return cmp;
-            return a.id.compareTo(b.id);
-          });
+        // Urutkan berdasarkan waktu pembuatan secara aman
+        firestoreMessages.sort((a, b) {
+          final aTime = resolveMessageDateTime(a);
+          final bTime = resolveMessageDateTime(b);
+          final cmp = aTime.compareTo(bTime);
+          if (cmp != 0) return cmp;
+          return a.id.compareTo(b.id);
+        });
 
-          _localMessages[chatId] = firestoreMessages;
-          return firestoreMessages;
-        }
-
-        // Jika dokumen di Firestore belum ada pesan baru, gunakan cache lokal
-        return _localMessages[chatId] ?? [];
+        _localMessages[chatId] = firestoreMessages;
+        return firestoreMessages;
       }).handleError((error) {
         debugPrint(
-            '[ChatService] Firestore stream error (offline fallback): $error');
-        return _localMessages[chatId] ?? [];
+            '[ChatService] Firestore stream error: $error');
+        return _localMessages[chatId] ?? const <ChatMessage>[];
       });
     } catch (_) {
-      // Fallback untuk testing atau jika Firebase offline
-      return Stream.value(_localMessages[chatId] ?? []);
+      return Stream.value(_localMessages[chatId] ?? const <ChatMessage>[]);
     }
   }
 
@@ -943,11 +920,13 @@ class ChatService extends ChangeNotifier {
       final Map<String, dynamic> chatMeta = {
         'chatId': chatId,
         'lastMessage': text,
+        'latestMessage': text,
         'lastMessageTime': timeStr,
         'lastSenderRole': effectiveSenderRole,
         'lastSenderId': senderId,
         'isAdminChat': isAdminSender,
         'updatedAt': FieldValue.serverTimestamp(),
+        'latestTimestamp': FieldValue.serverTimestamp(),
         // Jika dokter yang kirim: unreadCount dokter = 0, unreadCountPatient bertambah 1
         // Jika pasien/admin yang kirim: unreadCount dokter bertambah 1, unreadCountPatient = 0
         'unreadCount': isFromDoctor ? 0 : FieldValue.increment(1),
@@ -1121,14 +1100,13 @@ class ChatService extends ChangeNotifier {
       debugPrint('[ChatService] Error mengambil metadata chat: $e');
     }
 
-    final docMatch = doctorList.firstWhere(
-      (d) => d.id == doctorId,
-      orElse: () => doctorList.first,
-    );
-    if (doctorId.isEmpty) doctorId = docMatch.id;
-    if (doctorName.isEmpty) doctorName = docMatch.name;
-    if (doctorPhoto.isEmpty) doctorPhoto = docMatch.imageUrl;
-    if (doctorSpecialist.isEmpty) doctorSpecialist = docMatch.specialist;
+    final docMatch = DoctorRepository().getDoctorById(doctorId);
+    if (docMatch != null) {
+      if (doctorId.isEmpty) doctorId = docMatch.uid;
+      if (doctorName.isEmpty) doctorName = docMatch.name;
+      if (doctorPhoto.isEmpty) doctorPhoto = docMatch.imageUrl;
+      if (doctorSpecialist.isEmpty) doctorSpecialist = docMatch.specialist;
+    }
 
     final msgs = _localMessages[chatId] ?? [];
     final messageCount = msgs.length;
@@ -1151,7 +1129,7 @@ class ChatService extends ChangeNotifier {
       doctorPhoto: doctorPhoto,
       doctorImageUrl: doctorPhoto,
       doctorSpecialist: doctorSpecialist,
-      doctorHospital: docMatch.hospital,
+      doctorHospital: docMatch?.hospital ?? '',
       patientId: patientId,
       patientName: patientName,
       date: dateStr,
@@ -1239,19 +1217,13 @@ class ChatService extends ChangeNotifier {
     await _persistConsultationStatusToFirestore(chatId, newStatus);
   }
 
-  /// Filter percakapan berdasarkan status konsultasi (bebas dari akun dummy)
+  /// Filter percakapan berdasarkan status konsultasi
   List<ConversationSummary> get unreadConversations => List.unmodifiable(
-      _conversations.where((c) =>
-          !isDummyConversation(c.chatId, c.patientName) &&
-          c.consultationStatus == 'unread'));
+      _conversations.where((c) => c.consultationStatus == 'unread'));
 
   List<ConversationSummary> get activeConversations => List.unmodifiable(
-      _conversations.where((c) =>
-          !isDummyConversation(c.chatId, c.patientName) &&
-          c.consultationStatus == 'active'));
+      _conversations.where((c) => c.consultationStatus == 'active'));
 
   List<ConversationSummary> get completedConversations => List.unmodifiable(
-      _conversations.where((c) =>
-          !isDummyConversation(c.chatId, c.patientName) &&
-          c.consultationStatus == 'completed'));
+      _conversations.where((c) => c.consultationStatus == 'completed'));
 }

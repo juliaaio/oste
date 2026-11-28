@@ -35,15 +35,22 @@ service cloud.firestore {
     // - Pengguna dilarang menetapkan atau menaikkan hak akses menjadi Admin (case-insensitive).
     // - Role yang sudah ada tidak dapat diubah secara sepihak oleh pengguna melalui aplikasi.
     match /users/{userId} {
-      allow read: if isOwner(userId) || isDoctor() || isAdmin();
-      allow write: if isOwner(userId)
+      allow read: if isOwner(userId) || isDoctor() || isAdmin() || (isAuthenticated() && resource.data.role == 'doctor' && resource.data.isActive == true);
+      allow write: if isAdmin() || (
+        isOwner(userId)
         && (
           !('role' in request.resource.data) ||
           (
             !request.resource.data.role.matches('(?i)^.*(admin|administrator).*$') &&
             (resource == null || request.resource.data.role == resource.data.role)
           )
-        );
+        )
+      );
+
+      // Subkoleksi ulasan dokter: users/{doctorUid}/reviews/{userId}
+      match /reviews/{reviewId} {
+        allow read, write: if isAuthenticated();
+      }
 
       // Subkoleksi riwayat skrining: users/{userId}/riwayat_skrining/{skriningId}
       // Pasien dan dokter/admin dapat membaca riwayat skrining pasien.

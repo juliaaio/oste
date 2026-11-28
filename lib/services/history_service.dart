@@ -90,13 +90,13 @@ class HistoryService extends ChangeNotifier {
     notifyListeners();
 
     // Persist secara permanen ke Cloud Firestore (users/{uid}/riwayat_skrining)
-    final uid = FirebaseAuth.instance.currentUser?.uid ??
-        UserService().currentUser?.uid ??
-        screening.patientId ??
-        '';
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid ??
+          UserService().currentUser?.uid ??
+          screening.patientId ??
+          '';
 
-    if (uid.isNotEmpty) {
-      try {
+      if (uid.isNotEmpty) {
         final docRef = FirebaseFirestore.instance
             .collection('users')
             .doc(uid)
@@ -105,9 +105,9 @@ class HistoryService extends ChangeNotifier {
 
         await docRef.set(screening.toMap(), SetOptions(merge: true));
         debugPrint('[HistoryService] Berhasil menyimpan skrining ke Firestore: ${screening.id}');
-      } catch (e) {
-        debugPrint('[HistoryService] Gagal menyimpan skrining ke Firestore: $e');
       }
+    } catch (e) {
+      debugPrint('[HistoryService] Gagal menyimpan skrining ke Firestore: $e');
     }
   }
 

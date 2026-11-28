@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:oste/features/consultation/doctor_card.dart';
-import 'package:oste/features/consultation/doctor_data.dart';
 import 'package:oste/features/consultation/doctor_profile_page.dart';
 import 'package:oste/features/dashboard/dashboard_page.dart';
 import 'package:oste/models/doctor_model.dart';
@@ -32,10 +31,11 @@ class _DoctorListPageState extends State<DoctorListPage> {
       ChatService().startListeningPatientConversations(patientUid);
     }
     // Mulai mendengarkan status online dan jadwal praktik semua dokter secara real-time
+    DoctorRepository().ensureListener();
     DoctorPresenceService().startListeningAllDoctors();
     DoctorScheduleService().startListening();
-    for (final doc in doctorList) {
-      DoctorReviewService().subscribeToDoctorReviews(doc.id);
+    for (final doc in DoctorRepository().activeDoctors) {
+      DoctorReviewService().subscribeToDoctorReviews(doc.uid);
     }
   }
 
@@ -46,12 +46,12 @@ class _DoctorListPageState extends State<DoctorListPage> {
     super.dispose();
   }
 
-  List<Doctor> get _filteredDoctors {
+  List<Doctor> _filterDoctors(List<Doctor> source) {
     if (_searchQuery.trim().isEmpty) {
-      return doctorList;
+      return source;
     }
     final query = _searchQuery.toLowerCase().trim();
-    return doctorList.where((doc) {
+    return source.where((doc) {
       final nameMatches = doc.name.toLowerCase().contains(query);
       final specialistMatches = doc.specialist.toLowerCase().contains(query);
       return nameMatches || specialistMatches;
@@ -74,10 +74,15 @@ class _DoctorListPageState extends State<DoctorListPage> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: DoctorRepository(),
-      builder: (context, _) {
-        final filtered = _filteredDoctors;
+    return StreamBuilder<List<DoctorModel>>(
+      stream: DoctorRepository().streamActiveDoctors(),
+      initialData: DoctorRepository().activeDoctors,
+      builder: (context, snapshot) {
+        final activeDocs = snapshot.data ?? DoctorRepository().activeDoctors;
+        for (final doc in activeDocs) {
+          DoctorReviewService().subscribeToDoctorReviews(doc.uid);
+        }
+        final filtered = _filterDoctors(activeDocs);
 
         return Scaffold(
           backgroundColor: const Color(0xFFFFFEFA),

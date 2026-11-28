@@ -3,14 +3,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 /// Layanan singleton untuk mengelola status online/offline dokter secara real-time
-/// menggunakan Cloud Firestore sebagai backend presence.
+/// menggunakan Cloud Firestore sebagai backend presence (otomatis via login, logout, dan lifecycle).
 ///
 /// Struktur Firestore:
 ///   doctor_presence/{doctorUid}
+///     - status: "online" | "offline"
 ///     - isOnline: bool
-///     - lastSeen: Timestamp
-///     - doctorId: String  (doc_1, doc_2, dst.)
-///
+///     - lastSeen: Timestamp (serverTimestamp)
+///     - doctorUid: String (Firebase Auth UID)
 class DoctorPresenceService extends ChangeNotifier {
   static final DoctorPresenceService _instance =
       DoctorPresenceService._internal();
@@ -19,26 +19,33 @@ class DoctorPresenceService extends ChangeNotifier {
 
   static const _collection = 'doctor_presence';
 
-  // Cache status online per doctorId (bukan UID, karena client pakai doctorId seperti 'doc_1')
+  // Cache status online dan lastSeen per Firebase UID dokter
   final Map<String, bool> _onlineStatus = {};
+  final Map<String, DateTime> _lastSeenMap = {};
 
-  // Subscription stream per doctorId
+  // Subscription stream
   final Map<String, StreamSubscription<QuerySnapshot>> _subscriptions = {};
 
-  // ── SISI DOKTER (set status) ────────────────────────────────────────────────
+  // ── SISI DOKTER (set status otomatis) ──────────────────────────────────────
 
-  /// Set status dokter menjadi Online di Firestore.
-  /// Dipanggil saat DoctorDashboardPage dibuka / dokter login.
+  /// Set status dokter menjadi Online di Firestore (`status = "online"`, `lastSeen = serverTimestamp()`).
+  /// Dipanggil otomatis saat dokter login atau app lifecycle `resumed`.
   Future<void> setOnline(String doctorUid, {String doctorId = ''}) async {
+    if (doctorUid.isEmpty) return;
+    _onlineStatus[doctorUid] = true;
+    notifyListeners();
+
     try {
       await FirebaseFirestore.instance
           .collection(_collection)
           .doc(doctorUid)
           .set({
+        'uid': doctorUid,
+        'status': 'online',
         'isOnline': true,
         'lastSeen': FieldValue.serverTimestamp(),
         'doctorUid': doctorUid,
-        'doctorId': doctorId,
+        'doctorId': doctorId.isNotEmpty ? doctorId : doctorUid,
       }, SetOptions(merge: true));
       debugPrint('[DoctorPresence] $doctorUid set ONLINE');
     } catch (e) {
@@ -46,16 +53,24 @@ class DoctorPresenceService extends ChangeNotifier {
     }
   }
 
-  /// Set status dokter menjadi Offline di Firestore.
-  /// Dipanggil saat DoctorDashboardPage di-dispose / dokter logout.
+  /// Set status dokter menjadi Offline di Firestore (`status = "offline"`, `lastSeen = serverTimestamp()`).
+  /// Dipanggil otomatis saat dokter logout atau app lifecycle `paused`/`inactive`/`detached`.
   Future<void> setOffline(String doctorUid) async {
+    if (doctorUid.isEmpty) return;
+    _onlineStatus[doctorUid] = false;
+    _lastSeenMap[doctorUid] = DateTime.now();
+    notifyListeners();
+
     try {
       await FirebaseFirestore.instance
           .collection(_collection)
           .doc(doctorUid)
           .set({
+        'uid': doctorUid,
+        'status': 'offline',
         'isOnline': false,
         'lastSeen': FieldValue.serverTimestamp(),
+        'doctorUid': doctorUid,
       }, SetOptions(merge: true));
       debugPrint('[DoctorPresence] $doctorUid set OFFLINE');
     } catch (e) {
@@ -65,8 +80,7 @@ class DoctorPresenceService extends ChangeNotifier {
 
   // ── SISI PASIEN (listen status) ──────────────────────────────────────────────
 
-  /// Mulai mendengarkan status online semua dokter secara real-time.
-  /// Mendengarkan seluruh koleksi doctor_presence sekaligus.
+  /// Mulai mendengarkan status online & lastSeen semua dokter secara real-time.
   void startListeningAllDoctors() {
     if (_subscriptions.containsKey('_all')) return;
 
@@ -77,15 +91,29 @@ class DoctorPresenceService extends ChangeNotifier {
           .listen((snapshot) {
         for (final doc in snapshot.docs) {
           final data = doc.data();
-          final doctorId = data['doctorId']?.toString() ?? '';
           final doctorUid = doc.id;
-          final isOnline = data['isOnline'] as bool? ?? false;
+          final doctorId = data['doctorId']?.toString() ?? '';
+          final statusStr = data['status']?.toString().toLowerCase().trim();
+          final bool isOnline = statusStr != null && statusStr.isNotEmpty
+              ? statusStr == 'online'
+              : (data['isOnline'] as bool? ?? false);
 
-          // Simpan di cache dengan kedua key (UID dan doctorId)
+          final rawLastSeen = data['lastSeen'];
+          DateTime? lastSeenDate;
+          if (rawLastSeen is Timestamp) {
+            lastSeenDate = rawLastSeen.toDate();
+          }
+
+          _onlineStatus[doctorUid] = isOnline;
           if (doctorId.isNotEmpty) {
             _onlineStatus[doctorId] = isOnline;
           }
-          _onlineStatus[doctorUid] = isOnline;
+          if (lastSeenDate != null) {
+            _lastSeenMap[doctorUid] = lastSeenDate;
+            if (doctorId.isNotEmpty) {
+              _lastSeenMap[doctorId] = lastSeenDate;
+            }
+          }
         }
         notifyListeners();
       }, onError: (e) {
@@ -107,13 +135,29 @@ class DoctorPresenceService extends ChangeNotifier {
     _subscriptions.clear();
   }
 
-  /// Ambil status online dokter dari cache.
-  /// [doctorId] bisa berupa 'doc_1', 'doc_2', atau UID Firebase.
-  bool isOnline(String doctorId) {
+  /// Ambil status online dokter dari cache berdasarkan UID Firebase dokter.
+  bool isOnline(String doctorUid) {
     if (!_subscriptions.containsKey('_all')) {
       startListeningAllDoctors();
     }
-    return _onlineStatus[doctorId] ?? false;
+    return _onlineStatus[doctorUid] ?? false;
+  }
+
+  /// Ambil waktu terakhir aktif (`lastSeen`) dokter berdasarkan UID Firebase.
+  DateTime? getLastSeen(String doctorUid) {
+    if (!_subscriptions.containsKey('_all')) {
+      startListeningAllDoctors();
+    }
+    return _lastSeenMap[doctorUid];
+  }
+
+  /// Format teks status offline untuk UI pasien: `Terakhir aktif HH:mm` (atau `Offline` jika belum ada lastSeen).
+  String formatLastSeenText(String doctorUid) {
+    final lastSeen = getLastSeen(doctorUid);
+    if (lastSeen == null) return 'Offline';
+    final hh = lastSeen.hour.toString().padLeft(2, '0');
+    final mm = lastSeen.minute.toString().padLeft(2, '0');
+    return 'Terakhir aktif $hh:$mm';
   }
 
   /// Stream status online untuk satu dokter tertentu (berdasarkan UID dokter).
@@ -124,7 +168,12 @@ class DoctorPresenceService extends ChangeNotifier {
         .snapshots()
         .map((doc) {
       if (!doc.exists) return false;
-      return doc.data()?['isOnline'] as bool? ?? false;
+      final data = doc.data();
+      final statusStr = data?['status']?.toString().toLowerCase().trim();
+      if (statusStr != null && statusStr.isNotEmpty) {
+        return statusStr == 'online';
+      }
+      return data?['isOnline'] as bool? ?? false;
     });
   }
 }

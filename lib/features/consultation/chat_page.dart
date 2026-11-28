@@ -44,8 +44,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   final FocusNode _focusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
 
-  final List<ChatMessage> _messages = [];
-  StreamSubscription<List<ChatMessage>>? _messageSubscription;
+  int _lastMessageCount = 0;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _chatMetaSubscription;
   String _consultationStatus = 'unread';
 
@@ -128,88 +127,45 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       }
     }
 
-    // 1. Muat pesan awal yang tersimpan dari cache lokal ChatService
-    final existingMessages = ChatService().getMessages(_effectiveChatId);
-    if (existingMessages.isNotEmpty) {
-      _messages.addAll(existingMessages);
-      _messages.sort((a, b) {
-        final aTime = ChatService.resolveMessageDateTime(a);
-        final bTime = ChatService.resolveMessageDateTime(b);
-        final cmp = aTime.compareTo(bTime);
-        if (cmp != 0) return cmp;
-        return a.id.compareTo(b.id);
-      });
-    }
-
-    // 2. Tandai pesan sebagai sudah dibaca sesuai peran pengguna saat ini
+    // 1. Tandai pesan sebagai sudah dibaca sesuai peran pengguna saat ini
     _markCurrentConversationAsRead();
 
-    // 3. Dengarkan pembaruan real-time dari ChatService / Firestore
-    _messageSubscription =
-        ChatService().getMessagesStream(_effectiveChatId).listen((newMessages) {
-      if (newMessages.isNotEmpty && mounted) {
-        final map = <String, ChatMessage>{};
-        for (final m in _messages) {
-          map[m.id] = m;
-        }
-        for (final m in newMessages) {
-          map[m.id] = m;
-        }
-        final list = map.values.toList();
-        list.sort((a, b) {
-          final aTime = ChatService.resolveMessageDateTime(a);
-          final bTime = ChatService.resolveMessageDateTime(b);
-          final cmp = aTime.compareTo(bTime);
-          if (cmp != 0) return cmp;
-          return a.id.compareTo(b.id);
-        });
-
-        setState(() {
-          _messages
-            ..clear()
-            ..addAll(list);
-        });
-        _scrollToBottom();
-
-        // Jika halaman masih dibuka saat balasan baru tiba, langsung tandai dibaca
-        _markCurrentConversationAsRead();
-      }
-    });
-
-    // 4. Dengarkan pembaruan status konsultasi dari dokumen induk chat di Firestore
-    _chatMetaSubscription = FirebaseFirestore.instance
-        .collection('chats')
-        .doc(_effectiveChatId)
-        .snapshots(includeMetadataChanges: true)
-        .listen((snap) {
-      if (snap.exists && mounted) {
-        final data = snap.data();
-        final status = (data?['consultationStatus'] ??
-                data?['status'] ??
-                data?['consultation_status'])
-            ?.toString()
-            .toLowerCase()
-            .trim();
-        if (status != null &&
-            (status == 'unread' ||
-                status == 'active' ||
-                status == 'completed' ||
-                status == 'selesai' ||
-                status == 'aktif' ||
-                status == 'belum dibaca')) {
-          final normalizedStatus = (status == 'selesai')
-              ? 'completed'
-              : (status == 'aktif'
-                  ? 'active'
-                  : (status == 'belum dibaca' ? 'unread' : status));
-          if (_consultationStatus != normalizedStatus) {
-            setState(() {
-              _consultationStatus = normalizedStatus;
-            });
+    // 2. Dengarkan pembaruan status konsultasi dari dokumen induk chat di Firestore
+    try {
+      _chatMetaSubscription = FirebaseFirestore.instance
+          .collection('chats')
+          .doc(_effectiveChatId)
+          .snapshots(includeMetadataChanges: true)
+          .listen((snap) {
+        if (snap.exists && mounted) {
+          final data = snap.data();
+          final status = (data?['consultationStatus'] ??
+                  data?['status'] ??
+                  data?['consultation_status'])
+              ?.toString()
+              .toLowerCase()
+              .trim();
+          if (status != null &&
+              (status == 'unread' ||
+                  status == 'active' ||
+                  status == 'completed' ||
+                  status == 'selesai' ||
+                  status == 'aktif' ||
+                  status == 'belum dibaca')) {
+            final normalizedStatus = (status == 'selesai')
+                ? 'completed'
+                : (status == 'aktif'
+                    ? 'active'
+                    : (status == 'belum dibaca' ? 'unread' : status));
+            if (_consultationStatus != normalizedStatus) {
+              setState(() {
+                _consultationStatus = normalizedStatus;
+              });
+            }
           }
         }
-      }
-    });
+      });
+    } catch (_) {}
   }
 
   @override
@@ -270,19 +226,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       ChatService().markConversationAsRead(_effectiveChatId);
       PatientPresenceService().stopListeningPatient(_effectivePatientId);
     }
-    _messageSubscription?.cancel();
     _chatMetaSubscription?.cancel();
     _textController.dispose();
     _focusNode.dispose();
     _scrollController.dispose();
     super.dispose();
-  }
-
-  String _formatCurrentTime() {
-    final now = DateTime.now();
-    final hour = now.hour.toString().padLeft(2, '0');
-    final minute = now.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
   }
 
   void _scrollToBottom() {
@@ -301,46 +249,25 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     final text = _textController.text.trim();
     if (text.isEmpty) return;
 
-    final userTime = _formatCurrentTime();
     _textController.clear();
 
     // ── KONDISI 1: PENGIRIMAN PESAN DALAM POV DOKTER ────────────────────────
     if (widget.isDoctorPOV) {
-      final doctorUid = UserService().currentUser?.uid ?? widget.doctor.id;
+      final doctorUid = UserService().currentUser?.uid ?? widget.doctor.uid;
       final targetPatientId = widget.patientId ??
-          (_effectiveChatId.startsWith('chat_${widget.doctor.id}_')
-              ? _effectiveChatId.substring('chat_${widget.doctor.id}_'.length)
-              : 'patient_current');
+          (_effectiveChatId.startsWith('chat_${widget.doctor.uid}_')
+              ? _effectiveChatId.substring('chat_${widget.doctor.uid}_'.length)
+              : '');
 
       final msgId = 'msg_${DateTime.now().millisecondsSinceEpoch}';
-      final doctorMsg = ChatMessage(
-        id: msgId,
-        text: text,
-        time: userTime,
-        isFromDoctor: true,
-        senderId: doctorUid,
-        receiverId: targetPatientId,
-        senderRole: 'doctor',
-        createdAt: DateTime.now(),
-      );
-
       setState(() {
-        _messages.add(doctorMsg);
-        _messages.sort((a, b) {
-          final aTime = ChatService.resolveMessageDateTime(a);
-          final bTime = ChatService.resolveMessageDateTime(b);
-          final cmp = aTime.compareTo(bTime);
-          if (cmp != 0) return cmp;
-          return a.id.compareTo(b.id);
-        });
-        // Otomatis berpindah ke 'active' saat dokter membalas pesan pasien
         _consultationStatus = 'active';
       });
 
       _scrollToBottom();
       _focusNode.requestFocus();
 
-      // Simpan ke ChatService & Cloud Firestore dengan receiverId milik pasien
+      // Simpan langsung ke Cloud Firestore chats/{chatId}/messages
       await ChatService().sendMessage(
         chatId: _effectiveChatId,
         text: text,
@@ -350,13 +277,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         receiverId: targetPatientId,
         patientName: widget.patientName ?? '',
         patientId: targetPatientId,
-        doctorId: widget.doctor.id,
+        doctorId: doctorUid,
         doctorName: widget.doctor.name,
         doctorSpecialist: widget.doctor.specialist,
         doctorImageUrl: widget.doctor.imageUrl,
       );
-
-      // Selesai! Dalam mode dokter, TIDAK ADA balasan bot otomatis apa pun.
       return;
     }
 
@@ -369,35 +294,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             ? (isAdmin ? 'Admin (${currentUser!.name})' : currentUser!.name)
             : (isAdmin ? 'Admin Osteo' : 'Pasien'));
     final senderRole = isAdmin ? 'admin' : 'patient';
-    final targetDoctorId = widget.doctor.id;
+    final targetDoctorId = widget.doctor.uid;
 
     final msgId = 'msg_${DateTime.now().millisecondsSinceEpoch}';
-    final userMsg = ChatMessage(
-      id: msgId,
-      text: text,
-      time: userTime,
-      isFromDoctor: false,
-      senderId: patientUid,
-      receiverId: targetDoctorId,
-      senderRole: senderRole,
-      createdAt: DateTime.now(),
-    );
-
-    setState(() {
-      _messages.add(userMsg);
-      _messages.sort((a, b) {
-        final aTime = ChatService.resolveMessageDateTime(a);
-        final bTime = ChatService.resolveMessageDateTime(b);
-        final cmp = aTime.compareTo(bTime);
-        if (cmp != 0) return cmp;
-        return a.id.compareTo(b.id);
-      });
-    });
-
     _scrollToBottom();
     _focusNode.requestFocus();
 
-    // Simpan pesan pasien/admin ke ChatService & Firestore dengan receiverId dokter
+    // Simpan pesan pasien/admin langsung ke Cloud Firestore chats/{chatId}/messages
     await ChatService().sendMessage(
       chatId: _effectiveChatId,
       text: text,
@@ -413,7 +316,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       doctorImageUrl: widget.doctor.imageUrl,
       senderRole: senderRole,
     );
-    // Pesan balasan dari dokter akan diterima secara real-time via Firestore stream
   }
 
   String _formatDateSeparator(DateTime date) {
@@ -440,11 +342,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
-  List<Widget> _buildMessageItems() {
+  List<Widget> _buildMessageItems(List<ChatMessage> messages) {
     final List<Widget> items = [];
     DateTime? lastDay;
 
-    for (final msg in _messages) {
+    for (final msg in messages) {
       final msgDt = ChatService.resolveMessageDateTime(msg);
       final msgDay = DateTime(msgDt.year, msgDt.month, msgDt.day);
 
@@ -481,13 +383,34 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       body: SafeArea(
         child: Column(
           children: [
-            // Area pesan chat yang dapat discroll
+            // Area pesan chat yang dapat discroll (Realtime StreamBuilder Firestore)
             Expanded(
-              child: ListView(
-                controller: _scrollController,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                children: _buildMessageItems(),
+              child: StreamBuilder<List<ChatMessage>>(
+                stream: ChatService().getMessagesStream(_effectiveChatId),
+                initialData: ChatService().getMessages(_effectiveChatId),
+                builder: (context, snapshot) {
+                  final messages = snapshot.data ?? const <ChatMessage>[];
+                  final hasUnreadIncoming = messages.any(
+                    (m) => widget.isDoctorPOV
+                        ? (!m.isFromDoctor && !m.isRead)
+                        : (m.isFromDoctor && !m.isRead),
+                  );
+                  if (messages.length != _lastMessageCount) {
+                    _lastMessageCount = messages.length;
+                    _scrollToBottom();
+                  }
+                  if (hasUnreadIncoming) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) _markCurrentConversationAsRead();
+                    });
+                  }
+                  return ListView(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 8),
+                    children: _buildMessageItems(messages),
+                  );
+                },
               ),
             ),
 
@@ -788,7 +711,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          isOnline ? 'Online' : 'Offline',
+                          isOnline
+                              ? 'Online'
+                              : (widget.isDoctorPOV
+                                  ? 'Offline'
+                                  : DoctorPresenceService()
+                                      .formatLastSeenText(widget.doctor.uid)),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,

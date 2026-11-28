@@ -28,8 +28,10 @@ class DoctorCard extends StatelessWidget {
       ]),
       builder: (context, _) {
         final unreadCount =
-            ChatService().getPatientUnreadCountForDoctor(doctor.id);
-        final isOnline = DoctorPresenceService().isOnline(doctor.id);
+            ChatService().getPatientUnreadCountForDoctor(doctor.uid);
+        final conversation =
+            ChatService().getPatientConversationForDoctor(doctor.uid);
+        final isOnline = DoctorPresenceService().isOnline(doctor.uid);
         final schedule = DoctorScheduleService().getSchedule(
           doctor.id,
           fallbackDoctorName: doctor.name,
@@ -183,6 +185,45 @@ class DoctorCard extends StatelessWidget {
                               height: 1.25,
                             ),
                           ),
+                          if (conversation != null &&
+                              conversation.latestMessage.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    conversation.latestMessage,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: unreadCount > 0
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                      color: unreadCount > 0
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ),
+                                if (conversation.latestTimestamp.isNotEmpty) ...[
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    conversation.latestTimestamp,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: unreadCount > 0
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: unreadCount > 0
+                                          ? const Color(0xFFD97706)
+                                          : const Color(0xFF94A3B8),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 6),
 
                           // Rating & Status Online
@@ -286,36 +327,43 @@ class DoctorCard extends StatelessWidget {
                                   ),
                                 ),
                               ] else ...[
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF1F5F9),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 6,
-                                        height: 6,
-                                        decoration: const BoxDecoration(
-                                          color: Color(0xFF94A3B8),
-                                          shape: BoxShape.circle,
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF1F5F9),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: 6,
+                                          height: 6,
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFF94A3B8),
+                                            shape: BoxShape.circle,
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      const Text(
-                                        'Offline',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF94A3B8),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(
+                                            DoctorPresenceService()
+                                                .formatLastSeenText(doctor.uid),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF94A3B8),
+                                            ),
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ],
