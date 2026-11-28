@@ -65,7 +65,17 @@ service cloud.firestore {
         allow read, write: if isOwner(userId) || isDoctor() || isAdmin();
       }
 
-      // Subkoleksi Daily Target: users/{userId}/daily_targets/{dateId}
+      // Subkoleksi Daily Target Summary: users/{userId}/daily_target/{docId}
+      match /daily_target/{docId} {
+        allow read, write: if isOwner(userId) || isDoctor() || isAdmin();
+      }
+
+      // Subkoleksi Riwayat Daily Target: users/{userId}/daily_target_history/{dateId}
+      match /daily_target_history/{dateId} {
+        allow read, write: if isOwner(userId) || isDoctor() || isAdmin();
+      }
+
+      // Subkoleksi Daily Target (legacy): users/{userId}/daily_targets/{dateId}
       // Pasien dapat membaca dan mencatat target hariannya secara realtime & mandiri.
       match /daily_targets/{dateId} {
         allow read, write: if isOwner(userId) || isDoctor() || isAdmin();

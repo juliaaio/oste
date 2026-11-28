@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Card Progress Hari Ini dengan progress bar dan persentase dinamis
+/// Card Progress Hari Ini yang clean dengan progress bar Butter Yellow modern
 class DailyTargetProgressCard extends StatelessWidget {
   final int completedCount;
   final int totalCount;
@@ -22,16 +22,21 @@ class DailyTargetProgressCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(26),
         border: Border.all(
-          color: const Color(0xFFF1F5F9),
+          color: const Color(0xFFFDF0BE),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
+            color: const Color(0xFFF4B400).withValues(alpha: 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -40,41 +45,46 @@ class DailyTargetProgressCard extends StatelessWidget {
         children: [
           // Baris Atas: Ikon Target, Judul & Persentase
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFFFFF7ED),
-                      border: Border.all(
-                        color: const Color(0xFFFFEDD5),
-                        width: 1,
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFFFFF6DE),
+                        border: Border.all(
+                          color: const Color(0xFFFDE68A),
+                          width: 1,
+                        ),
+                      ),
+                      child: const Center(
+                        child: Icon(
+                          Icons.track_changes_rounded,
+                          size: 20,
+                          color: Color(0xFFD9820B),
+                        ),
                       ),
                     ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.track_changes_rounded,
-                        size: 20,
-                        color: Color(0xFFEA580C),
+                    const SizedBox(width: 10),
+                    const Flexible(
+                      child: Text(
+                        'Progress Hari Ini',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1E293B),
+                          letterSpacing: -0.2,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'Progress Hari Ini',
-                    style: TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF1E293B),
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Text(
                 '$percentage%',
                 style: const TextStyle(
@@ -89,19 +99,22 @@ class DailyTargetProgressCard extends StatelessWidget {
 
           const SizedBox(height: 14),
 
-          // Progress Bar Animasi Lembut
+          // Progress Bar Modern Bertema Butter Yellow
           ClipRRect(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(999),
             child: Container(
               width: double.infinity,
               height: 12,
-              color: const Color(0xFFF1F5F9),
+              color: const Color(0xFFF1EFEA),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   return Stack(
                     children: [
                       TweenAnimationBuilder<double>(
-                        tween: Tween<double>(begin: 0.0, end: ratio.clamp(0.0, 1.0)),
+                        tween: Tween<double>(
+                          begin: 0.0,
+                          end: ratio.clamp(0.0, 1.0),
+                        ),
                         duration: const Duration(milliseconds: 500),
                         curve: Curves.easeOutCubic,
                         builder: (context, value, _) {
@@ -111,11 +124,12 @@ class DailyTargetProgressCard extends StatelessWidget {
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
                                 colors: [
-                                  Color(0xFFFBBF24),
-                                  Color(0xFFF59E0B),
+                                  Color(0xFFFCE068),
+                                  Color(0xFFF7C948),
+                                  Color(0xFFF2B42D),
                                 ],
                               ),
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(999),
                             ),
                           );
                         },
@@ -127,13 +141,13 @@ class DailyTargetProgressCard extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
 
           // Teks Keterangan di Bawah Bar
           Text(
             '$completedCount dari $totalCount target terselesaikan',
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 12.5,
               fontWeight: FontWeight.w500,
               color: Color(0xFF64748B),
             ),

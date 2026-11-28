@@ -2,6 +2,24 @@ import 'package:flutter/material.dart';
 
 /// Model item target harian OsteoCare
 class DailyTargetItem {
+  /// Pemetaan ID item internal ke field key di Cloud Firestore (`targets`)
+  static const Map<String, String> idToFirestoreKey = {
+    'sun': 'berjemur',
+    'milk': 'minumSusu',
+    'walk': 'jalanKaki',
+    'stretch': 'stretching',
+    'vitamin_d': 'vitaminD',
+  };
+
+  /// Pemetaan field key Firestore ke ID item internal
+  static const Map<String, String> firestoreKeyToId = {
+    'berjemur': 'sun',
+    'minumSusu': 'milk',
+    'jalanKaki': 'walk',
+    'stretching': 'stretch',
+    'vitaminD': 'vitamin_d',
+  };
+
   final String id;
   final String title;
   final String iconEmoji;
@@ -17,6 +35,9 @@ class DailyTargetItem {
     required this.iconColor,
     this.isCompleted = false,
   });
+
+  /// Key field pada dokumen Firestore `targets` (misal: `berjemur`, `minumSusu`, dst.)
+  String get firestoreKey => idToFirestoreKey[id] ?? id;
 
   /// 5 Target harian standar kesehatan tulang OsteoCare sesuai desain
   static List<DailyTargetItem> defaultTargets() {

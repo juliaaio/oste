@@ -3,11 +3,12 @@ import 'package:oste/features/daily_target/models/daily_target_item.dart';
 
 /// Model Rekam Data Target Harian per Tanggal
 class DailyTargetRecord {
-  final String dateStr; // Format: 'yyyy-MM-dd' (contoh: '2026-11-24')
+  final String dateStr; // Format: 'yyyy-MM-dd' (contoh: '2026-11-28')
   final DateTime date;
   final List<DailyTargetItem> items;
   final bool isCompleted; // true jika user telah menekan tombol "Selesai"
   final DateTime? completedAt;
+  final DateTime? createdAt;
   final int streakOnDate;
 
   DailyTargetRecord({
@@ -16,6 +17,7 @@ class DailyTargetRecord {
     required this.items,
     this.isCompleted = false,
     this.completedAt,
+    this.createdAt,
     this.streakOnDate = 0,
   });
 
@@ -92,6 +94,7 @@ class DailyTargetRecord {
     List<DailyTargetItem>? items,
     bool? isCompleted,
     DateTime? completedAt,
+    DateTime? createdAt,
     int? streakOnDate,
   }) {
     return DailyTargetRecord(
@@ -100,58 +103,124 @@ class DailyTargetRecord {
       items: items ?? this.items.map((i) => i.copyWith()).toList(),
       isCompleted: isCompleted ?? this.isCompleted,
       completedAt: completedAt ?? this.completedAt,
+      createdAt: createdAt ?? this.createdAt,
       streakOnDate: streakOnDate ?? this.streakOnDate,
     );
   }
 
-  Map<String, dynamic> toMap() {
-    return {
-      'dateStr': dateStr,
-      'date': Timestamp.fromDate(date),
-      'items': items.map((i) => i.toMap()).toList(),
-      'isCompleted': isCompleted,
-      'completedAt': completedAt != null ? Timestamp.fromDate(completedAt!) : null,
-      'streakOnDate': streakOnDate,
-      'completedCount': completedCount,
-      'totalCount': totalCount,
-      'progressPercentage': progressPercentage,
+  /// Konversi ke Map terstruktur sesuai skema `users/{uid}/daily_target_history/{yyyy-MM-dd}`.
+  Map<String, dynamic> toHistoryFirestoreMap({bool includeCreatedAt = false}) {
+    final targetsMap = <String, bool>{
+      'berjemur': false,
+      'minumSusu': false,
+      'jalanKaki': false,
+      'stretching': false,
+      'vitaminD': false,
     };
+    for (final item in items) {
+      targetsMap[item.firestoreKey] = item.isCompleted;
+    }
+
+    final map = <String, dynamic>{
+      'date': dateStr,
+      'targets': targetsMap,
+      'completedTarget': completedCount,
+      'totalTarget': totalCount,
+      'percentage': progressPercentage,
+      'completed': isCompleted,
+      'streakOnDate': streakOnDate,
+      if (completedAt != null) 'completedAt': Timestamp.fromDate(completedAt!),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    if (includeCreatedAt) {
+      map['createdAt'] = createdAt != null
+          ? Timestamp.fromDate(createdAt!)
+          : FieldValue.serverTimestamp();
+    }
+
+    return map;
   }
 
-  factory DailyTargetRecord.fromMap(Map<String, dynamic> map, {String? defaultDateStr}) {
-    final dStr = map['dateStr']?.toString() ?? defaultDateStr ?? '';
-    DateTime parsedDate;
+  Map<String, dynamic> toMap() =>
+      toHistoryFirestoreMap(includeCreatedAt: createdAt == null);
+
+  static DateTime? _parseOptionalDateTime(dynamic raw) {
+    if (raw is Timestamp) return raw.toDate();
+    if (raw is String && raw.isNotEmpty) return DateTime.tryParse(raw);
+    return null;
+  }
+
+  factory DailyTargetRecord.fromMap(
+    Map<String, dynamic> map, {
+    String? defaultDateStr,
+  }) {
     final rawDate = map['date'];
-    if (rawDate is Timestamp) {
+    String dStr = '';
+    if (defaultDateStr != null &&
+        RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(defaultDateStr)) {
+      dStr = defaultDateStr;
+    } else if (rawDate is String &&
+        RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawDate)) {
+      dStr = rawDate;
+    } else if (map['dateStr'] != null &&
+        map['dateStr'].toString().isNotEmpty) {
+      dStr = map['dateStr'].toString();
+    } else if (defaultDateStr != null && defaultDateStr.isNotEmpty) {
+      dStr = defaultDateStr;
+    }
+
+    DateTime parsedDate;
+    if (dStr.isNotEmpty && DateTime.tryParse(dStr) != null) {
+      parsedDate = DateTime.tryParse(dStr)!;
+    } else if (rawDate is Timestamp) {
       parsedDate = rawDate.toDate();
     } else if (rawDate is String) {
       parsedDate = DateTime.tryParse(rawDate) ?? DateTime.now();
-    } else if (dStr.isNotEmpty) {
-      parsedDate = DateTime.tryParse(dStr) ?? DateTime.now();
     } else {
       parsedDate = DateTime.now();
     }
 
+    // Selalu gunakan 5 target standar agar urutan, label, emoji, dan warna UI tetap konsisten
+    final List<DailyTargetItem> parsedItems = DailyTargetItem.defaultTargets();
+    final rawTargets = map['targets'];
     final rawItems = map['items'];
-    List<DailyTargetItem> parsedItems = [];
-    if (rawItems is List) {
+
+    if (rawTargets is Map) {
+      final targetsMap = Map<String, dynamic>.from(rawTargets);
+      for (final item in parsedItems) {
+        final bool? byFirestoreKey = targetsMap[item.firestoreKey] as bool?;
+        final bool? byId = targetsMap[item.id] as bool?;
+        item.isCompleted = (byFirestoreKey ?? byId) == true;
+      }
+    } else if (map.containsKey('berjemur') ||
+        map.containsKey('minumSusu') ||
+        map.containsKey('jalanKaki') ||
+        map.containsKey('stretching') ||
+        map.containsKey('vitaminD')) {
+      for (final item in parsedItems) {
+        item.isCompleted = map[item.firestoreKey] == true;
+      }
+    } else if (rawItems is List) {
       for (final it in rawItems) {
         if (it is Map) {
-          parsedItems.add(DailyTargetItem.fromMap(Map<String, dynamic>.from(it)));
+          final itemMap = Map<String, dynamic>.from(it);
+          final id = itemMap['id']?.toString() ?? '';
+          final title = itemMap['title']?.toString() ?? '';
+          final idx = parsedItems.indexWhere(
+            (d) => d.id == id || (title.isNotEmpty && d.title == title),
+          );
+          if (idx >= 0) {
+            parsedItems[idx].isCompleted = itemMap['isCompleted'] == true;
+          }
         }
       }
     }
-    if (parsedItems.isEmpty) {
-      parsedItems = DailyTargetItem.defaultTargets();
-    }
 
-    DateTime? compAt;
-    final rawComp = map['completedAt'];
-    if (rawComp is Timestamp) {
-      compAt = rawComp.toDate();
-    } else if (rawComp is String) {
-      compAt = DateTime.tryParse(rawComp);
-    }
+    final compAt = _parseOptionalDateTime(map['completedAt']);
+    final createdAt = _parseOptionalDateTime(map['createdAt']);
+    final bool isDone =
+        (map['completed'] == true) || (map['isCompleted'] == true);
 
     return DailyTargetRecord(
       dateStr: dStr.isNotEmpty
@@ -159,8 +228,9 @@ class DailyTargetRecord {
           : '${parsedDate.year}-${parsedDate.month.toString().padLeft(2, '0')}-${parsedDate.day.toString().padLeft(2, '0')}',
       date: DateTime(parsedDate.year, parsedDate.month, parsedDate.day),
       items: parsedItems,
-      isCompleted: map['isCompleted'] == true,
+      isCompleted: isDone,
       completedAt: compAt,
+      createdAt: createdAt,
       streakOnDate: (map['streakOnDate'] as num?)?.toInt() ?? 0,
     );
   }

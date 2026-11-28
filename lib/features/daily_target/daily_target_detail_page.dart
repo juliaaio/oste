@@ -15,10 +15,11 @@ class DailyTargetDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFCFBF9),
+      backgroundColor: const Color(0xFFFFFBE8),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(
@@ -69,16 +70,20 @@ class DailyTargetDetailPage extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFFFFA726), Color(0xFFFF7043)],
+                      colors: [
+                        Color(0xFFF7C948),
+                        Color(0xFFF6B93B),
+                        Color(0xFFF4A62A),
+                      ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(26),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFFFF7043).withValues(alpha: 0.3),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
+                        color: const Color(0xFFF4A62A).withValues(alpha: 0.28),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
                       ),
                     ],
                   ),
@@ -104,7 +109,7 @@ class DailyTargetDetailPage extends StatelessWidget {
                               child: Icon(
                                 Icons.local_fire_department_rounded,
                                 size: 30,
-                                color: Color(0xFFFF9800),
+                                color: Color(0xFFF4A62A),
                               ),
                             ),
                           ),
@@ -182,9 +187,9 @@ class DailyTargetDetailPage extends StatelessWidget {
                         height: 48,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: const Color(0xFFFFF7ED),
+                          color: const Color(0xFFFFF6DE),
                           border: Border.all(
-                            color: const Color(0xFFFFEDD5),
+                            color: const Color(0xFFFDE68A),
                             width: 1,
                           ),
                         ),
@@ -192,7 +197,7 @@ class DailyTargetDetailPage extends StatelessWidget {
                           child: Icon(
                             Icons.local_fire_department_rounded,
                             size: 28,
-                            color: Color(0xFFF59E0B),
+                            color: Color(0xFFF4A62A),
                           ),
                         ),
                       ),

@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:oste/features/daily_target/services/daily_target_service.dart';
 import 'package:oste/models/user_model.dart';
 import 'package:oste/services/chat_service.dart';
 import 'package:oste/services/doctor_presence_service.dart';
@@ -458,6 +459,10 @@ class UserService extends ChangeNotifier {
         await DoctorPresenceService().setOnline(uid, doctorId: uid);
       }
 
+      try {
+        DailyTargetService().startListening(forceRefresh: true);
+      } catch (_) {}
+
       return null; // sukses
     } on FirebaseAuthException catch (e) {
       return _friendlyAuthError(e);
@@ -497,6 +502,9 @@ class UserService extends ChangeNotifier {
       _currentUser = effectiveUser;
       notifyListeners();
     }
+    try {
+      DailyTargetService().startListening(forceRefresh: true);
+    } catch (_) {}
   }
 
   // ── Logout ────────────────────────────────────────────────────────────────
@@ -516,6 +524,12 @@ class UserService extends ChangeNotifier {
     try {
       ChatService().stopListeningDoctorConversations();
       ChatService().stopListeningPatientConversations();
+    } catch (_) {}
+    // Pastikan perubahan Daily Target yang masih antre tersimpan ke Firestore sebelum signOut,
+    // lalu bersihkan hanya cache lokal (JANGAN hapus data Daily Target di Firestore).
+    try {
+      await DailyTargetService().flushPendingWrites();
+      DailyTargetService().clearLocalCache();
     } catch (_) {}
     try {
       await FirebaseAuth.instance.signOut();
@@ -624,6 +638,20 @@ class UserService extends ChangeNotifier {
           await doc.reference.delete();
         }
 
+        // Hapus subcollection Daily Target (hanya saat hapus akun permanen)
+        final dailyTargetSummarySnap = await userDocRef.collection('daily_target').get();
+        for (final doc in dailyTargetSummarySnap.docs) {
+          await doc.reference.delete();
+        }
+        final dailyTargetHistorySnap = await userDocRef.collection('daily_target_history').get();
+        for (final doc in dailyTargetHistorySnap.docs) {
+          await doc.reference.delete();
+        }
+        final legacyDailyTargetsSnap = await userDocRef.collection('daily_targets').get();
+        for (final doc in legacyDailyTargetsSnap.docs) {
+          await doc.reference.delete();
+        }
+
         // Hapus status presence
         await firestore.collection('patient_presence').doc(uid).delete().catchError((_) {});
         await firestore.collection('doctor_presence').doc(uid).delete().catchError((_) {});
@@ -650,6 +678,7 @@ class UserService extends ChangeNotifier {
       _currentUser = null;
       try {
         HistoryService().clearScreeningHistories();
+        DailyTargetService().clearLocalCache();
       } catch (_) {}
       notifyListeners();
 

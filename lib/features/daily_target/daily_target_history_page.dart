@@ -9,10 +9,11 @@ class DailyTargetHistoryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFCFBF9),
+      backgroundColor: const Color(0xFFFFFBE8),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(
@@ -129,10 +130,10 @@ class DailyTargetHistoryPage extends StatelessWidget {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFF7ED),
+                          color: const Color(0xFFFFF6DE),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: const Color(0xFFFFEDD5),
+                            color: const Color(0xFFFDE68A),
                             width: 1,
                           ),
                         ),
@@ -140,7 +141,7 @@ class DailyTargetHistoryPage extends StatelessWidget {
                           child: Icon(
                             Icons.local_fire_department_rounded,
                             size: 24,
-                            color: Color(0xFFFF9800),
+                            color: Color(0xFFF4A62A),
                           ),
                         ),
                       ),
