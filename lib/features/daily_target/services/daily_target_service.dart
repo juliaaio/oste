@@ -370,7 +370,11 @@ class DailyTargetService extends ChangeNotifier {
     final uid = _resolveCurrentUid();
     if (uid.isEmpty) return;
 
+    final String? prevTodayKey = _todayRecord?.dateStr;
     _ensureTodayRecord();
+    if (prevTodayKey != null && _todayRecord?.dateStr != prevTodayKey) {
+      notifyListeners();
+    }
 
     if (uid == _activeListeningUid && _listenersHealthy && !forceRefresh) {
       return;

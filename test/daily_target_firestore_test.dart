@@ -381,6 +381,154 @@ void main() {
       expect(find.text('12'), findsOneWidget);
       expect(find.text('Current Streak'), findsOneWidget);
       expect(find.text('Selesai'), findsOneWidget);
+      expect(find.text('🎉 Daily Target Selesai'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Habit tracker flow: <100% keeps checklist editable; 100% shows Success Card & hides checklist; next day resets cleanly', (tester) async {
+      final service = DailyTargetService();
+      final now = DateTime.now();
+      final todayKey =
+          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      // 1. User menyelesaikan 2 dari 5 target (40%), keluar & buka kembali halaman
+      await service.toggleItem('sun', true);
+      await service.toggleItem('milk', true);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(splashFactory: InkRipple.splashFactory),
+          home: const DailyTargetPage(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Checklist masih tampil dan kedua item tetap tercentang, Success Card belum tampil
+      expect(find.text('Target Hari Ini'), findsOneWidget);
+      expect(find.text('Berjemur 15 menit'), findsOneWidget);
+      expect(find.text('Minum susu tinggi kalsium'), findsOneWidget);
+      expect(find.text('🎉 Daily Target Selesai'), findsNothing);
+      expect(service.todayRecord.completedCount, equals(2));
+
+      // 2. Selesaikan sisa 3 target hingga 100%, lalu tekan Selesai
+      await tester.ensureVisible(find.text('Jalan kaki 30 menit'));
+      await tester.tap(find.text('Jalan kaki 30 menit'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Stretching 10 menit'));
+      await tester.tap(find.text('Stretching 10 menit'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Minum vitamin D'));
+      await tester.tap(find.text('Minum vitamin D'));
+      await tester.pumpAndSettle();
+
+      expect(service.todayRecord.progressPercentage, equals(100));
+
+      await tester.ensureVisible(find.text('Selesai'));
+      await tester.tap(find.text('Selesai'));
+      await tester.pumpAndSettle();
+
+      // Setelah 100% selesai: checklist tersembunyi, Success Card & Progress 100% tampil tanpa overflow
+      expect(find.text('🎉 Daily Target Selesai'), findsOneWidget);
+      expect(
+        find.textContaining('Semua target hari ini berhasil kamu selesaikan'),
+        findsOneWidget,
+      );
+      expect(find.text('100%'), findsOneWidget);
+      expect(find.text('5 dari 5 target terselesaikan'), findsOneWidget);
+      expect(find.text('Target Hari Ini'), findsNothing);
+      expect(service.currentStreak, equals(1));
+      expect(tester.takeException(), isNull);
+
+      // Pastikan posisi Success Card berada di atas Progress Card (bagian atas setelah Current Streak)
+      final successY =
+          tester.getTopLeft(find.text('🎉 Daily Target Selesai')).dy;
+      final progressY = tester.getTopLeft(find.text('Progress Hari Ini')).dy;
+      expect(successY, lessThan(progressY));
+
+      // 3. Simulasi keluar lalu buka kembali halaman di tanggal yang sama (via navigator / widget baru)
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(splashFactory: InkRipple.splashFactory),
+          home: const Scaffold(body: Text('Dashboard')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(splashFactory: InkRipple.splashFactory),
+          home: const DailyTargetPage(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('🎉 Daily Target Selesai'), findsOneWidget);
+      expect(find.text('Target Hari Ini'), findsNothing);
+      expect(find.text('Berjemur 15 menit'), findsNothing);
+
+      // 4. Simulasi pergantian hari: hari kemarin tersimpan, hari baru mulai dari 0% tanpa Success Card
+      service.clearLocalCache();
+      final yesterday = DateTime(now.year, now.month, now.day)
+          .subtract(const Duration(days: 1));
+      final yesterdayKey =
+          '${yesterday.year}-${yesterday.month.toString().padLeft(2, '0')}-${yesterday.day.toString().padLeft(2, '0')}';
+
+      service.hydrateFromFirestoreData(
+        summaryData: {
+          'currentStreak': 1,
+          'todayProgress': 1.0,
+          'todayPercentage': 100,
+          'completedTarget': 5,
+          'totalTarget': 5,
+          'lastCompletedDate': yesterdayKey,
+          'date': yesterdayKey,
+        },
+        historyDocs: {
+          yesterdayKey: {
+            'date': yesterdayKey,
+            'targets': {
+              'berjemur': true,
+              'minumSusu': true,
+              'jalanKaki': true,
+              'stretching': true,
+              'vitaminD': true,
+            },
+            'completedTarget': 5,
+            'totalTarget': 5,
+            'percentage': 100,
+            'completed': true,
+            'streakOnDate': 1,
+          },
+        },
+        nowOverride: DateTime(now.year, now.month, now.day),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(splashFactory: InkRipple.splashFactory),
+          home: const DailyTargetPage(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(service.todayRecord.dateStr, equals(todayKey));
+      expect(service.todayRecord.completedCount, equals(0));
+      expect(service.todayRecord.progressPercentage, equals(0));
+      expect(service.currentStreak, equals(1));
+      expect(service.historyRecords.length, equals(1));
+      expect(find.text('🎉 Daily Target Selesai'), findsNothing);
+      expect(find.text('Target Hari Ini'), findsOneWidget);
+      expect(find.text('Berjemur 15 menit'), findsOneWidget);
+      expect(find.text('Selesai'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

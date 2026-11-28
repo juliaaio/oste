@@ -6,14 +6,58 @@ import 'package:oste/features/daily_target/widgets/current_streak_card.dart';
 import 'package:oste/features/daily_target/widgets/daily_target_checklist_card.dart';
 import 'package:oste/features/daily_target/widgets/daily_target_history_entry_card.dart';
 import 'package:oste/features/daily_target/widgets/daily_target_progress_card.dart';
+import 'package:oste/features/daily_target/widgets/daily_target_success_card.dart';
 
 /// Halaman Utama Fitur Daily Target OsteoCare dengan tema Butter Yellow lembut
-class DailyTargetPage extends StatelessWidget {
+class DailyTargetPage extends StatefulWidget {
   const DailyTargetPage({super.key});
 
   @override
+  State<DailyTargetPage> createState() => _DailyTargetPageState();
+}
+
+class _DailyTargetPageState extends State<DailyTargetPage> {
+  String? _openedWithFullProgressDate;
+  bool _autoFinalizing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final todayRec = DailyTargetService().todayRecord;
+    if (todayRec.totalCount > 0 && todayRec.completedCount >= todayRec.totalCount) {
+      _openedWithFullProgressDate = todayRec.dateStr;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _finalizeIfAllChecked();
+      });
+    }
+  }
+
+  Future<void> _finalizeIfAllChecked() async {
+    if (_autoFinalizing) return;
+    final service = DailyTargetService();
+    final rec = service.todayRecord;
+    if (rec.totalCount > 0 &&
+        rec.completedCount >= rec.totalCount &&
+        !rec.isCompleted) {
+      _autoFinalizing = true;
+      try {
+        await service.saveToday();
+      } catch (_) {
+      } finally {
+        _autoFinalizing = false;
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          _finalizeIfAllChecked();
+        }
+      },
+      child: Scaffold(
       backgroundColor: const Color(0xFFFFFBE8),
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -105,6 +149,11 @@ class DailyTargetPage extends StatelessWidget {
                 final service = DailyTargetService();
                 final todayRec = service.todayRecord;
                 final isCompleted = service.isTodayCompleted;
+                final bool isAllTargetsDone = todayRec.totalCount > 0 &&
+                    todayRec.completedCount >= todayRec.totalCount;
+                final bool showSuccessCard = isAllTargetsDone &&
+                    (isCompleted ||
+                        _openedWithFullProgressDate == todayRec.dateStr);
 
                 return SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
@@ -118,11 +167,20 @@ class DailyTargetPage extends StatelessWidget {
 
                       const SizedBox(height: 16),
 
-                      // ── 2. Card Progress Hari Ini ─────────────────────────
+                      // ── 2. Card Apresiasi / Checklist Target Hari Ini ────
+                      if (showSuccessCard) ...[
+                        // Saat seluruh target (100%) selesai hari ini:
+                        // Tampilkan Success Card di bagian atas & sembunyikan checklist editable
+                        const DailyTargetSuccessCard(),
+                        const SizedBox(height: 16),
+                      ],
+
+                      // ── 3. Card Progress Hari Ini ────────────────────────
                       // Tampilan progress muncul ketika user sudah menekan "Selesai"
+                      // atau seluruh target (100%) sudah terpenuhi
                       AnimatedCrossFade(
                         duration: const Duration(milliseconds: 400),
-                        crossFadeState: isCompleted
+                        crossFadeState: (isCompleted || showSuccessCard)
                             ? CrossFadeState.showFirst
                             : CrossFadeState.showSecond,
                         firstChild: Column(
@@ -139,75 +197,78 @@ class DailyTargetPage extends StatelessWidget {
                         secondChild: const SizedBox.shrink(),
                       ),
 
-                      // ── 3. Card Target Hari Ini & Checklist ───────────────
-                      DailyTargetChecklistCard(
-                        dateText: todayRec.formattedDate,
-                        items: todayRec.items,
-                        isCompleted: isCompleted,
-                        onToggleItem: (itemId) {
-                          final currentVal = todayRec.items
-                              .firstWhere((i) => i.id == itemId)
-                              .isCompleted;
-                          service.toggleItem(itemId, !currentVal);
-                        },
-                        onFinishPressed: () async {
-                          try {
-                            await service.saveToday();
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Row(
-                                    children: const [
-                                      Icon(
-                                        Icons.local_fire_department_rounded,
-                                        color: Colors.white,
-                                        size: 22,
-                                      ),
-                                      SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          'Target harian disimpan! Streak Anda bertambah 🔥',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 13,
+                      if (!showSuccessCard) ...[
+                        // ── 4. Card Target Hari Ini & Checklist (Editable) ─
+                        // Tetap ditampilkan selama progress belum mencapai 100%
+                        DailyTargetChecklistCard(
+                          dateText: todayRec.formattedDate,
+                          items: todayRec.items,
+                          isCompleted: isCompleted,
+                          onToggleItem: (itemId) {
+                            final currentVal = todayRec.items
+                                .firstWhere((i) => i.id == itemId)
+                                .isCompleted;
+                            service.toggleItem(itemId, !currentVal);
+                          },
+                          onFinishPressed: () async {
+                            try {
+                              await service.saveToday();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Row(
+                                      children: const [
+                                        Icon(
+                                          Icons.local_fire_department_rounded,
+                                          color: Colors.white,
+                                          size: 22,
+                                        ),
+                                        SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            'Target harian disimpan! Streak Anda bertambah 🔥',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 13,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
+                                    backgroundColor: const Color(0xFFF4A62A),
+                                    behavior: SnackBarBehavior.floating,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    duration: const Duration(seconds: 3),
                                   ),
-                                  backgroundColor: const Color(0xFFF4A62A),
-                                  behavior: SnackBarBehavior.floating,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
+                                );
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                final msg = e is FirebaseException
+                                    ? 'Gagal menyimpan ke Firestore (${e.code}): ${e.message ?? ''}'
+                                    : 'Gagal menyimpan target harian: $e';
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(msg),
+                                    backgroundColor: const Color(0xFFDC2626),
+                                    behavior: SnackBarBehavior.floating,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    duration: const Duration(seconds: 4),
                                   ),
-                                  duration: const Duration(seconds: 3),
-                                ),
-                              );
+                                );
+                              }
                             }
-                          } catch (e) {
-                            if (context.mounted) {
-                              final msg = e is FirebaseException
-                                  ? 'Gagal menyimpan ke Firestore (${e.code}): ${e.message ?? ''}'
-                                  : 'Gagal menyimpan target harian: $e';
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(msg),
-                                  backgroundColor: const Color(0xFFDC2626),
-                                  behavior: SnackBarBehavior.floating,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  duration: const Duration(seconds: 4),
-                                ),
-                              );
-                            }
-                          }
-                        },
-                      ),
+                          },
+                        ),
 
-                      const SizedBox(height: 16),
+                        const SizedBox(height: 16),
+                      ],
 
-                      // ── 4. Menu Riwayat Daily Target (Bawah) ──────────────
+                      // ── 5. Menu Riwayat Daily Target (Bawah) ─────────────
                       DailyTargetHistoryEntryCard(
                         onTap: () {
                           Navigator.push(
@@ -227,6 +288,7 @@ class DailyTargetPage extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }
