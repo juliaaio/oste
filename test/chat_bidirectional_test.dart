@@ -204,6 +204,19 @@ void main() {
         patientId: 'firebase_uid_pat_ahmad_002',
       );
 
+      // Pasien memulai percakapan terlebih dahulu (turn-based: patient -> doctor)
+      await ChatService().sendMessage(
+        chatId: manualChatId,
+        text: 'Halo dok, lutut saya nyeri saat latihan.',
+        isFromDoctor: false,
+        senderId: 'firebase_uid_pat_ahmad_002',
+        receiverId: doctorUid,
+        patientId: 'firebase_uid_pat_ahmad_002',
+        patientName: 'Ahmad Maulana',
+        doctorId: doctorUid,
+        doctorName: mockDoctor.name,
+      );
+
       await tester.pumpWidget(
         MaterialApp(
           home: ChatPage(
@@ -291,6 +304,42 @@ void main() {
       expect(find.text(mockDoctor.specialist), findsOneWidget);
       expect(find.text('Halo dok, saya ingin konsultasi tulang.'), findsOneWidget);
       expect(find.text('Halo Pak Budi, silakan ceritakan keluhannya.'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Patient sends FIRST message on a new conversation and bubble appears immediately without exiting ChatPage',
+        (tester) async {
+      UserService().setCurrentUserForTesting(mockPatient);
+      final freshChatId = ChatService.formatChatId(
+        doctorId: doctorUid,
+        patientId: 'firebase_uid_pat_new_003',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChatPage(
+            doctor: mockDoctor,
+            chatId: freshChatId,
+            patientId: 'firebase_uid_pat_new_003',
+            patientName: 'Sari Dewi',
+            isDoctorPOV: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Awalnya belum ada pesan
+      expect(find.text('Pesan pertama saya dok'), findsNothing);
+
+      // Pasien mengetik dan menekan tombol Kirim
+      await tester.enterText(find.byType(TextField), 'Pesan pertama saya dok');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // Bubble pesan pertama langsung tampil di layar tanpa keluar-masuk halaman & tanpa duplikat
+      expect(find.text('Pesan pertama saya dok'), findsOneWidget);
+      expect(find.byType(UserChatBubble), findsOneWidget);
     });
   });
 

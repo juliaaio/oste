@@ -502,6 +502,7 @@ class MessageInput extends StatelessWidget {
   final FocusNode focusNode;
   final VoidCallback onSend;
   final String hintText;
+  final String disabledHintText;
   final bool isEnabled;
 
   const MessageInput({
@@ -510,6 +511,7 @@ class MessageInput extends StatelessWidget {
     required this.focusNode,
     required this.onSend,
     this.hintText = 'Tulis pesan...',
+    this.disabledHintText = 'Konsultasi telah selesai',
     this.isEnabled = true,
   });
 
@@ -553,9 +555,7 @@ class MessageInput extends StatelessWidget {
                       : const Color(0xFF94A3B8),
                 ),
                 decoration: InputDecoration(
-                  hintText: isEnabled
-                      ? hintText
-                      : 'Konsultasi telah selesai',
+                  hintText: isEnabled ? hintText : disabledHintText,
                   hintStyle: const TextStyle(
                     fontSize: 13.5,
                     color: Color(0xFF94A3B8),
@@ -685,6 +685,128 @@ class ChatDateBadge extends StatelessWidget {
             color: Color(0xFF94A3B8),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Separator timeline "Konsultasi Selesai" di dalam room chat yang sama
+class SessionEndedSeparator extends StatelessWidget {
+  final String? endTime;
+
+  const SessionEndedSeparator({super.key, this.endTime});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = (endTime != null && endTime!.isNotEmpty)
+        ? 'Konsultasi Selesai · $endTime'
+        : 'Konsultasi Selesai';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Divider(
+              color: Color(0xFFFDE68A),
+              thickness: 1,
+            ),
+          ),
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF3C7),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFFDE68A)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.check_circle_rounded,
+                  size: 13,
+                  color: Color(0xFFB45309),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF92400E),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Expanded(
+            child: Divider(
+              color: Color(0xFFFDE68A),
+              thickness: 1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Separator timeline "Konsultasi Baru" di dalam room chat yang sama
+class SessionStartedSeparator extends StatelessWidget {
+  final String? startTime;
+
+  const SessionStartedSeparator({super.key, this.startTime});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = (startTime != null && startTime!.isNotEmpty)
+        ? 'Konsultasi Baru · $startTime'
+        : 'Konsultasi Baru';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Divider(
+              color: Color(0xFFA7F3D0),
+              thickness: 1,
+            ),
+          ),
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xFFECFDF5),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFA7F3D0)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.play_circle_fill_rounded,
+                  size: 13,
+                  color: Color(0xFF059669),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF065F46),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Expanded(
+            child: Divider(
+              color: Color(0xFFA7F3D0),
+              thickness: 1,
+            ),
+          ),
+        ],
       ),
     );
   }

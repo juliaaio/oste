@@ -14,6 +14,7 @@ class ChatMessage {
   final String status; // 'sent' | 'delivered' | 'read'
   final DateTime? readAt;
   final DateTime? createdAt;
+  final String? sessionId;
 
   const ChatMessage({
     required this.id,
@@ -28,6 +29,7 @@ class ChatMessage {
     String? status,
     this.readAt,
     this.createdAt,
+    this.sessionId,
   })  : senderRole = senderRole ?? (isFromDoctor ? 'doctor' : 'patient'),
         status = status ?? (isRead ? 'read' : 'sent');
 
@@ -47,6 +49,7 @@ class ChatMessage {
     String? status,
     DateTime? readAt,
     DateTime? createdAt,
+    String? sessionId,
   }) {
     return ChatMessage(
       id: id ?? this.id,
@@ -61,6 +64,7 @@ class ChatMessage {
       status: status ?? this.status,
       readAt: readAt ?? this.readAt,
       createdAt: createdAt ?? this.createdAt,
+      sessionId: sessionId ?? this.sessionId,
     );
   }
 
@@ -121,6 +125,7 @@ class ChatMessage {
       status: status,
       readAt: readDt,
       createdAt: dt,
+      sessionId: data['sessionId']?.toString(),
     );
   }
 
@@ -143,6 +148,7 @@ class ChatMessage {
       'isRead': isRead || status == 'read',
       'status': isRead ? 'read' : status,
       'readAt': readAt != null ? Timestamp.fromDate(readAt!) : null,
+      if (sessionId != null && sessionId!.isNotEmpty) 'sessionId': sessionId,
       if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
       if (createdAt != null) 'localTimestamp': createdAt!.millisecondsSinceEpoch,
     };

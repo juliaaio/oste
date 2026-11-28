@@ -46,7 +46,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
   int _lastMessageCount = 0;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _chatMetaSubscription;
+  late final Stream<List<ChatMessage>> _messagesStream;
   String _consultationStatus = 'unread';
+  String _chatStatus = 'active'; // 'active' | 'closed'
+  String _currentSessionId = '';
+
+  String get _effectiveDoctorId =>
+      widget.doctor.uid.isNotEmpty ? widget.doctor.uid : widget.doctor.id;
 
   String get _effectiveChatId {
     if (widget.chatId != null && widget.chatId!.isNotEmpty) {
@@ -60,7 +66,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                     ? 'admin_osteo'
                     : 'local_user')));
     return ChatService.formatChatId(
-      doctorId: widget.doctor.id,
+      doctorId: _effectiveDoctorId,
       patientId: patientUid,
     );
   }
@@ -69,8 +75,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     if (widget.patientId != null && widget.patientId!.isNotEmpty) {
       return widget.patientId!;
     }
-    if (_effectiveChatId.startsWith('chat_${widget.doctor.id}_')) {
-      final pid = _effectiveChatId.substring('chat_${widget.doctor.id}_'.length);
+    if (_effectiveChatId.startsWith('chat_${_effectiveDoctorId}_')) {
+      final pid =
+          _effectiveChatId.substring('chat_${_effectiveDoctorId}_'.length);
       if (pid.isNotEmpty) return pid;
     }
     final user = UserService().currentUser;
@@ -94,6 +101,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _messagesStream = ChatService().getMessagesStream(_effectiveChatId);
 
     // Inisialisasi presence real-time untuk POV Dokter maupun POV Pasien
     if (widget.isDoctorPOV) {
@@ -113,18 +121,26 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
 
     // Inisialisasi status konsultasi awal dari initialStatus atau metadata cache ChatService
-    if (widget.initialStatus != null && widget.initialStatus!.isNotEmpty) {
-      _consultationStatus = widget.initialStatus!;
-    } else {
-      final found = ChatService().conversations.firstWhere(
+    final found = ChatService().conversations.firstWhere(
+      (c) => c.chatId == _effectiveChatId,
+      orElse: () => ChatService().patientConversations.firstWhere(
         (c) => c.chatId == _effectiveChatId,
         orElse: () => ConversationSummary.empty,
-      );
-      if (found.chatId.isNotEmpty) {
-        _consultationStatus = found.consultationStatus;
-      } else {
-        _consultationStatus = 'unread';
-      }
+      ),
+    );
+    if (widget.initialStatus != null && widget.initialStatus!.isNotEmpty) {
+      _consultationStatus = widget.initialStatus!;
+    } else if (found.chatId.isNotEmpty) {
+      _consultationStatus = found.consultationStatus;
+    } else {
+      _consultationStatus = 'unread';
+    }
+    if (found.chatId.isNotEmpty) {
+      _chatStatus = found.status;
+      _currentSessionId = found.sessionId;
+    }
+    if (_consultationStatus == 'completed') {
+      _chatStatus = 'closed';
     }
 
     // 1. Tandai pesan sebagai sudah dibaca sesuai peran pengguna saat ini
@@ -140,28 +156,45 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         if (snap.exists && mounted) {
           final data = snap.data();
           final status = (data?['consultationStatus'] ??
-                  data?['status'] ??
-                  data?['consultation_status'])
+                  data?['consultation_status'] ??
+                  data?['status'])
               ?.toString()
               .toLowerCase()
               .trim();
+          String nextConsultationStatus = _consultationStatus;
           if (status != null &&
               (status == 'unread' ||
                   status == 'active' ||
                   status == 'completed' ||
+                  status == 'closed' ||
                   status == 'selesai' ||
                   status == 'aktif' ||
                   status == 'belum dibaca')) {
-            final normalizedStatus = (status == 'selesai')
+            nextConsultationStatus = (status == 'selesai' || status == 'closed')
                 ? 'completed'
                 : (status == 'aktif'
                     ? 'active'
                     : (status == 'belum dibaca' ? 'unread' : status));
-            if (_consultationStatus != normalizedStatus) {
-              setState(() {
-                _consultationStatus = normalizedStatus;
-              });
-            }
+          }
+
+          final rawChatStatus =
+              data?['status']?.toString().toLowerCase().trim() ?? '';
+          final nextChatStatus = (rawChatStatus == 'closed' ||
+                  rawChatStatus == 'completed' ||
+                  rawChatStatus == 'selesai' ||
+                  nextConsultationStatus == 'completed')
+              ? 'closed'
+              : 'active';
+          final nextSessionId = data?['sessionId']?.toString() ?? _currentSessionId;
+
+          if (_consultationStatus != nextConsultationStatus ||
+              _chatStatus != nextChatStatus ||
+              _currentSessionId != nextSessionId) {
+            setState(() {
+              _consultationStatus = nextConsultationStatus;
+              _chatStatus = nextChatStatus;
+              _currentSessionId = nextSessionId;
+            });
           }
         }
       });
@@ -246,6 +279,18 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   }
 
   Future<void> _handleSendMessage() async {
+    final currentMessages = ChatService().getMessages(_effectiveChatId);
+    if (!ChatService.canSendMessage(
+      messages: currentMessages,
+      isDoctorPOV: widget.isDoctorPOV,
+      activeSessionId: _currentSessionId,
+      isClosed: _chatStatus == 'closed',
+    )) {
+      _focusNode.unfocus();
+      FocusManager.instance.primaryFocus?.unfocus();
+      return;
+    }
+
     final text = _textController.text.trim();
     if (text.isEmpty) return;
 
@@ -265,7 +310,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       });
 
       _scrollToBottom();
-      _focusNode.requestFocus();
+      _focusNode.unfocus();
+      FocusManager.instance.primaryFocus?.unfocus();
 
       // Simpan langsung ke Cloud Firestore chats/{chatId}/messages
       await ChatService().sendMessage(
@@ -298,7 +344,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
     final msgId = 'msg_${DateTime.now().millisecondsSinceEpoch}';
     _scrollToBottom();
-    _focusNode.requestFocus();
+    _focusNode.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
 
     // Simpan pesan pasien/admin langsung ke Cloud Firestore chats/{chatId}/messages
     await ChatService().sendMessage(
@@ -342,13 +389,33 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
+  String _formatShortTime(DateTime dt) {
+    final local = dt.toLocal();
+    return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+  }
+
   List<Widget> _buildMessageItems(List<ChatMessage> messages) {
     final List<Widget> items = [];
     DateTime? lastDay;
+    String? previousSessionId;
+    DateTime? previousMsgDt;
 
     for (final msg in messages) {
       final msgDt = ChatService.resolveMessageDateTime(msg);
       final msgDay = DateTime(msgDt.year, msgDt.month, msgDt.day);
+      final msgSession =
+          (msg.sessionId != null && msg.sessionId!.isNotEmpty)
+              ? msg.sessionId!
+              : '__legacy__';
+
+      if (previousSessionId != null && msgSession != previousSessionId) {
+        items.add(SessionEndedSeparator(
+          endTime: previousMsgDt != null ? _formatShortTime(previousMsgDt) : null,
+        ));
+        items.add(SessionStartedSeparator(
+          startTime: _formatShortTime(msgDt),
+        ));
+      }
 
       if (lastDay == null || msgDay != lastDay) {
         items.add(ChatDateBadge(dateText: _formatDateSeparator(msgDt)));
@@ -364,6 +431,24 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           patientInitial: _patientInitial,
         ),
       );
+
+      previousSessionId = msgSession;
+      previousMsgDt = msgDt;
+    }
+
+    if (messages.isNotEmpty && _chatStatus == 'closed') {
+      items.add(SessionEndedSeparator(
+        endTime: previousMsgDt != null ? _formatShortTime(previousMsgDt) : null,
+      ));
+    } else if (messages.isNotEmpty &&
+        _chatStatus == 'active' &&
+        _currentSessionId.isNotEmpty &&
+        previousSessionId != null &&
+        previousSessionId != _currentSessionId) {
+      items.add(SessionEndedSeparator(
+        endTime: previousMsgDt != null ? _formatShortTime(previousMsgDt) : null,
+      ));
+      items.add(const SessionStartedSeparator());
     }
 
     if (items.isEmpty) {
@@ -381,115 +466,155 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       backgroundColor: Colors.white,
       appBar: _buildAppBar(),
       body: SafeArea(
-        child: Column(
-          children: [
-            // Area pesan chat yang dapat discroll (Realtime StreamBuilder Firestore)
-            Expanded(
-              child: StreamBuilder<List<ChatMessage>>(
-                stream: ChatService().getMessagesStream(_effectiveChatId),
-                initialData: ChatService().getMessages(_effectiveChatId),
-                builder: (context, snapshot) {
-                  final messages = snapshot.data ?? const <ChatMessage>[];
-                  final hasUnreadIncoming = messages.any(
-                    (m) => widget.isDoctorPOV
-                        ? (!m.isFromDoctor && !m.isRead)
-                        : (m.isFromDoctor && !m.isRead),
-                  );
-                  if (messages.length != _lastMessageCount) {
-                    _lastMessageCount = messages.length;
-                    _scrollToBottom();
-                  }
-                  if (hasUnreadIncoming) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) _markCurrentConversationAsRead();
-                    });
-                  }
-                  return ListView(
+        child: StreamBuilder<List<ChatMessage>>(
+          stream: _messagesStream,
+          initialData: ChatService().getMessages(_effectiveChatId),
+          builder: (context, snapshot) {
+            final messages = snapshot.data ?? const <ChatMessage>[];
+            final hasUnreadIncoming = messages.any(
+              (m) => widget.isDoctorPOV
+                  ? (!m.isFromDoctor && !m.isRead)
+                  : (m.isFromDoctor && !m.isRead),
+            );
+            final canSend = ChatService.canSendMessage(
+              messages: messages,
+              isDoctorPOV: widget.isDoctorPOV,
+              activeSessionId: _currentSessionId,
+              isClosed: _chatStatus == 'closed',
+            );
+            if (messages.length != _lastMessageCount) {
+              _lastMessageCount = messages.length;
+              _scrollToBottom();
+            }
+            if (hasUnreadIncoming) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _markCurrentConversationAsRead();
+              });
+            }
+            if (!canSend && _focusNode.hasFocus) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  _focusNode.unfocus();
+                  FocusManager.instance.primaryFocus?.unfocus();
+                }
+              });
+            }
+
+            return Column(
+              children: [
+                // Area pesan chat yang dapat discroll (Realtime StreamBuilder Firestore)
+                Expanded(
+                  child: ListView(
                     controller: _scrollController,
                     padding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 8),
                     children: _buildMessageItems(messages),
-                  );
-                },
-              ),
-            ),
+                  ),
+                ),
 
-            // Kolom input pesan dan tombol kirim
-            if (widget.isDoctorPOV && _consultationStatus == 'completed') ...[
-              Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                margin: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: const [
-                    Icon(
-                      Icons.check_circle_rounded,
-                      size: 18,
-                      color: Color(0xFF10B981),
+                // Kolom input pesan dan tombol kirim (Turn-based & Status Closed)
+                if (_chatStatus == 'closed') ...[
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
                     ),
-                    SizedBox(width: 8),
-                    Text(
-                      'Konsultasi telah selesai',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ] else ...[
-              if (!widget.isDoctorPOV && _consultationStatus == 'completed')
-                Container(
-                  margin:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFFDE68A)),
-                  ),
-                  child: Row(
-                    children: const [
-                      Icon(
-                        Icons.info_outline_rounded,
-                        size: 16,
-                        color: Color(0xFF92400E),
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Sesi konsultasi sebelumnya telah selesai. Kirim pesan untuk memulai konsultasi baru.',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: Color(0xFF92400E),
-                            fontWeight: FontWeight.w500,
-                          ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              size: 18,
+                              color: Color(0xFFB45309),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                widget.isDoctorPOV
+                                    ? 'Konsultasi telah selesai. Pasien dapat memulai konsultasi baru kapan saja.'
+                                    : 'Konsultasi telah selesai. Terima kasih telah berkonsultasi.',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF92400E),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                        if (!widget.isDoctorPOV) ...[
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            height: 40,
+                            child: ElevatedButton.icon(
+                              onPressed: () async {
+                                final newSessionId = await ChatService()
+                                    .startNewSession(_effectiveChatId);
+                                if (mounted) {
+                                  setState(() {
+                                    _chatStatus = 'active';
+                                    _currentSessionId = newSessionId;
+                                    _consultationStatus = 'active';
+                                  });
+                                }
+                              },
+                              icon: const Icon(
+                                Icons.add_comment_rounded,
+                                size: 17,
+                              ),
+                              label: const Text(
+                                'Mulai Konsultasi Baru',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFF7C948),
+                                foregroundColor: const Color(0xFF1E293B),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-              MessageInput(
-                controller: _textController,
-                focusNode: _focusNode,
-                isEnabled: true,
-                onSend: _handleSendMessage,
-                hintText: widget.isDoctorPOV
-                    ? 'Ketik pesan balasan untuk ${widget.patientName ?? "pasien"}...'
-                    : 'Tulis pesan...',
-              ),
-            ],
-          ],
+                  MessageInput(
+                    controller: _textController,
+                    focusNode: _focusNode,
+                    isEnabled: false,
+                    onSend: _handleSendMessage,
+                    hintText: 'Konsultasi telah selesai',
+                    disabledHintText: 'Konsultasi telah selesai',
+                  ),
+                ] else ...[
+                  MessageInput(
+                    controller: _textController,
+                    focusNode: _focusNode,
+                    isEnabled: canSend,
+                    onSend: _handleSendMessage,
+                    hintText: widget.isDoctorPOV
+                        ? 'Ketik pesan balasan untuk ${widget.patientName ?? "pasien"}...'
+                        : 'Type your message...',
+                    disabledHintText: widget.isDoctorPOV
+                        ? 'Menunggu pesan pasien...'
+                        : "Waiting for doctor's reply...",
+                  ),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );
@@ -735,7 +860,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         },
       ),
       actions: [
-        if (widget.isDoctorPOV && _consultationStatus == 'active')
+        if (widget.isDoctorPOV &&
+            _consultationStatus == 'active' &&
+            _chatStatus != 'closed')
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: Center(
@@ -843,6 +970,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               if (mounted) {
                 setState(() {
                   _consultationStatus = 'completed';
+                  _chatStatus = 'closed';
                 });
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(

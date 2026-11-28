@@ -28,6 +28,10 @@ class ConversationSummary {
   final DateTime? updatedAt;
   final bool isAdminChat;
   final String consultationStatus; // 'unread' | 'active' | 'completed'
+  final String sessionId;
+  final String status; // 'active' | 'closed'
+  final DateTime? startedAt;
+  final DateTime? endedAt;
 
   const ConversationSummary({
     required this.chatId,
@@ -49,6 +53,10 @@ class ConversationSummary {
     this.updatedAt,
     this.isAdminChat = false,
     this.consultationStatus = 'unread',
+    this.sessionId = '',
+    this.status = 'active',
+    this.startedAt,
+    this.endedAt,
   }) : unreadCountDoctor = unreadCountDoctor ?? unreadCount;
 
   /// Helper untuk mengecek apakah percakapan berasal dari Admin
@@ -99,6 +107,11 @@ class ConversationSummary {
     DateTime? updatedAt,
     bool? isAdminChat,
     String? consultationStatus,
+    String? sessionId,
+    String? status,
+    DateTime? startedAt,
+    DateTime? endedAt,
+    bool clearEndedAt = false,
   }) {
     final newUnreadDoctor = unreadCountDoctor ?? unreadCount ?? this.unreadCountDoctor;
     return ConversationSummary(
@@ -121,6 +134,10 @@ class ConversationSummary {
       updatedAt: updatedAt ?? this.updatedAt,
       isAdminChat: isAdminChat ?? this.isAdminChat,
       consultationStatus: consultationStatus ?? this.consultationStatus,
+      sessionId: sessionId ?? this.sessionId,
+      status: status ?? this.status,
+      startedAt: startedAt ?? this.startedAt,
+      endedAt: clearEndedAt ? null : (endedAt ?? this.endedAt),
     );
   }
 
@@ -155,21 +172,48 @@ class ConversationSummary {
     // SELALU baca dari Firestore field 'consultationStatus' (atau fallback field legacy 'status' / 'consultation_status')
     // JANGAN PERNAH hitung ulang dari isRead, unreadCount, lastSenderRole, atau state lokal!
     final rawStatus = (data['consultationStatus'] ??
-            data['status'] ??
-            data['consultation_status'])
+            data['consultation_status'] ??
+            data['status'])
         ?.toString()
         .toLowerCase()
         .trim() ??
         '';
 
     String consultationStatus;
-    if (rawStatus == 'completed' || rawStatus == 'selesai') {
+    if (rawStatus == 'completed' ||
+        rawStatus == 'selesai' ||
+        rawStatus == 'closed') {
       consultationStatus = 'completed';
     } else if (rawStatus == 'active' || rawStatus == 'aktif') {
       consultationStatus = 'active';
     } else {
       // Default jika status adalah 'unread'/'belum dibaca' atau belum diisi
       consultationStatus = 'unread';
+    }
+
+    final rawSessionStatus =
+        data['status']?.toString().toLowerCase().trim() ?? '';
+    final String sessionStatus = (rawSessionStatus == 'closed' ||
+            rawSessionStatus == 'completed' ||
+            rawSessionStatus == 'selesai' ||
+            (rawSessionStatus.isEmpty && consultationStatus == 'completed'))
+        ? 'closed'
+        : 'active';
+
+    DateTime? startedAt;
+    final rawStarted = data['startedAt'];
+    if (rawStarted is Timestamp) {
+      startedAt = rawStarted.toDate();
+    } else if (rawStarted is DateTime) {
+      startedAt = rawStarted;
+    }
+
+    DateTime? endedAt;
+    final rawEnded = data['endedAt'];
+    if (rawEnded is Timestamp) {
+      endedAt = rawEnded.toDate();
+    } else if (rawEnded is DateTime) {
+      endedAt = rawEnded;
     }
 
     return ConversationSummary(
@@ -193,6 +237,10 @@ class ConversationSummary {
       updatedAt: updatedAt,
       isAdminChat: isAdminChat,
       consultationStatus: consultationStatus,
+      sessionId: data['sessionId']?.toString() ?? '',
+      status: sessionStatus,
+      startedAt: startedAt,
+      endedAt: endedAt,
     );
   }
 }
@@ -246,6 +294,21 @@ class ChatService extends ChangeNotifier {
 
   // Cache lokal pesan per chatId
   final Map<String, List<ChatMessage>> _localMessages = {};
+  int _messageSeq = 0;
+  static int _sessionSeq = 0;
+
+  /// Membuat ID sesi konsultasi unik untuk memisahkan sesi dalam satu room chat.
+  static String generateSessionId() {
+    return 'session_${DateTime.now().millisecondsSinceEpoch}_${_sessionSeq++}';
+  }
+
+  // ID pesan yang sedang dalam proses pengiriman ke Firestore (anti-flicker / anti-duplikat)
+  final Map<String, Set<String>> _pendingOptimisticIds = {};
+
+  // Broadcast stream controller & Firestore subscription per chatId
+  final Map<String, StreamController<List<ChatMessage>>> _messageControllers = {};
+  final Map<String, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>
+      _messageFirestoreSubs = {};
 
   // Cache lokal daftar percakapan dokter (gabungan: seed + Firestore)
   final List<ConversationSummary> _conversations = [];
@@ -498,6 +561,15 @@ class ChatService extends ChangeNotifier {
   /// Reset state cache untuk keperluan testing
   @visibleForTesting
   void clearForTesting() {
+    for (final sub in _messageFirestoreSubs.values) {
+      sub.cancel();
+    }
+    _messageFirestoreSubs.clear();
+    for (final ctrl in _messageControllers.values) {
+      if (!ctrl.isClosed) ctrl.close();
+    }
+    _messageControllers.clear();
+    _pendingOptimisticIds.clear();
     _localMessages.clear();
     _patientConversations.clear();
     _conversations.clear();
@@ -661,6 +733,40 @@ class ChatService extends ChangeNotifier {
     return List.unmodifiable(_localMessages[chatId] ?? []);
   }
 
+  /// Menentukan izin kirim pesan (turn-based) berdasarkan pesan terakhir percakapan.
+  /// - Jika status chat `closed` (isClosed == true): kedua pihak tidak dapat mengirim pesan.
+  /// - Jika [activeSessionId] diisi dan ada pesan yang memiliki sessionId:
+  ///   hanya memeriksa pesan dalam sesi aktif tersebut (backward compatible dengan pesan lama tanpa sessionId).
+  /// - Jika belum ada pesan pada sesi aktif: patientCanSend = true, doctorCanSend = false.
+  /// - Jika pesan terakhir dari pasien: patientCanSend = false, doctorCanSend = true.
+  /// - Jika pesan terakhir dari dokter: patientCanSend = true, doctorCanSend = false.
+  static bool canSendMessage({
+    required List<ChatMessage> messages,
+    required bool isDoctorPOV,
+    String? activeSessionId,
+    bool isClosed = false,
+  }) {
+    if (isClosed) return false;
+
+    List<ChatMessage> relevantMessages = messages;
+    if (activeSessionId != null && activeSessionId.isNotEmpty) {
+      final hasAnySessionId =
+          messages.any((m) => m.sessionId != null && m.sessionId!.isNotEmpty);
+      if (hasAnySessionId) {
+        relevantMessages =
+            messages.where((m) => m.sessionId == activeSessionId).toList();
+      }
+    }
+
+    if (relevantMessages.isEmpty) {
+      return !isDoctorPOV;
+    }
+    final latest = relevantMessages.last;
+    final isLatestFromDoctor =
+        latest.senderRole.toLowerCase() == 'doctor' || latest.isFromDoctor;
+    return isDoctorPOV ? !isLatestFromDoctor : isLatestFromDoctor;
+  }
+
   /// Stream daftar percakapan milik pasien langsung dari Firestore berdasarkan UID pasien
   Stream<List<ConversationSummary>> streamPatientConversations(
       String patientUid) {
@@ -703,38 +809,86 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  /// Stream pesan real-time langsung dari Cloud Firestore `chats/{chatId}/messages`
-  Stream<List<ChatMessage>> getMessagesStream(String chatId) {
-    try {
-      return FirebaseFirestore.instance
-          .collection('chats')
-          .doc(chatId)
-          .collection('messages')
-          .snapshots(includeMetadataChanges: true)
-          .map((snapshot) {
-        final firestoreMessages = snapshot.docs
-            .map((doc) => ChatMessage.fromFirestore(doc))
-            .toList();
-
-        // Urutkan berdasarkan waktu pembuatan secara aman
-        firestoreMessages.sort((a, b) {
-          final aTime = resolveMessageDateTime(a);
-          final bTime = resolveMessageDateTime(b);
-          final cmp = aTime.compareTo(bTime);
-          if (cmp != 0) return cmp;
-          return a.id.compareTo(b.id);
-        });
-
-        _localMessages[chatId] = firestoreMessages;
-        return firestoreMessages;
-      }).handleError((error) {
-        debugPrint(
-            '[ChatService] Firestore stream error: $error');
-        return _localMessages[chatId] ?? const <ChatMessage>[];
-      });
-    } catch (_) {
-      return Stream.value(_localMessages[chatId] ?? const <ChatMessage>[]);
+  void _emitMessages(String chatId) {
+    final controller = _messageControllers[chatId];
+    if (controller != null && !controller.isClosed) {
+      controller.add(List.unmodifiable(_localMessages[chatId] ?? const <ChatMessage>[]));
     }
+  }
+
+  /// Stream pesan real-time langsung dari Cloud Firestore `chats/{chatId}/messages`
+  /// digabungkan dengan optimistic update lokal agar pesan pertama langsung tampil tanpa delay/duplikasi.
+  Stream<List<ChatMessage>> getMessagesStream(String chatId) {
+    final existing = _messageControllers[chatId];
+    if (existing != null && !existing.isClosed) {
+      return existing.stream;
+    }
+
+    late final StreamController<List<ChatMessage>> controller;
+    controller = StreamController<List<ChatMessage>>.broadcast(
+      onListen: () {
+        // Emit cache lokal yang sudah ada segera saat listener terpasang
+        _emitMessages(chatId);
+
+        if (_messageFirestoreSubs.containsKey(chatId)) return;
+        try {
+          final sub = FirebaseFirestore.instance
+              .collection('chats')
+              .doc(chatId)
+              .collection('messages')
+              .snapshots(includeMetadataChanges: true)
+              .listen(
+            (snapshot) {
+              final firestoreMessages = snapshot.docs
+                  .map((doc) => ChatMessage.fromFirestore(doc))
+                  .toList();
+
+              // Pertahankan pesan optimistic yang sedang in-flight jika belum masuk snapshot
+              final pendingIds = _pendingOptimisticIds[chatId];
+              if (pendingIds != null && pendingIds.isNotEmpty) {
+                final existingIds = firestoreMessages.map((m) => m.id).toSet();
+                final localList = _localMessages[chatId] ?? const <ChatMessage>[];
+                for (final localMsg in localList) {
+                  if (pendingIds.contains(localMsg.id) &&
+                      !existingIds.contains(localMsg.id)) {
+                    firestoreMessages.add(localMsg);
+                  }
+                }
+              }
+
+              // Urutkan berdasarkan waktu pembuatan secara aman
+              firestoreMessages.sort((a, b) {
+                final aTime = resolveMessageDateTime(a);
+                final bTime = resolveMessageDateTime(b);
+                final cmp = aTime.compareTo(bTime);
+                if (cmp != 0) return cmp;
+                return a.id.compareTo(b.id);
+              });
+
+              _localMessages[chatId] = firestoreMessages;
+              _emitMessages(chatId);
+            },
+            onError: (error) {
+              debugPrint('[ChatService] Firestore stream error: $error');
+              _emitMessages(chatId);
+            },
+          );
+          _messageFirestoreSubs[chatId] = sub;
+        } catch (_) {
+          _emitMessages(chatId);
+        }
+      },
+      onCancel: () {
+        if (!controller.hasListener) {
+          _messageFirestoreSubs.remove(chatId)?.cancel();
+          _messageControllers.remove(chatId);
+          controller.close();
+        }
+      },
+    );
+
+    _messageControllers[chatId] = controller;
+    return controller.stream;
   }
 
   /// Mengirim pesan baru ke percakapan (baik oleh dokter maupun pasien).
@@ -762,7 +916,7 @@ class ChatService extends ChangeNotifier {
     final minute = now.minute.toString().padLeft(2, '0');
     final timeStr = '$hour:$minute';
     final effectiveMessageId =
-        messageId ?? 'msg_${now.millisecondsSinceEpoch}';
+        messageId ?? 'msg_${now.millisecondsSinceEpoch}_${_messageSeq++}';
 
     final currentUser = UserService().currentUser;
     final bool isAdminSender =
@@ -786,6 +940,20 @@ class ChatService extends ChangeNotifier {
         ? patientName
         : (isAdminSender ? 'Admin Osteo' : 'Pasien');
 
+    // Tentukan sessionId aktif untuk pesan baru (Tahap 1 & 2)
+    final idxDoc = _conversations.indexWhere((c) => c.chatId == chatId);
+    final idxPat = _patientConversations.indexWhere((c) => c.chatId == chatId);
+    final ConversationSummary? existingConv = idxDoc >= 0
+        ? _conversations[idxDoc]
+        : (idxPat >= 0 ? _patientConversations[idxPat] : null);
+
+    bool isNewSession = false;
+    String effectiveSessionId = existingConv?.sessionId ?? '';
+    if (effectiveSessionId.isEmpty || existingConv?.status == 'closed') {
+      effectiveSessionId = generateSessionId();
+      isNewSession = true;
+    }
+
     final message = ChatMessage(
       id: effectiveMessageId,
       text: text,
@@ -796,21 +964,25 @@ class ChatService extends ChangeNotifier {
       senderRole: effectiveSenderRole,
       isRead: false,
       createdAt: now,
+      sessionId: effectiveSessionId,
     );
 
-    // 1. Simpan ke cache lokal
-    _localMessages.putIfAbsent(chatId, () => []);
-    _localMessages[chatId]!.add(message);
+    // 1. Simpan ke cache lokal (optimistic update, deduplikasi berdasarkan ID) & emit ke stream segera
+    _pendingOptimisticIds
+        .putIfAbsent(chatId, () => <String>{})
+        .add(effectiveMessageId);
+    final localList = _localMessages.putIfAbsent(chatId, () => []);
+    final existingIdx = localList.indexWhere((m) => m.id == effectiveMessageId);
+    if (existingIdx >= 0) {
+      localList[existingIdx] = message;
+    } else {
+      localList.add(message);
+    }
+    _emitMessages(chatId);
 
     // 2. Perbarui ringkasan percakapan dokter
-    final idxDoc = _conversations.indexWhere((c) => c.chatId == chatId);
-    final idxPat = _patientConversations.indexWhere((c) => c.chatId == chatId);
     // Capture existing status before modification (for Firestore write logic below)
-    final String? existingStatusBeforeUpdate = idxDoc >= 0
-        ? _conversations[idxDoc].consultationStatus
-        : (idxPat >= 0
-            ? _patientConversations[idxPat].consultationStatus
-            : null);
+    final String? existingStatusBeforeUpdate = existingConv?.consultationStatus;
     if (idxDoc >= 0) {
       final existing = _conversations[idxDoc];
       // Determine new consultationStatus
@@ -831,6 +1003,10 @@ class ChatService extends ChangeNotifier {
         lastSenderId: senderId,
         isAdminChat: isAdminSender || existing.isAdminChat,
         consultationStatus: newStatus,
+        sessionId: effectiveSessionId,
+        status: 'active',
+        startedAt: isNewSession ? now : (existing.startedAt ?? now),
+        clearEndedAt: isNewSession,
       );
     } else {
       _conversations.insert(
@@ -857,6 +1033,9 @@ class ChatService extends ChangeNotifier {
           updatedAt: now,
           isAdminChat: isAdminSender,
           consultationStatus: isFromDoctor ? 'active' : 'unread',
+          sessionId: effectiveSessionId,
+          status: 'active',
+          startedAt: now,
         ),
       );
     }
@@ -880,6 +1059,10 @@ class ChatService extends ChangeNotifier {
         lastSenderId: senderId,
         isAdminChat: isAdminSender || existing.isAdminChat,
         consultationStatus: newStatus,
+        sessionId: effectiveSessionId,
+        status: 'active',
+        startedAt: isNewSession ? now : (existing.startedAt ?? now),
+        clearEndedAt: isNewSession,
       );
     } else {
       _patientConversations.insert(
@@ -905,6 +1088,9 @@ class ChatService extends ChangeNotifier {
           lastSenderId: senderId,
           updatedAt: now,
           isAdminChat: isAdminSender,
+          sessionId: effectiveSessionId,
+          status: 'active',
+          startedAt: now,
         ),
       );
     }
@@ -971,7 +1157,12 @@ class ChatService extends ChangeNotifier {
       }
       chatMeta['consultationStatus'] = firestoreStatus;
       chatMeta['consultation_status'] = firestoreStatus;
-      chatMeta['status'] = firestoreStatus;
+      chatMeta['status'] = 'active';
+      chatMeta['sessionId'] = effectiveSessionId;
+      if (isNewSession) {
+        chatMeta['startedAt'] = FieldValue.serverTimestamp();
+        chatMeta['endedAt'] = null;
+      }
 
       // Pastikan status di cache memori sinkron dengan status Firestore yang disimpan
       if (idxDoc >= 0) {
@@ -1057,19 +1248,35 @@ class ChatService extends ChangeNotifier {
       }
     } catch (e, stack) {
       debugPrint('[ChatService] Gagal sync ke Firestore (berjalan offline): $e\n$stack');
+    } finally {
+      _pendingOptimisticIds[chatId]?.remove(effectiveMessageId);
     }
   }
 
-  /// Menyelesaikan konsultasi: mengubah status percakapan menjadi 'completed'.
+  /// Menyelesaikan konsultasi: mengubah status percakapan menjadi 'completed' dan status sesi menjadi 'closed'.
   /// Dipanggil ketika dokter menekan tombol "Selesaikan Konsultasi".
   Future<void> completeConsultation(String chatId) async {
+    final now = DateTime.now();
     ConversationSummary? conv;
     final idx = _conversations.indexWhere((c) => c.chatId == chatId);
     if (idx >= 0) {
       conv = _conversations[idx];
       _conversations[idx] = conv.copyWith(
         consultationStatus: 'completed',
+        status: 'closed',
+        endedAt: now,
       );
+    }
+    final pIdx = _patientConversations.indexWhere((c) => c.chatId == chatId);
+    if (pIdx >= 0) {
+      conv ??= _patientConversations[pIdx];
+      _patientConversations[pIdx] = _patientConversations[pIdx].copyWith(
+        consultationStatus: 'completed',
+        status: 'closed',
+        endedAt: now,
+      );
+    }
+    if (idx >= 0 || pIdx >= 0) {
       notifyListeners();
     }
 
@@ -1080,6 +1287,8 @@ class ChatService extends ChangeNotifier {
     String doctorPhoto = conv?.doctorImageUrl ?? '';
     String doctorSpecialist = conv?.doctorSpecialist ?? '';
     String lastMsg = conv?.lastMessage ?? '';
+    String sessionId = conv?.sessionId ?? '';
+    DateTime? startedAt = conv?.startedAt;
 
     // Ambil data percakapan dari Firestore jika metadata lokal belum lengkap
     try {
@@ -1095,9 +1304,17 @@ class ChatService extends ChangeNotifier {
         }
         if (doctorSpecialist.isEmpty) doctorSpecialist = data['doctorSpecialist']?.toString() ?? '';
         if (lastMsg.isEmpty) lastMsg = data['lastMessage']?.toString() ?? '';
+        if (sessionId.isEmpty) sessionId = data['sessionId']?.toString() ?? '';
+        if (startedAt == null && data['startedAt'] is Timestamp) {
+          startedAt = (data['startedAt'] as Timestamp).toDate();
+        }
       }
     } catch (e) {
       debugPrint('[ChatService] Error mengambil metadata chat: $e');
+    }
+
+    if (sessionId.isEmpty) {
+      sessionId = generateSessionId();
     }
 
     final docMatch = DoctorRepository().getDoctorById(doctorId);
@@ -1108,9 +1325,11 @@ class ChatService extends ChangeNotifier {
       if (doctorSpecialist.isEmpty) doctorSpecialist = docMatch.specialist;
     }
 
-    final msgs = _localMessages[chatId] ?? [];
-    final messageCount = msgs.length;
-    final now = DateTime.now();
+    final allMsgs = _localMessages[chatId] ?? [];
+    final sessionMsgs = allMsgs.any((m) => m.sessionId == sessionId)
+        ? allMsgs.where((m) => m.sessionId == sessionId).toList()
+        : allMsgs;
+    final messageCount = sessionMsgs.length;
     const months = [
       'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
       'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
@@ -1145,15 +1364,48 @@ class ChatService extends ChangeNotifier {
           'Pertahankan asupan kalsium dan vitamin D seimbang.',
       consultationStatus: 'completed',
       messageCount: messageCount,
-      messages: msgs,
+      messages: sessionMsgs,
       createdAt: now,
       completedAt: now,
     );
 
-    // 1. Update status chats/{chatId} di Firestore PERTAMA KALI agar status mutlak tersimpan permanen
-    await _persistConsultationStatusToFirestore(chatId, 'completed');
+    // 1. Update status chats/{chatId} di Firestore (status = 'closed', endedAt = serverTimestamp)
+    await _persistConsultationStatusToFirestore(
+      chatId,
+      'completed',
+      sessionStatus: 'closed',
+      endedAtServerTimestamp: true,
+    );
 
-    // 2. Simpan consultation history ke ConsultationHistoryService & Firestore
+    // 2. Tahap 4: Otomatis buat dokumen ringkasan konsultasi pada koleksi 'consultations' berdasarkan sessionId
+    try {
+      await FirebaseFirestore.instance
+          .collection('consultations')
+          .doc(sessionId)
+          .set({
+        'sessionId': sessionId,
+        'chatId': chatId,
+        'doctorId': doctorId,
+        'doctorName': doctorName,
+        'doctorSpecialist': doctorSpecialist,
+        'patientId': patientId,
+        'patientName': patientName,
+        'summary': historyItem.summary,
+        'lastMessage': lastMsg,
+        'messageCount': messageCount,
+        'status': 'closed',
+        'consultationStatus': 'completed',
+        'startedAt': startedAt != null
+            ? Timestamp.fromDate(startedAt)
+            : FieldValue.serverTimestamp(),
+        'endedAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('[ChatService] Warning simpan dokumen consultations/$sessionId: $e');
+    }
+
+    // 3. Simpan consultation history ke ConsultationHistoryService & Firestore
     try {
       ConsultationHistoryService().addConsultation(historyItem);
       if (patientId.isNotEmpty) {
@@ -1167,17 +1419,76 @@ class ChatService extends ChangeNotifier {
     }
   }
 
+  /// Tahap 5: Memulai sesi konsultasi baru pada room chat yang sama.
+  /// Membuat sessionId baru, mengubah status menjadi 'active', dan mereset endedAt.
+  Future<String> startNewSession(String chatId) async {
+    final newSessionId = generateSessionId();
+    final now = DateTime.now();
+
+    final idx = _conversations.indexWhere((c) => c.chatId == chatId);
+    if (idx >= 0) {
+      _conversations[idx] = _conversations[idx].copyWith(
+        sessionId: newSessionId,
+        status: 'active',
+        consultationStatus: 'active',
+        startedAt: now,
+        clearEndedAt: true,
+      );
+    }
+    final pIdx = _patientConversations.indexWhere((c) => c.chatId == chatId);
+    if (pIdx >= 0) {
+      _patientConversations[pIdx] = _patientConversations[pIdx].copyWith(
+        sessionId: newSessionId,
+        status: 'active',
+        consultationStatus: 'active',
+        startedAt: now,
+        clearEndedAt: true,
+      );
+    }
+    if (idx >= 0 || pIdx >= 0) {
+      notifyListeners();
+    }
+
+    if (chatId.trim().isNotEmpty) {
+      try {
+        final chatDocRef =
+            FirebaseFirestore.instance.collection('chats').doc(chatId);
+        final payload = <String, dynamic>{
+          'sessionId': newSessionId,
+          'status': 'active',
+          'consultationStatus': 'active',
+          'consultation_status': 'active',
+          'startedAt': FieldValue.serverTimestamp(),
+          'endedAt': null,
+          'updatedAt': FieldValue.serverTimestamp(),
+        };
+        try {
+          await chatDocRef.update(payload);
+        } catch (_) {
+          await chatDocRef.set(payload, SetOptions(merge: true));
+        }
+      } catch (e) {
+        debugPrint('[ChatService] Warning startNewSession $chatId: $e');
+      }
+    }
+
+    return newSessionId;
+  }
+
   /// Helper internal untuk menulis field status konsultasi secara konsisten ke Firestore
   Future<void> _persistConsultationStatusToFirestore(
     String chatId,
-    String newStatus,
-  ) async {
+    String newStatus, {
+    String? sessionStatus,
+    bool endedAtServerTimestamp = false,
+  }) async {
     if (chatId.trim().isEmpty) return;
     final statusPayload = <String, dynamic>{
       'consultationStatus': newStatus,
       'consultation_status': newStatus,
-      'status': newStatus,
+      'status': sessionStatus ?? (newStatus == 'completed' ? 'closed' : newStatus),
       'updatedAt': FieldValue.serverTimestamp(),
+      if (endedAtServerTimestamp) 'endedAt': FieldValue.serverTimestamp(),
     };
     final chatDocRef =
         FirebaseFirestore.instance.collection('chats').doc(chatId);
