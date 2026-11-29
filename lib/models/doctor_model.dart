@@ -272,20 +272,47 @@ class DoctorModel {
             ? (map['uid'] as String).trim()
             : id;
 
+    final rawScheduleMap =
+        map['schedule'] is Map ? map['schedule'] as Map : null;
+
+    List<String> daysFromScheduleMap() {
+      final rawRepeat = rawScheduleMap?['repeatDays'];
+      if (rawRepeat is! List) return const [];
+      const dayNames = [
+        'Senin',
+        'Selasa',
+        'Rabu',
+        'Kamis',
+        'Jumat',
+        'Sabtu',
+        'Minggu',
+      ];
+      return rawRepeat
+          .map((e) => int.tryParse(e.toString()) ?? 0)
+          .where((d) => d >= 1 && d <= 7)
+          .map((d) => dayNames[d - 1])
+          .toList();
+    }
+
+    final mapDays = daysFromScheduleMap();
     final days = (map['hari_praktik'] as List<dynamic>?)
             ?.map((e) => e.toString())
             .toList() ??
         (map['availableDays'] as List<dynamic>?)
             ?.map((e) => e.toString())
             .toList() ??
-        const ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+        (mapDays.isNotEmpty
+            ? mapDays
+            : const ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat']);
 
     final jMulai = (map['jam_mulai'] as String? ??
             map['jamMulai'] as String? ??
+            rawScheduleMap?['startTime']?.toString().replaceAll(':', '.') ??
             '08.00')
         .trim();
     final jSelesai = (map['jam_selesai'] as String? ??
             map['jamSelesai'] as String? ??
+            rawScheduleMap?['endTime']?.toString().replaceAll(':', '.') ??
             '16.00')
         .trim();
 
@@ -337,9 +364,11 @@ class DoctorModel {
       consultationFee: (map['consultationFee'] as num?)?.toInt() ?? 50000,
       consultationFeeFormatted:
           (map['consultationFeeFormatted'] as String? ?? 'Rp 50.000').trim(),
-      schedules: (map['schedules'] as String? ??
-              map['schedule'] as String? ??
-              '${days.join(', ')}, $jMulai - $jSelesai')
+      schedules: (map['schedules'] is String
+              ? map['schedules'] as String
+              : (map['schedule'] is String
+                  ? map['schedule'] as String
+                  : '${days.join(', ')}, $jMulai - $jSelesai'))
           .trim(),
       todaySchedule: (map['todaySchedule'] as List<dynamic>?)
               ?.map((e) => e.toString())

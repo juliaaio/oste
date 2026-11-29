@@ -3,7 +3,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../models/doctor_model.dart';
+import '../../../models/doctor_schedule_model.dart';
 import '../../../services/doctor_repository.dart';
+import '../../../services/doctor_schedule_service.dart';
 import '../../../services/storage_service.dart';
 import '../widgets/admin_bottom_navigation_bar.dart';
 
@@ -121,17 +123,32 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
       _selectedSpecialist = _specialistOptions[1];
     }
 
+    DoctorScheduleService().startListening();
+    final hasSyncedSchedule = DoctorScheduleService().hasSchedule(d.uid);
+    final syncedSchedule = hasSyncedSchedule
+        ? DoctorScheduleService().getSchedule(d.uid, fallbackDoctorName: d.name)
+        : null;
+
     // Inisialisasi Hari Praktik
-    if (d.availableDays.isNotEmpty) {
+    if (syncedSchedule != null && syncedSchedule.repeatDays.isNotEmpty) {
+      _selectedDays.addAll(
+        DoctorScheduleService.dayNamesFromRepeatDays(syncedSchedule.repeatDays),
+      );
+    } else if (d.availableDays.isNotEmpty) {
       _selectedDays.addAll(d.availableDays);
     } else {
       _selectedDays.addAll(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat']);
     }
 
     // Inisialisasi Jam Praktik
-    _jamMulai = _parseTimeOfDay(d.jamMulai, const TimeOfDay(hour: 8, minute: 0));
-    _jamSelesai =
-        _parseTimeOfDay(d.jamSelesai, const TimeOfDay(hour: 16, minute: 0));
+    _jamMulai = _parseTimeOfDay(
+      syncedSchedule?.startTime ?? d.jamMulai,
+      const TimeOfDay(hour: 8, minute: 0),
+    );
+    _jamSelesai = _parseTimeOfDay(
+      syncedSchedule?.endTime ?? d.jamSelesai,
+      const TimeOfDay(hour: 16, minute: 0),
+    );
   }
 
   TimeOfDay _parseTimeOfDay(String timeStr, TimeOfDay fallback) {
@@ -764,11 +781,27 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
       return;
     }
 
+    final startMinutes = _jamMulai.hour * 60 + _jamMulai.minute;
+    final endMinutes = _jamSelesai.hour * 60 + _jamSelesai.minute;
+    if (endMinutes <= startMinutes) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Jam selesai praktik harus setelah jam mulai.'),
+          backgroundColor: _EditDoctorColors.requiredRed,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
 
     try {
       final expYears = int.tryParse(_experienceController.text.trim()) ??
           widget.doctor.experienceYears;
+      final jamMulaiStr = _formatTimeOfDay(_jamMulai);
+      final jamSelesaiStr = _formatTimeOfDay(_jamSelesai);
+      final daysList = _allDays.where((d) => _selectedDays.contains(d)).toList();
 
       String finalPhotoUrl = _selectedPhoto;
       if (_imageBytes != null) {
@@ -789,10 +822,15 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
         experienceYears: expYears,
         nomorStr: _nomorStrController.text.trim(),
         nomorSip: _nomorSipController.text.trim(),
+        availableDays: daysList,
+        jamMulai: jamMulaiStr,
+        jamSelesai: jamSelesaiStr,
         biography: _descriptionController.text.trim(),
+        schedules: '${daysList.join(', ')}, $jamMulaiStr - $jamSelesaiStr',
+        todaySchedule: [jamMulaiStr, jamSelesaiStr],
       );
 
-      await DoctorRepository().updateDoctorProfile(updatedDoctor);
+      await DoctorRepository().updateDoctor(updatedDoctor);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1035,100 +1073,112 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
                 ),
                 const SizedBox(height: 16),
 
-                // 6. Hari Praktik (Hanya-baca untuk Admin, dikelola oleh Dokter)
-                _buildFieldLabel('Hari Praktik (Diatur oleh Dokter)'),
-                Container(
-                  height: 52,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: _EditDoctorColors.inputBorder,
-                      width: 1.2,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.calendar_today_outlined,
-                        size: 19,
-                        color: _EditDoctorColors.textSecondary,
+                // 6. Hari Praktik * (DROPDOWN FIELD DENGAN MODAL CHECKBOX)
+                _buildFieldLabel('Hari Praktik', isRequired: true),
+                InkWell(
+                  onTap: _showHariPraktikDialog,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    height: 52,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: _EditDoctorColors.inputBorder,
+                        width: 1.2,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          _getHariPraktikDisplay(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: _EditDoctorColors.textSecondary,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.calendar_today_outlined,
+                          size: 19,
+                          color: _EditDoctorColors.textSecondary,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            _getHariPraktikDisplay(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: _selectedDays.isNotEmpty
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: _selectedDays.isNotEmpty
+                                  ? _EditDoctorColors.textMain
+                                  : _EditDoctorColors.textMuted,
+                            ),
                           ),
                         ),
-                      ),
-                      const Icon(
-                        Icons.lock_outline_rounded,
-                        size: 18,
-                        color: _EditDoctorColors.textMuted,
-                      ),
-                    ],
+                        const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 22,
+                          color: _EditDoctorColors.textSecondary,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
 
-                // 7. Jam Praktik (Hanya-baca untuk Admin, dikelola oleh Dokter)
-                _buildFieldLabel('Jam Praktik (Diatur oleh Dokter)'),
+                // 7. Jam Praktik * (DUA TIME PICKER: MULAI & SELESAI)
+                _buildFieldLabel('Jam Praktik', isRequired: true),
                 Row(
                   children: [
                     // Jam Mulai
                     Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: _EditDoctorColors.inputBorder,
-                            width: 1.2,
+                      child: InkWell(
+                        onTap: _pickJamMulai,
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
                           ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.access_time_rounded,
-                              size: 18,
-                              color: _EditDoctorColors.textSecondary,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: _EditDoctorColors.inputBorder,
+                              width: 1.2,
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Jam Mulai',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: _EditDoctorColors.textMuted,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                  Text(
-                                    _formatTimeOfDay(_jamMulai),
-                                    style: const TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: _EditDoctorColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.access_time_rounded,
+                                size: 18,
+                                color: _EditDoctorColors.textSecondary,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Jam Mulai',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: _EditDoctorColors.textMuted,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    Text(
+                                      _formatTimeOfDay(_jamMulai),
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: _EditDoctorColors.textMain,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1142,51 +1192,55 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
                     ),
                     // Jam Selesai
                     Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: _EditDoctorColors.inputBorder,
-                            width: 1.2,
+                      child: InkWell(
+                        onTap: _pickJamSelesai,
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
                           ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.access_time_rounded,
-                              size: 18,
-                              color: _EditDoctorColors.textSecondary,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: _EditDoctorColors.inputBorder,
+                              width: 1.2,
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Jam Selesai',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: _EditDoctorColors.textMuted,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                  Text(
-                                    _formatTimeOfDay(_jamSelesai),
-                                    style: const TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: _EditDoctorColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.access_time_rounded,
+                                size: 18,
+                                color: _EditDoctorColors.textSecondary,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Jam Selesai',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: _EditDoctorColors.textMuted,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    Text(
+                                      _formatTimeOfDay(_jamSelesai),
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: _EditDoctorColors.textMain,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

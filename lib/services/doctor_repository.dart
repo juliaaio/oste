@@ -4,6 +4,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import '../models/doctor_model.dart';
+import '../models/doctor_schedule_model.dart';
+import 'doctor_schedule_service.dart';
+import 'user_service.dart';
 
 /// Single source of truth untuk manajemen data dokter Osteo.
 /// Digunakan bersama oleh POV Admin (CRUD dokter) dan POV Pasien (daftar, profil, jadwal, konsultasi).
@@ -80,6 +83,8 @@ class DoctorRepository extends ChangeNotifier {
         notifyListeners();
       }, onError: (e) {
         debugPrint('[DoctorRepository] Firestore snapshot error: $e');
+        _subscription?.cancel();
+        _subscription = null;
       });
     } catch (e) {
       debugPrint('[DoctorRepository] Error starting listener: $e');
@@ -166,6 +171,8 @@ class DoctorRepository extends ChangeNotifier {
     _doctors.insert(0, toSave);
     notifyListeners();
 
+    final initialSchedule = _buildScheduleForDoctor(toSave, preserveActive: true);
+
     final ref = _usersRef;
     if (ref != null) {
       await ref.doc(uid).set({
@@ -175,10 +182,13 @@ class DoctorRepository extends ChangeNotifier {
         'role': 'doctor',
         'isActive': true,
         'isOnline': false,
+        'schedule': initialSchedule.toMap(),
+        'isPracticeActive': initialSchedule.isActive,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
     }
+    await _syncScheduleToService(initialSchedule);
     return uid;
   }
 
@@ -194,6 +204,8 @@ class DoctorRepository extends ChangeNotifier {
     _doctors.insert(0, toSave);
     notifyListeners();
 
+    final initialSchedule = _buildScheduleForDoctor(toSave, preserveActive: true);
+
     final ref = _usersRef;
     if (ref != null) {
       try {
@@ -201,6 +213,8 @@ class DoctorRepository extends ChangeNotifier {
           ...toSave.toMap(),
           'uid': uid,
           'role': 'doctor',
+          'schedule': initialSchedule.toMap(),
+          'isPracticeActive': initialSchedule.isActive,
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
@@ -208,13 +222,62 @@ class DoctorRepository extends ChangeNotifier {
         debugPrint('[DoctorRepository] Error saving doctor to Firestore: $e');
       }
     }
+    await _syncScheduleToService(initialSchedule);
     return uid;
   }
 
+  DoctorSchedule _buildScheduleForDoctor(
+    DoctorModel doctor, {
+    bool? preserveActive,
+  }) {
+    final uid = doctor.uid.isNotEmpty ? doctor.uid : doctor.id;
+    final scheduleService = DoctorScheduleService();
+    final hasExisting = scheduleService.hasSchedule(uid);
+    final existing = hasExisting
+        ? scheduleService.getSchedule(uid, fallbackDoctorName: doctor.name)
+        : DoctorSchedule.defaultSchedule(uid, doctorName: doctor.name);
+
+    return existing.copyWith(
+      doctorId: uid,
+      doctorName: doctor.name.isNotEmpty ? doctor.name : existing.doctorName,
+      isActive: preserveActive ?? existing.isActive,
+      startTime: DoctorScheduleService.toColonTime(doctor.jamMulai),
+      endTime: DoctorScheduleService.toColonTime(
+        doctor.jamSelesai,
+        fallback: '16:00',
+      ),
+      repeatDays: DoctorScheduleService.repeatDaysFromNames(doctor.availableDays),
+      updatedAt: DateTime.now(),
+    );
+  }
+
+  Future<void> _syncScheduleToService(DoctorSchedule schedule) async {
+    final currentUser = UserService().currentUser;
+    if (currentUser != null && (currentUser.isAdmin || currentUser.isDoctor)) {
+      await DoctorScheduleService().saveSchedule(schedule);
+      return;
+    }
+
+    DoctorScheduleService().syncScheduleCache(schedule);
+    final fs = _firestore;
+    if (fs != null && schedule.doctorId.isNotEmpty) {
+      try {
+        await fs
+            .collection('doctor_schedules')
+            .doc(schedule.doctorId)
+            .set(schedule.toMap(), SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('[DoctorRepository] Error syncing doctor_schedules: $e');
+      }
+    }
+  }
+
   /// Memperbarui profil profesional dokter oleh Admin.
-  /// Admin hanya boleh mengubah: nama, foto, spesialis, rumah sakit, STR, SIP, pengalaman, deskripsi.
-  /// Admin TIDAK boleh mengubah: uid, email, role, password, ataupun jadwal praktik.
-  Future<void> updateDoctorProfile(DoctorModel updated) async {
+  /// Jika [includeSchedule] bernilai true, jadwal praktik juga disinkronkan melalui [DoctorScheduleService].
+  Future<void> updateDoctorProfile(
+    DoctorModel updated, {
+    bool includeSchedule = false,
+  }) async {
     final uid = updated.uid.isNotEmpty ? updated.uid : updated.id;
     if (uid.isEmpty) return;
 
@@ -230,6 +293,11 @@ class DoctorRepository extends ChangeNotifier {
         nomorSip: updated.nomorSip,
         experienceYears: updated.experienceYears,
         biography: updated.biography,
+        availableDays: includeSchedule ? updated.availableDays : null,
+        jamMulai: includeSchedule ? updated.jamMulai : null,
+        jamSelesai: includeSchedule ? updated.jamSelesai : null,
+        schedules: includeSchedule ? updated.schedules : null,
+        todaySchedule: includeSchedule ? updated.todaySchedule : null,
       );
     } else {
       _doctors.insert(0, updated);
@@ -270,11 +338,16 @@ class DoctorRepository extends ChangeNotifier {
         debugPrint('[DoctorRepository] Error updating doctor profile: $e');
       }
     }
+
+    if (includeSchedule) {
+      final syncedSchedule = _buildScheduleForDoctor(updated);
+      await _syncScheduleToService(syncedSchedule);
+    }
   }
 
-  /// Memperbarui data dokter (kompatibilitas umum)
+  /// Memperbarui data dokter beserta jadwal praktiknya (digunakan Admin saat edit dokter)
   Future<void> updateDoctor(DoctorModel updated) async {
-    await updateDoctorProfile(updated);
+    await updateDoctorProfile(updated, includeSchedule: true);
   }
 
   /// Soft delete dokter (Admin): mengubah `isActive = false`, tidak menghapus dokumen atau akun Auth.

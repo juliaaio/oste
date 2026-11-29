@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/utils/password_validator.dart';
+import '../../../core/widgets/password_requirements_card.dart';
 import '../../../models/doctor_model.dart';
 import '../../../services/doctor_repository.dart';
 import '../../../services/storage_service.dart';
@@ -105,6 +107,13 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
   TimeOfDay _jamSelesai = const TimeOfDay(hour: 16, minute: 0);
 
   bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Rebuild ketika password berubah agar PasswordRequirementsCard ikut terupdate.
+    _passwordController.addListener(() => setState(() {}));
+  }
 
   @override
   void dispose() {
@@ -968,7 +977,7 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
                     color: _AddDoctorColors.textMain,
                   ),
                   decoration: _inputDecoration(
-                    hintText: 'Minimal 6 karakter',
+                    hintText: 'Min. 8 karakter, huruf besar/kecil, angka, karakter khusus',
                     prefixIcon: Icons.lock_outline_rounded,
                   ).copyWith(
                     suffixIcon: IconButton(
@@ -988,11 +997,26 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
                     if (val == null || val.isEmpty) {
                       return 'Password awal wajib diisi';
                     }
-                    if (val.length < 6) {
-                      return 'Password minimal 6 karakter';
+                    if (!PasswordValidator.isValid(val)) {
+                      return 'Password belum memenuhi semua syarat di bawah';
                     }
                     return null;
                   },
+                ),
+                const SizedBox(height: 10),
+
+                // Indikator validasi password — identik dengan halaman Registrasi Pasien
+                PasswordRequirementsCard(
+                  hasMinLength: PasswordValidator.hasMinLength(
+                      _passwordController.text),
+                  hasUppercase: PasswordValidator.hasUppercase(
+                      _passwordController.text),
+                  hasLowercase: PasswordValidator.hasLowercase(
+                      _passwordController.text),
+                  hasDigit: PasswordValidator.hasDigit(
+                      _passwordController.text),
+                  hasSpecialChar: PasswordValidator.hasSpecialChar(
+                      _passwordController.text),
                 ),
                 const SizedBox(height: 16),
 
