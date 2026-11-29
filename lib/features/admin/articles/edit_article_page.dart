@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../services/article_repository.dart';
-import '../../../services/storage_service.dart';
 import '../widgets/admin_bottom_navigation_bar.dart';
 import 'admin_article_model.dart';
 
@@ -92,10 +91,28 @@ class _EditArticlePageState extends State<EditArticlePage> {
 
   late String _publicationStatus; // 'Dipublikasikan' atau 'Draft'
 
-  // Image State
-  late String _existingThumbnailUrl;
-  Uint8List? _selectedImageBytes;
-  String? _selectedImagePath;
+  // Gambar Artikel yang dipilih (path asset bawaan atau URL yang tersimpan)
+  late String _selectedArticleImage;
+
+  // Daftar Gambar Artikel Bawaan (Predefined Assets)
+  static const List<String> _predefinedArticleImages = [
+    'assets/images/articles/ac1.jpeg',
+    'assets/images/articles/ac2.jpeg',
+    'assets/images/articles/ac3.jpeg',
+    'assets/images/articles/ac4.jpeg',
+    'assets/images/articles/ac5.jpeg',
+    'assets/images/articles/ac6.jpeg',
+    'assets/images/articles/ac7.jpeg',
+    'assets/images/articles/ac8.jpeg',
+    'assets/images/articles/ac9.jpeg',
+    'assets/images/articles/ac10.png',
+    'assets/images/articles/ac11.jpg',
+    'assets/images/articles/ac12.png',
+    'assets/images/articles/ac13.jpg',
+    'assets/images/articles/ac14.jpeg',
+    'assets/images/articles/ac15.png',
+    'assets/images/articles/ac16.jpeg',
+  ];
 
   bool _isLoading = false;
   String _loadingStatusText = 'Menyimpan artikel...';
@@ -113,7 +130,14 @@ class _EditArticlePageState extends State<EditArticlePage> {
       text: a.source.isNotEmpty ? a.source : 'Alodokter',
     );
     _publicationStatus = a.isPublished ? 'Dipublikasikan' : 'Draft';
-    _existingThumbnailUrl = ArticleModel.sanitizeAssetPath(a.thumbnailUrl);
+    final initialImage = a.articleImage.trim();
+    if (initialImage.isNotEmpty) {
+      _selectedArticleImage = ArticleModel.sanitizeAssetPath(initialImage);
+    } else if (a.imageAsset.trim().isNotEmpty) {
+      _selectedArticleImage = ArticleModel.sanitizeAssetPath(a.imageAsset.trim());
+    } else {
+      _selectedArticleImage = 'assets/images/articles/ac1.jpeg';
+    }
   }
 
   @override
@@ -127,49 +151,143 @@ class _EditArticlePageState extends State<EditArticlePage> {
   }
 
   // ===========================================================================
-  // 1. IMAGE PICKER UNTUK GANTI THUMBNAIL DARI GALERI (KOMPRESI & RESIZE)
+  // 1. BOTTOM SHEET PILIHAN GAMBAR ARTIKEL BAWAAN (PREDEFINED ASSETS)
   // ===========================================================================
-  Future<void> _pickThumbnail() async {
-    try {
-      final image = await StorageService().pickFromGallery(
-        maxWidth: 1280,
-        maxHeight: 1280,
-        imageQuality: 80,
-      );
+  void _openImageSelector() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.75,
+          ),
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFCBD5E1),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Ubah Gambar Artikel',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: _EditArticleColors.textHeading,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Pilih salah satu gambar artikel bawaan di bawah ini:',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: _EditArticleColors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 18),
 
-      if (image != null) {
-        final bytes = await image.readAsBytes();
-        setState(() {
-          _selectedImageBytes = bytes;
-          _selectedImagePath = image.path;
-        });
+                // Koleksi Gambar Artikel Bawaan (Predefined Assets)
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: 1.1,
+                  ),
+                  itemCount: _predefinedArticleImages.length,
+                  itemBuilder: (context, index) {
+                    final imgPath = _predefinedArticleImages[index];
+                    final isSelected = _selectedArticleImage == imgPath;
 
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Gambar thumbnail baru berhasil dipilih dari Galeri.'),
-              backgroundColor: Color(0xFF16A34A),
-              behavior: SnackBarBehavior.floating,
-              duration: Duration(seconds: 2),
+                    return GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _selectedArticleImage = imgPath;
+                        });
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Gambar artikel berhasil dipilih.'),
+                            backgroundColor: Color(0xFF16A34A),
+                            behavior: SnackBarBehavior.floating,
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: isSelected
+                                ? _EditArticleColors.primaryYellow
+                                : const Color(0xFFE2E8F0),
+                            width: isSelected ? 2.5 : 1.2,
+                          ),
+                        ),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: Image.asset(
+                                imgPath,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Center(
+                                  child: Icon(Icons.image, color: Colors.grey),
+                                ),
+                              ),
+                            ),
+                            if (isSelected)
+                              Positioned(
+                                top: 6,
+                                right: 6,
+                                child: Container(
+                                  padding: const EdgeInsets.all(3),
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: _EditArticleColors.primaryYellow,
+                                  ),
+                                  child: const Icon(
+                                    Icons.check,
+                                    size: 14,
+                                    color: _EditArticleColors.textHeading,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal membuka galeri: $e'),
-            backgroundColor: _EditArticleColors.requiredRed,
-            behavior: SnackBarBehavior.floating,
           ),
         );
-      }
-    }
+      },
+    );
   }
 
   // ===========================================================================
-  // 2. SIMPAN PERUBAHAN: UPLOAD STORAGE (JIKA ADA GAMBAR BARU) & UPDATE FIRESTORE
+  // 2. SIMPAN PERUBAHAN KE FIRESTORE
   // ===========================================================================
   Future<void> _handleSaveArticle() async {
     if (!_formKey.currentState!.validate()) {
@@ -186,9 +304,7 @@ class _EditArticlePageState extends State<EditArticlePage> {
 
     setState(() {
       _isLoading = true;
-      _loadingStatusText = _selectedImageBytes != null
-          ? 'Mengunggah thumbnail...'
-          : 'Menyimpan artikel...';
+      _loadingStatusText = 'Menyimpan artikel...';
     });
 
     final title = _titleController.text.trim();
@@ -200,28 +316,16 @@ class _EditArticlePageState extends State<EditArticlePage> {
         : 'Osteo';
 
     try {
-      String finalDownloadUrl = ArticleModel.sanitizeAssetPath(_existingThumbnailUrl);
+      final String finalArticleImageUrl =
+          ArticleModel.sanitizeAssetPath(_selectedArticleImage);
 
-      // Jika admin memilih gambar baru dari galeri, unggah ke Firebase Storage menggunakan StorageService
-      if (_selectedImageBytes != null) {
-        finalDownloadUrl = await StorageService().uploadImage(
-          destinationFolder: 'articles',
-          bytes: _selectedImageBytes!,
-          filePath: _selectedImagePath,
-        );
-
-        if (!mounted) return;
-        setState(() {
-          _loadingStatusText = 'Menyimpan artikel...';
-        });
-      }
-
-      // Perbarui Dokumen di Firestore (Hanya URL gambar, bukan data file)
+      // Perbarui Dokumen di Firestore (Semua field gambar menggunakan asset yang dipilih)
       final updatedArticle = widget.article.copyWith(
         title: title,
         url: url,
-        thumbnailUrl: finalDownloadUrl,
-        imageAsset: finalDownloadUrl,
+        articleImage: finalArticleImageUrl,
+        imageAsset: finalArticleImageUrl,
+        thumbnailUrl: finalArticleImageUrl,
         description: description,
         content: content,
         source: source,
@@ -287,8 +391,8 @@ class _EditArticlePageState extends State<EditArticlePage> {
                     _buildHeader(context),
                     const SizedBox(height: 20),
 
-                    // 1. Thumbnail Artikel dari Galeri (Preview 16:9 + Tombol Ganti)
-                    _buildFieldLabel('Thumbnail Artikel', isRequired: true),
+                    // 1. Gambar Artikel (Preview 16:9 + Tombol Ubah Gambar)
+                    _buildFieldLabel('Gambar Artikel', isRequired: true),
                     _buildThumbnailPickerCard(),
                     const SizedBox(height: 18),
 
@@ -338,10 +442,10 @@ class _EditArticlePageState extends State<EditArticlePage> {
                     ),
                     const SizedBox(height: 16),
 
-                    // 5. Isi Artikel Lengkap * (maxLines: 16)
+                    // 5. Isi Artikel Lengkap * (Teks Biasa)
                     _buildFieldLabel('Isi Artikel Lengkap', isRequired: true),
                     const Text(
-                      'Tulis isi materi edukasi lengkap artikel (Gejala, Penyebab, Pencegahan, Rekomendasi, dll.)',
+                      'Tulis isi artikel dalam teks biasa. Gunakan # untuk judul utama, ## untuk subjudul, - untuk poin, dan 1. untuk nomor.',
                       style: TextStyle(
                         fontSize: 11.5,
                         color: _EditArticleColors.textMuted,
@@ -350,7 +454,8 @@ class _EditArticlePageState extends State<EditArticlePage> {
                     const SizedBox(height: 6),
                     _buildTextInput(
                       controller: _contentController,
-                      hintText: 'Tulis isi artikel secara detail dan mendalam di sini...\n\nContoh:\n1. Gejala Osteoporosis\nOsteoporosis sering disebut penyakit hening karena...',
+                      hintText:
+                          '# Pencegahan Osteoporosis\nMenjaga kesehatan tulang sangat penting sejak usia muda...\n\n## Langkah-Langkah Pencegahan\n- Konsumsi makanan kaya kalsium dan vitamin D\n- Rutin berolahraga dan latihan beban\n- Hindari kebiasaan merokok\n\n1. Periksakan kepadatan tulang secara berkala\n2. Konsultasikan dengan dokter spesialis ortopedi',
                       maxLines: 16,
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) {
@@ -442,53 +547,17 @@ class _EditArticlePageState extends State<EditArticlePage> {
           ),
         ),
 
-        // Tombol Lonceng Notifikasi melingkar warna putih
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(22),
-              onTap: () {
-                ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Belum ada notifikasi baru untuk Admin.'),
-                    duration: Duration(seconds: 2),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              },
-              child: const Icon(
-                Icons.notifications_none_rounded,
-                color: _EditArticleColors.textDark,
-                size: 22,
-              ),
-            ),
-          ),
-        ),
+        // Pengimbang lebar tombol kembali agar judul tetap presisi di tengah (tanpa ikon lonceng)
+        const SizedBox(width: 44, height: 44),
       ],
     );
   }
 
   // ===========================================================================
-  // WIDGET CARD PICKER & PREVIEW THUMBNAIL (16:9)
+  // WIDGET CARD PICKER & PREVIEW GAMBAR ARTIKEL (16:9)
   // ===========================================================================
   Widget _buildThumbnailPickerCard() {
-    final bool hasNewImage = _selectedImageBytes != null;
-    final bool hasExistingImage = _existingThumbnailUrl.trim().isNotEmpty;
+    final bool hasImage = _selectedArticleImage.trim().isNotEmpty;
 
     return Container(
       width: double.infinity,
@@ -496,7 +565,7 @@ class _EditArticlePageState extends State<EditArticlePage> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: hasNewImage || hasExistingImage
+          color: hasImage
               ? _EditArticleColors.pastelYellowBorder
               : const Color(0xFFE2E8F0),
           width: 1.4,
@@ -516,28 +585,26 @@ class _EditArticlePageState extends State<EditArticlePage> {
             borderRadius: const BorderRadius.vertical(top: Radius.circular(19)),
             child: AspectRatio(
               aspectRatio: 16 / 9,
-              child: _buildPreviewImage(hasNewImage, hasExistingImage),
+              child: _buildPreviewImage(),
             ),
           ),
 
-          // Tombol Pilih / Ganti Gambar dari Galeri
+          // Tombol Ubah Gambar (Buka BottomSheet)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _isLoading ? null : _pickThumbnail,
+                    onPressed: _isLoading ? null : _openImageSelector,
                     icon: const Icon(
                       Icons.photo_library_rounded,
                       size: 19,
                       color: _EditArticleColors.amberDark,
                     ),
-                    label: Text(
-                      hasNewImage || hasExistingImage
-                          ? 'Ganti Gambar dari Galeri'
-                          : 'Pilih Gambar dari Galeri',
-                      style: const TextStyle(
+                    label: const Text(
+                      'Ubah Gambar',
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: _EditArticleColors.textHeading,
@@ -564,88 +631,47 @@ class _EditArticlePageState extends State<EditArticlePage> {
     );
   }
 
-  Widget _buildPreviewImage(bool hasNewImage, bool hasExistingImage) {
-    if (hasNewImage) {
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.memory(
-            _selectedImageBytes!,
-            fit: BoxFit.cover,
-          ),
-          Positioned(
-            top: 10,
-            right: 10,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.65),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.check_circle_rounded,
-                      color: Color(0xFF22C55E), size: 14),
-                  SizedBox(width: 4),
-                  Text(
-                    'Gambar Baru',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+  Widget _buildPreviewImage() {
+    final path = ArticleModel.sanitizeAssetPath(_selectedArticleImage);
+    if (path.startsWith('data:image')) {
+      try {
+        final commaIndex = path.indexOf(',');
+        final base64Data = commaIndex != -1 ? path.substring(commaIndex + 1) : path;
+        final bytes = base64Decode(base64Data);
+        return Image.memory(bytes, fit: BoxFit.cover);
+      } catch (_) {}
+    }
+
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return Image.network(
+        path,
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return Container(
+            color: const Color(0xFFFFFBEB),
+            child: const Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Color(0xFFD97706),
+                ),
               ),
             ),
-          ),
-        ],
+          );
+        },
+        errorBuilder: (_, _, _) => _buildPlaceholder(),
       );
     }
 
-    if (hasExistingImage) {
-      final thumb = ArticleModel.sanitizeAssetPath(_existingThumbnailUrl);
-      if (thumb.startsWith('data:image')) {
-        try {
-          final commaIndex = thumb.indexOf(',');
-          final base64Data = commaIndex != -1 ? thumb.substring(commaIndex + 1) : thumb;
-          final bytes = base64Decode(base64Data);
-          return Image.memory(bytes, fit: BoxFit.cover);
-        } catch (_) {}
-      }
-
-      if (thumb.startsWith('http://') || thumb.startsWith('https://')) {
-        return Image.network(
-          thumb,
-          fit: BoxFit.cover,
-          loadingBuilder: (context, child, loadingProgress) {
-            if (loadingProgress == null) return child;
-            return Container(
-              color: const Color(0xFFFFFBEB),
-              child: const Center(
-                child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Color(0xFFD97706),
-                  ),
-                ),
-              ),
-            );
-          },
-          errorBuilder: (_, _, _) => _buildPlaceholder(),
-        );
-      }
-
-      if (thumb.isNotEmpty && !thumb.startsWith('http')) {
-        return Image.asset(
-          thumb,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _buildPlaceholder(),
-        );
-      }
+    if (path.isNotEmpty) {
+      return Image.asset(
+        path,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _buildPlaceholder(),
+      );
     }
 
     return _buildPlaceholder();
@@ -665,7 +691,7 @@ class _EditArticlePageState extends State<EditArticlePage> {
             ),
             SizedBox(height: 8),
             Text(
-              'Belum ada thumbnail artikel',
+              'Belum ada gambar artikel',
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,

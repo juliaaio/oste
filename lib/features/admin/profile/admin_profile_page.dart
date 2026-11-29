@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:oste/features/admin/articles/add_article_page.dart';
 import 'package:oste/features/admin/articles/admin_articles_page.dart';
-import 'package:oste/features/admin/dashboard/admin_dashboard_page.dart';
 import 'package:oste/features/admin/widgets/admin_bottom_navigation_bar.dart';
 import 'package:oste/features/auth/login/login_page.dart';
 import 'package:oste/features/profile/change_password_page.dart';
@@ -228,103 +227,22 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
   }
 
   // ===========================================================================
-  // 1. Header: Back Button, "Profil Admin", & Notification Bell
+  // 1. Header: Judul "Profil Admin" Centered
   // ===========================================================================
   Widget _buildHeader(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          // Tombol Kembali melingkar warna putih
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(22),
-                onTap: () {
-                  if (Navigator.canPop(context)) {
-                    Navigator.pop(context);
-                  } else {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const AdminDashboardPage(),
-                      ),
-                    );
-                  }
-                },
-                child: const Icon(
-                  Icons.arrow_back_rounded,
-                  color: _ProfileColors.textDark,
-                  size: 22,
-                ),
-              ),
-            ),
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      child: Center(
+        child: Text(
+          'Profil Admin',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+            color: _ProfileColors.textDark,
+            letterSpacing: -0.2,
           ),
-
-          // Judul Halaman
-          const Text(
-            'Profil Admin',
-            style: TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-              color: _ProfileColors.textDark,
-              letterSpacing: -0.2,
-            ),
-          ),
-
-          // Tombol Lonceng Notifikasi melingkar warna putih
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(22),
-                onTap: () {
-                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Belum ada notifikasi baru untuk Admin.'),
-                      duration: Duration(seconds: 2),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                },
-                child: const Icon(
-                  Icons.notifications_none_rounded,
-                  color: _ProfileColors.textDark,
-                  size: 22,
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

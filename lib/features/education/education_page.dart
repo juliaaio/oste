@@ -548,10 +548,20 @@ class _ArticleCard extends StatelessWidget {
         },
         errorBuilder: (_, __, ___) => _buildFallbackThumbnail(),
       );
+    } else if (thumb.isNotEmpty && !thumb.startsWith('http')) {
+      final safeAsset = ArticleModel.sanitizeAssetPath(thumb);
+      img = Image.asset(
+        safeAsset,
+        width: 76,
+        height: 76,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _buildFallbackThumbnail(),
+      );
     } else if (article.imageAsset.isNotEmpty &&
         !article.imageAsset.startsWith('http')) {
+      final safeAsset = ArticleModel.sanitizeAssetPath(article.imageAsset);
       img = Image.asset(
-        article.imageAsset,
+        safeAsset,
         width: 76,
         height: 76,
         fit: BoxFit.cover,
