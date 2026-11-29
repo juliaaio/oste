@@ -96,7 +96,7 @@ class EducationRepository extends ChangeNotifier {
         _initFirestoreListener();
       });
     } catch (e) {
-      debugPrint('[EDUCATION-TRACE] FirebaseAuth authStateChanges tidak tersedia: $e');
+      debugPrint('[E DUCATION-TRACE] FirebaseAuth authStateChanges tidak tersedia: $e');
     }
   }
 

@@ -263,19 +263,19 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
                       child: Row(
                         children: [
                           ClipOval(
-                            child: Image.network(
-                              widget.doctor.imageUrl,
+                            child: Image.asset(
+                              (widget.doctor.imageUrl.isNotEmpty &&
+                                      widget.doctor.imageUrl.startsWith('assets/'))
+                                  ? widget.doctor.imageUrl
+                                  : 'assets/images/doctors/dr1.jpg',
                               width: 54,
                               height: 54,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => Container(
+                              errorBuilder: (_, _, _) => Image.asset(
+                                'assets/images/doctors/dr1.jpg',
                                 width: 54,
                                 height: 54,
-                                color: const Color(0xFFF1F5F9),
-                                child: const Icon(
-                                  Icons.person,
-                                  color: Color(0xFF94A3B8),
-                                ),
+                                fit: BoxFit.cover,
                               ),
                             ),
                           ),

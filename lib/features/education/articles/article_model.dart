@@ -9,12 +9,13 @@ class ArticleModel {
   final String category;
   final String date;
   final String status; // 'Dipublikasikan' atau 'Draft'
-  final String imageAsset;
+  final String _imageAsset;
   final String description;
   final String _content;
   final String source;
   final String url;
   final String? _thumbnailUrl;
+  final String? _articleImage;
   final String? videoUrl;
   final String? videoBadgeText;
   final String? bannerBottomText;
@@ -30,6 +31,7 @@ class ArticleModel {
     String? appBarTitle,
     this.date = '',
     this.status = 'Dipublikasikan',
+    String? articleImage,
     String? imageAsset,
     String? heroAssetPath,
     String? imageUrl,
@@ -49,11 +51,13 @@ class ArticleModel {
     String? sourceInitial,
     this.sections = const [],
   })  : category = category ?? appBarTitle ?? 'Edukasi Tulang',
-        imageAsset = imageAsset ??
+        _imageAsset = articleImage ??
+            imageAsset ??
             heroAssetPath ??
             imageUrl ??
             heroImage ??
-            'assets/images/osteoporosis_hero.jpg',
+            'assets/images/articles/ac1.jpeg',
+        _articleImage = articleImage,
         description = description ?? shortDescription ?? '',
         _content = content,
         _thumbnailUrl = thumbnailUrl ?? thumbnail,
@@ -62,8 +66,62 @@ class ArticleModel {
         _sourceInitial = sourceInitial;
 
   // ===========================================================================
+  // ASSET SANITIZATION & NORMALIZATION HELPER
+  // ===========================================================================
+
+  /// Memastikan format path asset selalu valid:
+  /// - Tidak pernah menghasilkan prefix ganda 'assets/assets/...'
+  /// - Jika sudah diawali 'assets/' langsung gunakan
+  /// - Jika belum diawali 'assets/' (misal 'images/...'), tambahkan prefix 'assets/'
+  /// - Jika menunjuk ke 'default_article' lama atau aset yang hilang, alihkan ke fallback valid
+  /// - URL remote (http/https) atau base64 data URI tidak diubah
+  static String sanitizeAssetPath(
+    String? rawPath, {
+    String defaultFallback = 'assets/images/articles/ac1.jpeg',
+  }) {
+    if (rawPath == null) return '';
+    var path = rawPath.trim();
+    if (path.isEmpty) return '';
+
+    // Biarkan URL remote atau base64 URI
+    if (path.startsWith('http://') ||
+        path.startsWith('https://') ||
+        path.startsWith('data:image')) {
+      return path;
+    }
+
+    // Tangani prefix ganda seperti 'assets/assets/...'
+    while (path.startsWith('assets/assets/')) {
+      path = path.substring(7); // potong 'assets/' pertama
+    }
+
+    // Jika mengarah ke default_article lama atau aset yang sudah dihapus, alihkan ke default valid
+    if (path.contains('default_article') || path.contains('rspi_hero')) {
+      return defaultFallback;
+    }
+
+    // Pastikan jika sudah diawali 'assets/' langsung gunakan, jika belum diawali 'assets/' tambahkan prefix
+    if (!path.startsWith('assets/')) {
+      path = 'assets/$path';
+    }
+
+    return path;
+  }
+
+  // ===========================================================================
   // GETTER UNTUK KOMPATIBILITAS TAMPILAN PASIEN & ADMIN
   // ===========================================================================
+
+  /// Path asset atau URL gambar artikel yang sudah disanitasi
+  String get imageAsset => sanitizeAssetPath(_imageAsset);
+
+  /// Gambar utama artikel khusus untuk tampilan halaman Detail Artikel
+  String get articleImage {
+    if (_articleImage != null && _articleImage!.isNotEmpty) {
+      return sanitizeAssetPath(_articleImage!);
+    }
+    return imageAsset;
+  }
 
   /// Getter kompatibilitas untuk deskripsi singkat artikel
   String get shortDescription =>
@@ -84,7 +142,7 @@ class ArticleModel {
   /// URL thumbnail gambar artikel dengan fallback cerdas
   String get thumbnailUrl {
     if (_thumbnailUrl != null && _thumbnailUrl!.isNotEmpty) {
-      return _thumbnailUrl!;
+      return sanitizeAssetPath(_thumbnailUrl!);
     }
     return imageAsset.startsWith('http') ? imageAsset : '';
   }
@@ -146,6 +204,7 @@ class ArticleModel {
     String? category,
     String? date,
     String? status,
+    String? articleImage,
     String? imageAsset,
     String? description,
     String? content,
@@ -166,6 +225,7 @@ class ArticleModel {
       category: category ?? this.category,
       date: date ?? this.date,
       status: status ?? this.status,
+      articleImage: articleImage ?? _articleImage,
       imageAsset: imageAsset ?? this.imageAsset,
       description: description ?? this.description,
       content: content ?? _content,
@@ -189,6 +249,7 @@ class ArticleModel {
       'category': category,
       'date': date,
       'status': status,
+      'articleImage': articleImage,
       'imageAsset': imageAsset,
       'thumbnailUrl': thumbnailUrl,
       'description': description,
@@ -231,12 +292,20 @@ class ArticleModel {
       parsedSections = const [];
     }
 
-    final image = (map['imageAsset'] as String? ??
+    final rawArticleImg = (map['articleImage'] as String? ?? '').trim();
+    final articleImg = sanitizeAssetPath(rawArticleImg);
+
+    final rawImage = (map['imageAsset'] as String? ??
             map['heroAssetPath'] as String? ??
             map['imageUrl'] as String? ??
             map['heroImage'] as String? ??
-            'assets/images/osteoporosis_hero.jpg')
+            'assets/images/articles/ac1.jpeg')
         .trim();
+    final image = sanitizeAssetPath(
+      articleImg.isNotEmpty ? articleImg : rawImage,
+    );
+    final rawThumb = (map['thumbnailUrl'] as String? ?? '').trim();
+    final thumb = sanitizeAssetPath(rawThumb);
 
     return ArticleModel(
       id: id,
@@ -247,8 +316,9 @@ class ArticleModel {
           .trim(),
       date: (map['date'] as String? ?? '').trim(),
       status: (map['status'] as String? ?? 'Dipublikasikan').trim(),
+      articleImage: articleImg.isNotEmpty ? articleImg : null,
       imageAsset: image,
-      thumbnailUrl: (map['thumbnailUrl'] as String? ?? '').trim(),
+      thumbnailUrl: thumb,
       description: desc,
       content: rawContent,
       source: (map['source'] as String? ?? 'Osteo Admin').trim(),

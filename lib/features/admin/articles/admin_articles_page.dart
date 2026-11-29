@@ -565,7 +565,7 @@ class _AdminArticlesPageState extends State<AdminArticlesPage> {
   }
 
   Widget _buildThumbnailImage(ArticleModel item) {
-    final thumb = item.thumbnailUrl.trim();
+    final thumb = ArticleModel.sanitizeAssetPath(item.thumbnailUrl);
     if (thumb.startsWith('data:image')) {
       try {
         final commaIndex = thumb.indexOf(',');
@@ -581,15 +581,18 @@ class _AdminArticlesPageState extends State<AdminArticlesPage> {
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => _buildFallbackThumbnail(),
       );
-    } else if (item.imageAsset.isNotEmpty &&
-        !item.imageAsset.startsWith('http')) {
-      return Image.asset(
-        item.imageAsset,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildFallbackThumbnail(),
-      );
     } else {
-      return _buildFallbackThumbnail();
+      final rawAsset = item.imageAsset.isNotEmpty ? item.imageAsset : thumb;
+      final assetPath = ArticleModel.sanitizeAssetPath(rawAsset);
+      if (assetPath.isNotEmpty && !assetPath.startsWith('http')) {
+        return Image.asset(
+          assetPath,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _buildFallbackThumbnail(),
+        );
+      } else {
+        return _buildFallbackThumbnail();
+      }
     }
   }
 

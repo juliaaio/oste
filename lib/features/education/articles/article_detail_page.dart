@@ -126,16 +126,16 @@ class ArticleDetailPage extends StatelessWidget {
     );
   }
 
-  /// Menampilkan konten artikel lengkap (mengutamakan field content)
+  /// Menampilkan konten artikel lengkap (mengutamakan parser teks artikel)
   Widget _buildArticleContent(BuildContext context) {
-    // Jika artikel memiliki bab khusus kaya (seperti diagnosis box atau info cards)
-    final hasRichSections = article.sections.length > 1 ||
-        (article.sections.isNotEmpty &&
-            (article.sections.first.infoCards.isNotEmpty ||
-                article.sections.first.doctorConsultation != null ||
-                article.sections.first.diagnosisBox != null));
+    // Jika artikel memiliki bab khusus kaya bawaan (seperti diagnosis box atau konsultasi dokter)
+    final hasSpecialSections = article.sections.length > 1 &&
+        article.sections.any((s) =>
+            s.infoCards.isNotEmpty ||
+            s.doctorConsultation != null ||
+            s.diagnosisBox != null);
 
-    if (hasRichSections) {
+    if (hasSpecialSections) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: article.sections
@@ -144,24 +144,13 @@ class ArticleDetailPage extends StatelessWidget {
       );
     }
 
-    // Artikel dari admin atau standar: tampilkan isi artikel lengkap
+    // Artikel dari admin atau standar: parsing teks artikel baris-per-baris
     final contentText = article.content.trim();
     if (contentText.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    final paragraphs = contentText
-        .split(RegExp(r'\n+'))
-        .map((p) => p.trim())
-        .where((p) => p.isNotEmpty)
-        .toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: paragraphs
-          .map((p) => _buildParagraphOrItem(context, p))
-          .toList(),
-    );
+    return _buildParsedContent(context, contentText);
   }
 
   /// Banner gambar utama yang responsif terhadap lebar layar perangkat (Thumbnail besar)
@@ -190,10 +179,11 @@ class ArticleDetailPage extends StatelessWidget {
   }
 
   Widget _buildThumbnailImage() {
-    final thumb = article.thumbnailUrl.trim();
-    if (thumb.startsWith('data:image')) {
+    // Gunakan articleImage (gambar detail), bukan thumbnail OpenGraph
+    final hero = ArticleModel.sanitizeAssetPath(article.articleImage);
+    if (hero.startsWith('data:image')) {
       try {
-        final base64Data = thumb.split(',').last;
+        final base64Data = hero.split(',').last;
         return Image.memory(
           base64Decode(base64Data),
           fit: BoxFit.cover,
@@ -201,23 +191,16 @@ class ArticleDetailPage extends StatelessWidget {
         );
       } catch (_) {}
     }
-    if (thumb.startsWith('http://') || thumb.startsWith('https://')) {
+    if (hero.startsWith('http://') || hero.startsWith('https://')) {
       return Image.network(
-        thumb,
+        hero,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => _buildHeroPlaceholder(),
       );
     }
-    if (article.heroAssetPath.startsWith('http')) {
-      return Image.network(
-        article.heroAssetPath,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildHeroPlaceholder(),
-      );
-    }
-    if (article.heroAssetPath.isNotEmpty) {
+    if (hero.isNotEmpty) {
       return Image.asset(
-        article.heroAssetPath,
+        hero,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => _buildHeroPlaceholder(),
       );
@@ -291,33 +274,86 @@ class ArticleDetailPage extends StatelessWidget {
     );
   }
 
-  /// Merender paragraf, subjudul (jika diawali "### "), atau item daftar bernomor
-  Widget _buildParagraphOrItem(BuildContext context, String p) {
-    // 1. Subheading / Subjudul (diawali "### ")
-    if (p.startsWith('### ')) {
-      final subtitle = p.replaceFirst('### ', '');
+  /// Merender keseluruhan teks artikel yang diparsing baris-per-baris
+  Widget _buildParsedContent(BuildContext context, String rawContent) {
+    final normalized =
+        rawContent.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    final rawLines = normalized.split('\n');
+
+    final List<Widget> widgets = [];
+    bool previousWasBlank = false;
+
+    for (int i = 0; i < rawLines.length; i++) {
+      final line = rawLines[i].trim();
+
+      // Rule: Baris kosong → menjadi jarak antar paragraf
+      if (line.isEmpty) {
+        if (!previousWasBlank && widgets.isNotEmpty) {
+          widgets.add(const SizedBox(height: 12));
+          previousWasBlank = true;
+        }
+        continue;
+      }
+
+      previousWasBlank = false;
+      widgets.add(_buildParsedLine(context, line));
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: widgets,
+    );
+  }
+
+  /// Parser baris teks artikel sesuai aturan visual Osteo:
+  /// - Baris diawali #   → Judul utama dengan garis vertikal kuning di kiri, font lebih besar & bold
+  /// - Baris diawali ##  → Subjudul bold tanpa garis kuning
+  /// - Baris diawali -   → Bullet list item
+  /// - Baris diawali 1., 2., dll → Numbered list item
+  /// - Baris lainnya     → Paragraf biasa
+  Widget _buildParsedLine(BuildContext context, String line) {
+    // 1. Subjudul (diawali "##")
+    if (line.startsWith('##')) {
+      final subtitle = line.replaceFirst(RegExp(r'^##+\s*'), '').trim();
       return Padding(
-        padding: const EdgeInsets.only(top: 10, bottom: 6),
+        padding: const EdgeInsets.only(top: 14, bottom: 4),
+        child: _buildRichText(
+          subtitle,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF1E293B),
+            letterSpacing: -0.1,
+          ),
+        ),
+      );
+    }
+
+    // 2. Judul Utama (diawali "#")
+    if (line.startsWith('#')) {
+      final mainTitle = line.replaceFirst(RegExp(r'^#\s*'), '').trim();
+      return Padding(
+        padding: const EdgeInsets.only(top: 18, bottom: 8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
-              width: 3.5,
-              height: 16,
+              width: 4.5,
+              height: 20,
               decoration: BoxDecoration(
-                color: const Color(0xFF00897B),
-                borderRadius: BorderRadius.circular(2),
+                color: const Color(0xFFF59E0B), // Garis vertikal kuning
+                borderRadius: BorderRadius.circular(2.5),
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                subtitle,
+              child: _buildRichText(
+                mainTitle,
                 style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w800,
                   color: Color(0xFF1E293B),
-                  letterSpacing: -0.1,
+                  letterSpacing: -0.2,
                 ),
               ),
             ),
@@ -326,11 +362,46 @@ class ArticleDetailPage extends StatelessWidget {
       );
     }
 
-    // 2. Item Daftar Bernomor (misal "1.  Tinggi badan berkurang.")
-    final numberMatch = RegExp(r'^(\d+)\.\s+(.*)$').firstMatch(p);
+    // 3. Bullet list item (diawali "-", "•", atau "*")
+    if (line.startsWith('-') ||
+        line.startsWith('•') ||
+        (line.startsWith('*') && !line.startsWith('**'))) {
+      final bulletText = line.replaceFirst(RegExp(r'^[-•*]\s*'), '').trim();
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 6.5, right: 10, left: 4),
+              width: 6,
+              height: 6,
+              decoration: const BoxDecoration(
+                color: Color(0xFFF59E0B), // Bullet point kuning amber
+                shape: BoxShape.circle,
+              ),
+            ),
+            Expanded(
+              child: _buildRichText(
+                bulletText,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  height: 1.5,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF334155),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // 4. Numbered list item (diawali "1.", "2.", dst)
+    final numberMatch = RegExp(r'^(\d+)\.\s*(.*)$').firstMatch(line);
     if (numberMatch != null) {
       final numStr = numberMatch.group(1)!;
-      final textStr = numberMatch.group(2)!;
+      final itemText = numberMatch.group(2)!.trim();
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 3.5),
         child: Row(
@@ -341,7 +412,7 @@ class ArticleDetailPage extends StatelessWidget {
               height: 22,
               margin: const EdgeInsets.only(right: 10, top: 1),
               decoration: BoxDecoration(
-                color: const Color(0xFFE0F2F1),
+                color: const Color(0xFFFEF3C7),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Center(
@@ -350,19 +421,19 @@ class ArticleDetailPage extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF00796B),
+                    color: Color(0xFFD97706),
                   ),
                 ),
               ),
             ),
             Expanded(
-              child: Text(
-                textStr,
+              child: _buildRichText(
+                itemText,
                 style: const TextStyle(
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  height: 1.45,
-                  color: Color(0xFF1E293B),
+                  fontWeight: FontWeight.w500,
+                  height: 1.5,
+                  color: Color(0xFF334155),
                 ),
               ),
             ),
@@ -371,18 +442,44 @@ class ArticleDetailPage extends StatelessWidget {
       );
     }
 
-    // 3. Paragraf teks biasa
+    // 5. Paragraf teks biasa
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        p,
+      padding: const EdgeInsets.only(bottom: 6),
+      child: _buildRichText(
+        line,
         style: const TextStyle(
           fontSize: 13.5,
-          height: 1.55,
-          color: Color(0xFF1E293B),
+          height: 1.6,
+          color: Color(0xFF334155),
         ),
       ),
     );
+  }
+
+  /// Helper untuk merender teks dengan dukungan inline bold (**teks**) jika ada
+  Widget _buildRichText(String text, {required TextStyle style}) {
+    if (!text.contains('**')) {
+      return Text(text, style: style);
+    }
+    final spans = <InlineSpan>[];
+    final parts = text.split('**');
+    for (int i = 0; i < parts.length; i++) {
+      if (parts[i].isEmpty) continue;
+      if (i % 2 == 1) {
+        spans.add(TextSpan(
+          text: parts[i],
+          style: style.copyWith(fontWeight: FontWeight.bold),
+        ));
+      } else {
+        spans.add(TextSpan(text: parts[i], style: style));
+      }
+    }
+    return Text.rich(TextSpan(children: spans));
+  }
+
+  /// Merender paragraf atau subjudul/item daftar dari section
+  Widget _buildParagraphOrItem(BuildContext context, String p) {
+    return _buildParsedLine(context, p);
   }
 
   /// Kartu info berlatar kuning/krim atau alert bahaya dengan bullet list

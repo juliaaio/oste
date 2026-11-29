@@ -566,6 +566,7 @@ class DoctorReviewPage extends StatelessWidget {
   ///   dengan huruf pertama nama (uppercase), tulisan putih, bold, di tengah.
   Widget _buildAvatar(String name, String? photoUrl) {
     if (photoUrl != null && photoUrl.trim().isNotEmpty) {
+      final isAsset = photoUrl.startsWith('assets/');
       return Container(
         width: 44,
         height: 44,
@@ -573,13 +574,26 @@ class DoctorReviewPage extends StatelessWidget {
           shape: BoxShape.circle,
         ),
         child: ClipOval(
-          child: Image.network(
-            photoUrl,
-            width: 44,
-            height: 44,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => _buildLetterAvatar(name),
-          ),
+          child: isAsset
+              ? Image.asset(
+                  photoUrl,
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Image.asset(
+                    'assets/images/doctors/dr1.jpg',
+                    width: 44,
+                    height: 44,
+                    fit: BoxFit.cover,
+                  ),
+                )
+              : Image.network(
+                  photoUrl,
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => _buildLetterAvatar(name),
+                ),
         ),
       );
     }

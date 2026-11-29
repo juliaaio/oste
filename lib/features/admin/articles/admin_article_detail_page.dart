@@ -267,27 +267,27 @@ class AdminArticleDetailPage extends StatelessWidget {
   // 2. Gambar Utama Artikel (Hero Image)
   // ===========================================================================
   Widget _buildHeroImage(AdminArticleItem current) {
-    final thumb = current.thumbnailUrl.trim();
+    // Gunakan articleImage (gambar detail), bukan thumbnail OpenGraph
+    final hero = ArticleModel.sanitizeAssetPath(current.articleImage);
     Widget img;
-    if (thumb.startsWith('data:image')) {
+    if (hero.startsWith('data:image')) {
       try {
-        final commaIndex = thumb.indexOf(',');
-        final base64Data = commaIndex != -1 ? thumb.substring(commaIndex + 1) : thumb;
+        final commaIndex = hero.indexOf(',');
+        final base64Data = commaIndex != -1 ? hero.substring(commaIndex + 1) : hero;
         final bytes = base64Decode(base64Data);
         img = Image.memory(bytes, fit: BoxFit.cover);
       } catch (_) {
         img = _buildHeroPlaceholder();
       }
-    } else if (thumb.startsWith('http://') || thumb.startsWith('https://')) {
+    } else if (hero.startsWith('http://') || hero.startsWith('https://')) {
       img = Image.network(
-        thumb,
+        hero,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => _buildHeroPlaceholder(),
       );
-    } else if (current.imageAsset.isNotEmpty &&
-        !current.imageAsset.startsWith('http')) {
+    } else if (hero.isNotEmpty) {
       img = Image.asset(
-        current.imageAsset,
+        hero,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => _buildHeroPlaceholder(),
       );
