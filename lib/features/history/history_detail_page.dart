@@ -583,16 +583,23 @@ class HistoryDetailPage extends StatelessWidget {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(24),
-                    child: fotoDokterUrl != null
-                        ? Image.network(
-                            fotoDokterUrl!,
-                            width: 48,
-                            height: 48,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                _buildDoctorFallbackAvatar(),
-                          )
-                        : _buildDoctorFallbackAvatar(),
+                    child: Image.asset(
+                      (fotoDokterUrl != null &&
+                              fotoDokterUrl!.isNotEmpty &&
+                              fotoDokterUrl!.startsWith('assets/'))
+                          ? fotoDokterUrl!
+                          : 'assets/images/doctors/dr1.jpg',
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          Image.asset(
+                        'assets/images/doctors/dr1.jpg',
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

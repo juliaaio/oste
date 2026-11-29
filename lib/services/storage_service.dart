@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -59,20 +60,50 @@ class StorageService {
       cacheControl: 'public, max-age=31536000',
     );
 
+    // 1. Tentukan strategi upload tunggal (tanpa upload ganda)
     UploadTask uploadTask;
     if (!kIsWeb && filePath != null && File(filePath).existsSync()) {
+      debugPrint('[StorageService] Mulai upload via putFile: $filePath');
       uploadTask = storageRef.putFile(File(filePath), metadata);
     } else {
+      debugPrint('[StorageService] Mulai upload via putData (${bytes.length} bytes)');
       uploadTask = storageRef.putData(bytes, metadata);
     }
 
-    final snapshot = await uploadTask;
-    final downloadUrl = await snapshot.ref.getDownloadURL();
+    // 2. Tunggu upload selesai sepenuhnya (TaskSnapshot) dengan timeout wajar 120 detik
+    debugPrint('[StorageService] Menunggu proses upload ke Firebase Storage...');
+    final snapshot = await uploadTask.timeout(
+      const Duration(seconds: 120),
+      onTimeout: () {
+        uploadTask.cancel();
+        throw TimeoutException(
+            'Batas waktu unggah foto ke Firebase Storage tercapai (timeout 120 detik). Mohon periksa koneksi internet Anda.');
+      },
+    );
+
+    debugPrint(
+        '[StorageService] Upload selesai dengan state: ${snapshot.state} (${snapshot.bytesTransferred}/${snapshot.totalBytes} bytes).');
+
+    // 3. Pastikan snapshot sukses sebelum mengambil downloadURL
+    if (snapshot.state != TaskState.success) {
+      throw Exception('Upload foto gagal dengan status: ${snapshot.state}');
+    }
+
+    // 4. Ambil Download URL murni dari referensi storage
+    debugPrint('[StorageService] Mengambil downloadURL...');
+    final downloadUrl = await snapshot.ref.getDownloadURL().timeout(
+      const Duration(seconds: 30),
+      onTimeout: () {
+        throw TimeoutException(
+            'Batas waktu pengambilan URL gambar dari Firebase Storage tercapai (timeout 30 detik).');
+      },
+    );
 
     if (downloadUrl.isEmpty) {
       throw Exception('Gagal mendapatkan Download URL dari Firebase Storage.');
     }
 
+    debugPrint('[StorageService] DownloadURL berhasil didapatkan: $downloadUrl');
     return downloadUrl;
   }
 }

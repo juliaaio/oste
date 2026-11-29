@@ -1,10 +1,7 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../../models/doctor_model.dart';
 import '../../../services/doctor_repository.dart';
-import '../../../services/storage_service.dart';
 import '../widgets/admin_bottom_navigation_bar.dart';
 
 /// Palet warna tema Edit Dokter Admin: Sesuai Identitas Visual Osteo
@@ -28,7 +25,7 @@ class _EditDoctorColors {
 }
 
 /// Halaman Edit Dokter untuk POV Admin dengan UX Modern:
-/// - Image Picker asli untuk membuka Galeri Perangkat dan Kamera
+/// - Pilihan Foto Profil Bawaan (Predefined Assets)
 /// - Dropdown Spesialisasi strictly 3 opsi
 /// - Hari Praktik berupa Dropdown field dengan Dialog Multi-Select Checkbox
 /// - Jam Praktik dengan 2 Time Picker (Mulai & Selesai)
@@ -54,24 +51,21 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
   late final TextEditingController _nomorSipController;
   late final TextEditingController _descriptionController;
 
-  // Foto Dokter yang dipilih
+  // Foto Dokter yang dipilih (path asset atau URL yang tersimpan)
   late String _selectedPhoto;
 
-  // Bytes foto yang baru diambil dari Galeri / Kamera
-  Uint8List? _imageBytes;
-  String? _selectedImagePath;
-
-  // Koleksi Foto Galeri Dokter Berkualitas Tinggi untuk Pemilihan Langsung
-  static const List<String> _doctorGalleryPhotos = [
-    'https://images.unsplash.com/photo-1594824813620-6d43ecbb6251?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1582750433449-648ed127bb54?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1622902046580-2b47f47f5471?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1551601651-2a8555f1a136?auto=format&fit=crop&w=500&q=80',
+  // Daftar Foto Dokter Bawaan (Predefined Assets)
+  static const List<String> _predefinedDoctorPhotos = [
+    'assets/images/doctors/dr1.jpg',
+    'assets/images/doctors/dr2.jpg',
+    'assets/images/doctors/dr3.jpg',
+    'assets/images/doctors/dr4.jpg',
+    'assets/images/doctors/dr5.jpg',
+    'assets/images/doctors/dr6.jpg',
+    'assets/images/doctors/dr7.jpg',
+    'assets/images/doctors/dr8.jpg',
+    'assets/images/doctors/dr9.jpg',
+    'assets/images/doctors/dr10.jpg',
   ];
 
   // Dropdown Spesialisasi (Hanya 3 pilihan sesuai instruksi)
@@ -112,7 +106,12 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
     _nomorStrController = TextEditingController(text: d.nomorStr);
     _nomorSipController = TextEditingController(text: d.nomorSip);
     _descriptionController = TextEditingController(text: d.biography);
-    _selectedPhoto = d.imageUrl;
+    final initialPhoto = d.imageUrl.trim();
+    if (initialPhoto.isNotEmpty && initialPhoto.startsWith('assets/')) {
+      _selectedPhoto = initialPhoto;
+    } else {
+      _selectedPhoto = 'assets/images/doctors/dr1.jpg';
+    }
 
     // Inisialisasi Spesialisasi
     if (_specialistOptions.contains(d.specialist)) {
@@ -164,54 +163,9 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
   }
 
   // ===========================================================================
-  // 1. IMAGE PICKER NATIVE: MEMBUKA GALERI PERANGKAT & KAMERA ASLI
+  // 1. BOTTOM SHEET PILIHAN FOTO DOKTER BAWAAN (PREDEFINED ASSETS)
   // ===========================================================================
-  Future<void> _pickImage(ImageSource source) async {
-    try {
-      final pickedFile = await StorageService().pickImage(
-        source: source,
-        maxWidth: 1280,
-        maxHeight: 1280,
-        imageQuality: 80,
-      );
-
-      if (pickedFile != null) {
-        final bytes = await pickedFile.readAsBytes();
-
-        setState(() {
-          _imageBytes = bytes;
-          _selectedImagePath = pickedFile.path;
-        });
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                source == ImageSource.camera
-                    ? 'Foto berhasil diambil dari Kamera.'
-                    : 'Foto berhasil dipilih dari Galeri HP.',
-              ),
-              backgroundColor: const Color(0xFF16A34A),
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Tidak dapat membuka galeri/kamera: $e'),
-            backgroundColor: _EditDoctorColors.requiredRed,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    }
-  }
-
-  void _openImagePicker() {
+  void _openPhotoSelector() {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -247,7 +201,7 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
               ),
               const SizedBox(height: 4),
               const Text(
-                'Pilih foto baru profil dokter dari Galeri atau Kamera perangkat.',
+                'Pilih salah satu foto profil dokter bawaan di bawah ini:',
                 style: TextStyle(
                   fontSize: 12.5,
                   color: _EditDoctorColors.textSecondary,
@@ -255,197 +209,81 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
               ),
               const SizedBox(height: 18),
 
-              // Dua Tombol Utama: Galeri Perangkat & Kamera
-              Row(
-                children: [
-                  // Opsi 1: Galeri HP Asli
-                  Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _pickImage(ImageSource.gallery);
-                      },
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        decoration: BoxDecoration(
-                          color: _EditDoctorColors.softButterYellow,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: _EditDoctorColors.primaryYellow,
-                            width: 1.5,
-                          ),
-                        ),
-                        child: const Column(
-                          children: [
-                            Icon(
-                              Icons.photo_library_rounded,
-                              color: _EditDoctorColors.amberDark,
-                              size: 28,
-                            ),
-                            SizedBox(height: 8),
-                            Text(
-                              'Galeri HP',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: _EditDoctorColors.textMain,
-                              ),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Pilih dari Galeri',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: _EditDoctorColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-
-                  // Opsi 2: Kamera
-                  Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _pickImage(ImageSource.camera);
-                      },
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: _EditDoctorColors.inputBorder,
-                            width: 1.2,
-                          ),
-                        ),
-                        child: const Column(
-                          children: [
-                            Icon(
-                              Icons.camera_alt_rounded,
-                              color: _EditDoctorColors.amberDark,
-                              size: 28,
-                            ),
-                            SizedBox(height: 8),
-                            Text(
-                              'Ambil Kamera',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: _EditDoctorColors.textMain,
-                              ),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Foto Langsung',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: _EditDoctorColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Opsi Alternatif: Koleksi Foto Dokter Cepat
-              const Text(
-                'Atau Pilih dari Foto Dokter Tersedia:',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: _EditDoctorColors.textMain,
+              // Koleksi Foto Dokter Bawaan (Predefined Assets)
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 0.85,
                 ),
-              ),
-              const SizedBox(height: 12),
+                itemCount: _predefinedDoctorPhotos.length,
+                itemBuilder: (context, index) {
+                  final photo = _predefinedDoctorPhotos[index];
+                  final isSelected = _selectedPhoto == photo;
 
-              SizedBox(
-                height: 120,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  itemCount: _doctorGalleryPhotos.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (context, index) {
-                    final photo = _doctorGalleryPhotos[index];
-                    final isSelected =
-                        _imageBytes == null && _selectedPhoto == photo;
-
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedPhoto = photo;
-                          _imageBytes = null;
-                        });
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Foto dokter berhasil dipilih.'),
-                            backgroundColor: Color(0xFF16A34A),
-                            behavior: SnackBarBehavior.floating,
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                      child: Container(
-                        width: 95,
-                        height: 120,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: isSelected
-                                ? _EditDoctorColors.primaryYellow
-                                : const Color(0xFFE2E8F0),
-                            width: isSelected ? 2.5 : 1.2,
-                          ),
+                  return GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _selectedPhoto = photo;
+                      });
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Foto dokter berhasil dipilih.'),
+                          backgroundColor: Color(0xFF16A34A),
+                          behavior: SnackBarBehavior.floating,
+                          duration: Duration(seconds: 2),
                         ),
-                        child: Stack(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: Image.network(
-                                photo,
-                                width: 95,
-                                height: 120,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Center(
-                                  child: Icon(Icons.person, color: Colors.grey),
+                      );
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isSelected
+                              ? _EditDoctorColors.primaryYellow
+                              : const Color(0xFFE2E8F0),
+                          width: isSelected ? 2.5 : 1.2,
+                        ),
+                      ),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Image.asset(
+                              photo,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Center(
+                                child: Icon(Icons.person, color: Colors.grey),
+                              ),
+                            ),
+                          ),
+                          if (isSelected)
+                            Positioned(
+                              top: 6,
+                              right: 6,
+                              child: Container(
+                                padding: const EdgeInsets.all(3),
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: _EditDoctorColors.primaryYellow,
+                                ),
+                                child: const Icon(
+                                  Icons.check,
+                                  size: 14,
+                                  color: _EditDoctorColors.textMain,
                                 ),
                               ),
                             ),
-                            if (isSelected)
-                              Positioned(
-                                top: 6,
-                                right: 6,
-                                child: Container(
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: _EditDoctorColors.primaryYellow,
-                                  ),
-                                  child: const Icon(
-                                    Icons.check,
-                                    size: 14,
-                                    color: _EditDoctorColors.textMain,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
+                        ],
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -711,37 +549,24 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
   // 4. PREVIEW FOTO AVATAR
   // ===========================================================================
   Widget _buildAvatarImage() {
-    if (_imageBytes != null) {
-      return Image.memory(
-        _imageBytes!,
+    String photoPath = _selectedPhoto.trim();
+    if (photoPath.isEmpty || !photoPath.startsWith('assets/')) {
+      photoPath = 'assets/images/doctors/dr1.jpg';
+    }
+    return Image.asset(
+      photoPath,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => Image.asset(
+        'assets/images/doctors/dr1.jpg',
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildCameraPlaceholder(),
-      );
-    }
-    if (_selectedPhoto.startsWith('data:image')) {
-      try {
-        final base64Data = _selectedPhoto.split(',').last;
-        return Image.memory(
-          base64Decode(base64Data),
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _buildCameraPlaceholder(),
-        );
-      } catch (_) {}
-    }
-    if (_selectedPhoto.startsWith('http')) {
-      return Image.network(
-        _selectedPhoto,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildCameraPlaceholder(),
-      );
-    }
-    return _buildCameraPlaceholder();
+      ),
+    );
   }
 
   // ===========================================================================
   // 5. PENYIMPANAN DATA PERUBAHAN KE FIRESTORE
   // ===========================================================================
-  Future<void> _handleSave() async {
+  Future<void> _saveDoctor() async {
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -770,19 +595,13 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
       final expYears = int.tryParse(_experienceController.text.trim()) ??
           widget.doctor.experienceYears;
 
-      String finalPhotoUrl = _selectedPhoto;
-      if (_imageBytes != null) {
-        finalPhotoUrl = await StorageService().uploadImage(
-          destinationFolder: 'doctors',
-          bytes: _imageBytes!,
-          filePath: _selectedImagePath,
-        );
-      }
+      debugPrint(
+          '[EditDoctorPage] Memulai simpan perubahan dokter: ${widget.doctor.name} (${widget.doctor.id})');
 
       final updatedDoctor = widget.doctor.copyWith(
         name: _nameController.text.trim(),
         specialist: _selectedSpecialist ?? widget.doctor.specialist,
-        imageUrl: finalPhotoUrl,
+        imageUrl: _selectedPhoto,
         hospital: _hospitalController.text.trim().isNotEmpty
             ? _hospitalController.text.trim()
             : widget.doctor.hospital,
@@ -792,22 +611,28 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
         biography: _descriptionController.text.trim(),
       );
 
+      debugPrint(
+          '[EditDoctorPage] Memperbarui profil dokter di Firestore: ${updatedDoctor.id}');
       await DoctorRepository().updateDoctorProfile(updatedDoctor);
+      debugPrint('[EditDoctorPage] Firestore update berhasil.');
 
+      debugPrint(
+          '[EditDoctorPage] Perubahan dokter berhasil disimpan sepenuhnya.');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Data "${updatedDoctor.name}" berhasil diperbarui.'),
-          backgroundColor: const Color(0xFF16A34A),
+        const SnackBar(
+          content: Text('Data dokter berhasil disimpan.'),
+          backgroundColor: Color(0xFF16A34A),
           behavior: SnackBarBehavior.floating,
         ),
       );
       Navigator.pop(context, true);
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint('[EditDoctorPage] ERROR simpan dokter: $e\n$stack');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal memperbarui data: $e'),
+          content: Text('Gagal memperbarui data dokter: $e'),
           backgroundColor: _EditDoctorColors.requiredRed,
           behavior: SnackBarBehavior.floating,
         ),
@@ -853,10 +678,10 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. Area Foto Dokter (Tap Langsung Buka Image Picker Galeri/Kamera)
+                // 1. Area Foto Dokter (Tap Langsung Buka Pilihan Foto Bawaan)
                 Center(
                   child: GestureDetector(
-                    onTap: _openImagePicker,
+                    onTap: _openPhotoSelector,
                     child: Stack(
                       children: [
                         Container(
@@ -882,7 +707,7 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
                             child: _buildAvatarImage(),
                           ),
                         ),
-                        // Badge Ikon Kamera di Sudut
+                        // Badge Ikon Ubah di Sudut
                         Positioned(
                           bottom: 0,
                           right: 0,
@@ -902,7 +727,7 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
                               ],
                             ),
                             child: const Icon(
-                              Icons.camera_alt_rounded,
+                              Icons.edit_rounded,
                               size: 16,
                               color: _EditDoctorColors.textMain,
                             ),
@@ -915,9 +740,9 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
                 const SizedBox(height: 8),
                 Center(
                   child: GestureDetector(
-                    onTap: _openImagePicker,
+                    onTap: _openPhotoSelector,
                     child: const Text(
-                      'Ubah Foto dari Galeri / Kamera',
+                      'Ubah Foto Profil Dokter',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -1247,7 +1072,7 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
                   width: double.infinity,
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: _isLoading ? null : _handleSave,
+                    onPressed: _isLoading ? null : _saveDoctor,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _EditDoctorColors.primaryYellow,
                       foregroundColor: _EditDoctorColors.textMain,
@@ -1291,18 +1116,18 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
     );
   }
 
-  Widget _buildCameraPlaceholder() {
+  Widget _buildAvatarPlaceholder() {
     return const Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(
-          Icons.camera_alt_outlined,
-          size: 26,
+          Icons.person_rounded,
+          size: 28,
           color: _EditDoctorColors.amberDark,
         ),
         SizedBox(height: 4),
         Text(
-          'Ubah Foto',
+          'Pilih Foto',
           style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w700,

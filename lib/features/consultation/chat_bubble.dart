@@ -232,15 +232,30 @@ class DoctorChatBubble extends StatelessWidget {
               ),
             ),
             child: ClipOval(
-              child: Image.network(
-                avatarUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => const Icon(
-                  Icons.person_rounded,
-                  size: 20,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
+              child: avatarUrl.startsWith('assets/')
+                  ? Image.asset(
+                      avatarUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          Image.asset(
+                        'assets/images/doctors/dr1.jpg',
+                        fit: BoxFit.cover,
+                      ),
+                    )
+                  : (avatarUrl.startsWith('http')
+                      ? Image.network(
+                          avatarUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) =>
+                              Image.asset(
+                            'assets/images/doctors/dr1.jpg',
+                            fit: BoxFit.cover,
+                          ),
+                        )
+                      : Image.asset(
+                          'assets/images/doctors/dr1.jpg',
+                          fit: BoxFit.cover,
+                        )),
             ),
           ),
           const SizedBox(width: 10),
@@ -433,15 +448,30 @@ class _TypingIndicatorState extends State<TypingIndicator>
               ),
             ),
             child: ClipOval(
-              child: Image.network(
-                widget.avatarUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => const Icon(
-                  Icons.person_rounded,
-                  size: 20,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
+              child: widget.avatarUrl.startsWith('assets/')
+                  ? Image.asset(
+                      widget.avatarUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          Image.asset(
+                        'assets/images/doctors/dr1.jpg',
+                        fit: BoxFit.cover,
+                      ),
+                    )
+                  : (widget.avatarUrl.startsWith('http')
+                      ? Image.network(
+                          widget.avatarUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) =>
+                              Image.asset(
+                            'assets/images/doctors/dr1.jpg',
+                            fit: BoxFit.cover,
+                          ),
+                        )
+                      : Image.asset(
+                          'assets/images/doctors/dr1.jpg',
+                          fit: BoxFit.cover,
+                        )),
             ),
           ),
           const SizedBox(width: 10),

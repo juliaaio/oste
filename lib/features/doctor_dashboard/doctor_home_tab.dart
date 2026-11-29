@@ -182,8 +182,11 @@ class DoctorHomeTab extends StatelessWidget {
                       ListenableBuilder(
                         listenable: DoctorPresenceService(),
                         builder: (context, _) {
-                          final uid = UserService().currentUser?.uid ?? '';
+                          final user = UserService().currentUser;
+                          final uid = user?.uid ?? '';
                           final isOnline = DoctorPresenceService().isOnline(uid);
+
+                          const doctorPhoto = 'assets/images/doctors/dr1.jpg';
 
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
@@ -205,14 +208,13 @@ class DoctorHomeTab extends StatelessWidget {
                                       color: const Color(0xFFFEF3C7),
                                     ),
                                     child: ClipOval(
-                                      child: Image.network(
-                                        'https://images.unsplash.com/photo-1594824813620-6d43ecbb6251?auto=format&fit=crop&w=400&q=80',
+                                      child: Image.asset(
+                                        doctorPhoto,
                                         fit: BoxFit.cover,
                                         errorBuilder: (ctx, err, st) =>
-                                            const Icon(
-                                          Icons.person_rounded,
-                                          color: Color(0xFFB45309),
-                                          size: 26,
+                                            Image.asset(
+                                          'assets/images/doctors/dr1.jpg',
+                                          fit: BoxFit.cover,
                                         ),
                                       ),
                                     ),

@@ -100,10 +100,18 @@ class DoctorRepository extends ChangeNotifier {
         options: Firebase.app().options,
       );
       final secondaryAuth = FirebaseAuth.instanceFor(app: secondaryApp);
-      final cred = await secondaryAuth.createUserWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
+      final cred = await secondaryAuth
+          .createUserWithEmailAndPassword(
+            email: email.trim(),
+            password: password,
+          )
+          .timeout(
+            const Duration(seconds: 20),
+            onTimeout: () {
+              throw TimeoutException(
+                  'Batas waktu pembuatan akun autentikasi dokter (timeout).');
+            },
+          );
       final uid = cred.user?.uid ?? '';
       await secondaryAuth.signOut();
       if (uid.isEmpty) {
@@ -168,6 +176,7 @@ class DoctorRepository extends ChangeNotifier {
 
     final ref = _usersRef;
     if (ref != null) {
+      debugPrint('[DoctorRepository] Menyimpan data dokter baru ke Firestore: users/$uid');
       await ref.doc(uid).set({
         ...toSave.toMap(),
         'uid': uid,
@@ -177,7 +186,14 @@ class DoctorRepository extends ChangeNotifier {
         'isOnline': false,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
-      });
+      }).timeout(
+        const Duration(seconds: 60),
+        onTimeout: () {
+          debugPrint(
+              '[DoctorRepository] Firestore set server sync delayed, cached locally.');
+        },
+      );
+      debugPrint('[DoctorRepository] Firestore simpan berhasil.');
     }
     return uid;
   }
@@ -203,7 +219,13 @@ class DoctorRepository extends ChangeNotifier {
           'role': 'doctor',
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
-        });
+        }).timeout(
+          const Duration(seconds: 15),
+          onTimeout: () {
+            debugPrint(
+                '[DoctorRepository] Firestore set server sync delayed, cached locally.');
+          },
+        );
       } catch (e) {
         debugPrint('[DoctorRepository] Error saving doctor to Firestore: $e');
       }
@@ -265,7 +287,14 @@ class DoctorRepository extends ChangeNotifier {
           'deskripsi': updated.biography,
           'about': updated.biography,
           'updatedAt': FieldValue.serverTimestamp(),
-        });
+        }).timeout(
+          const Duration(seconds: 60),
+          onTimeout: () {
+            debugPrint(
+                '[DoctorRepository] Firestore update server sync delayed, cached locally.');
+          },
+        );
+        debugPrint('[DoctorRepository] Firestore update berhasil.');
       } catch (e) {
         debugPrint('[DoctorRepository] Error updating doctor profile: $e');
       }

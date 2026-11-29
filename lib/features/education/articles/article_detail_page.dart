@@ -190,10 +190,11 @@ class ArticleDetailPage extends StatelessWidget {
   }
 
   Widget _buildThumbnailImage() {
-    final thumb = article.thumbnailUrl.trim();
-    if (thumb.startsWith('data:image')) {
+    // Gunakan articleImage (gambar detail), bukan thumbnail OpenGraph
+    final hero = ArticleModel.sanitizeAssetPath(article.articleImage);
+    if (hero.startsWith('data:image')) {
       try {
-        final base64Data = thumb.split(',').last;
+        final base64Data = hero.split(',').last;
         return Image.memory(
           base64Decode(base64Data),
           fit: BoxFit.cover,
@@ -201,23 +202,16 @@ class ArticleDetailPage extends StatelessWidget {
         );
       } catch (_) {}
     }
-    if (thumb.startsWith('http://') || thumb.startsWith('https://')) {
+    if (hero.startsWith('http://') || hero.startsWith('https://')) {
       return Image.network(
-        thumb,
+        hero,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => _buildHeroPlaceholder(),
       );
     }
-    if (article.heroAssetPath.startsWith('http')) {
-      return Image.network(
-        article.heroAssetPath,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildHeroPlaceholder(),
-      );
-    }
-    if (article.heroAssetPath.isNotEmpty) {
+    if (hero.isNotEmpty) {
       return Image.asset(
-        article.heroAssetPath,
+        hero,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => _buildHeroPlaceholder(),
       );

@@ -29,8 +29,8 @@ class _AddEducationPageState extends State<AddEducationPage> {
   final _titleController = TextEditingController();
   final _youtubeUrlController = TextEditingController();
   final _thumbnailUrlController = TextEditingController();
-  final _durationController = TextEditingController(text: '10:00');
-  final _channelController = TextEditingController(text: 'Osteo Fit');
+  final _durationController = TextEditingController();
+  final _channelController = TextEditingController();
 
   bool _isLoading = false;
 
@@ -63,12 +63,8 @@ class _AddEducationPageState extends State<AddEducationPage> {
         title: _titleController.text.trim(),
         youtubeUrl: youtube,
         thumbnailUrl: thumbnail,
-        duration: _durationController.text.trim().isNotEmpty
-            ? _durationController.text.trim()
-            : '10:00',
-        channel: _channelController.text.trim().isNotEmpty
-            ? _channelController.text.trim()
-            : 'Osteo Fit',
+        duration: _durationController.text.trim(),
+        channel: _channelController.text.trim(),
       );
 
       await ExerciseVideoRepository().addVideo(newVideo);

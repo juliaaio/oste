@@ -1,10 +1,6 @@
-import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../../models/doctor_model.dart';
 import '../../../services/doctor_repository.dart';
-import '../../../services/storage_service.dart';
 import '../widgets/admin_bottom_navigation_bar.dart';
 
 /// Palet warna tema Tambah Dokter Admin: Sesuai Identitas Visual Osteo
@@ -46,38 +42,27 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
   final TextEditingController _passwordController = TextEditingController();
   bool _obscurePassword = true;
   final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _hospitalController =
-      TextEditingController(text: 'RS. Hayati II');
-  final TextEditingController _experienceController =
-      TextEditingController(text: '10');
-  final TextEditingController _nomorStrController =
-      TextEditingController(text: 'STR/001234/2020');
-  final TextEditingController _nomorSipController =
-      TextEditingController(text: 'SIP/445/2020');
-  final TextEditingController _descriptionController = TextEditingController(
-    text:
-        'Dokter spesialis orthopedi yang berfokus pada pencegahan, diagnosis, dan penanganan gangguan tulang, termasuk osteoporosis.',
-  );
+  final TextEditingController _hospitalController = TextEditingController();
+  final TextEditingController _experienceController = TextEditingController();
+  final TextEditingController _nomorStrController = TextEditingController();
+  final TextEditingController _nomorSipController = TextEditingController();
+  final TextEditingController _descriptionController = TextEditingController();
 
-  // Foto Dokter yang dipilih (URL atau Data URI base64)
-  String _selectedPhoto =
-      'https://images.unsplash.com/photo-1594824813620-6d43ecbb6251?auto=format&fit=crop&w=500&q=80';
+  // Foto Dokter yang dipilih (path asset bawaan atau null jika belum dipilih)
+  String? _selectedPhoto;
 
-  // Bytes foto yang baru diambil dari Galeri / Kamera untuk preview instan
-  Uint8List? _imageBytes;
-  String? _selectedImagePath;
-
-  // Koleksi Foto Galeri Dokter Berkualitas Tinggi untuk Pemilihan Langsung
-  static const List<String> _doctorGalleryPhotos = [
-    'https://images.unsplash.com/photo-1594824813620-6d43ecbb6251?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1582750433449-648ed127bb54?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1622902046580-2b47f47f5471?auto=format&fit=crop&w=500&q=80',
-    'https://images.unsplash.com/photo-1551601651-2a8555f1a136?auto=format&fit=crop&w=500&q=80',
+  // Daftar Foto Dokter Bawaan (Predefined Assets)
+  static const List<String> _predefinedDoctorPhotos = [
+    'assets/images/doctors/dr1.jpg',
+    'assets/images/doctors/dr2.jpg',
+    'assets/images/doctors/dr3.jpg',
+    'assets/images/doctors/dr4.jpg',
+    'assets/images/doctors/dr5.jpg',
+    'assets/images/doctors/dr6.jpg',
+    'assets/images/doctors/dr7.jpg',
+    'assets/images/doctors/dr8.jpg',
+    'assets/images/doctors/dr9.jpg',
+    'assets/images/doctors/dr10.jpg',
   ];
 
   // Dropdown Spesialisasi (Hanya 3 pilihan sesuai instruksi)
@@ -86,7 +71,7 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
     'Sp. Orthopaedi & Traumatologi',
     'Sp. Bedah Panggul & Lutut',
   ];
-  String? _selectedSpecialist = 'Sp. Orthopaedi & Traumatologi';
+  String? _selectedSpecialist;
 
   // Hari Praktik (Multi-select)
   final List<String> _allDays = [
@@ -98,11 +83,11 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
     'Sabtu',
     'Minggu',
   ];
-  final Set<String> _selectedDays = {'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'};
+  final Set<String> _selectedDays = {};
 
   // Jam Praktik: Jam Mulai & Jam Selesai
-  TimeOfDay _jamMulai = const TimeOfDay(hour: 8, minute: 0);
-  TimeOfDay _jamSelesai = const TimeOfDay(hour: 16, minute: 0);
+  TimeOfDay? _jamMulai;
+  TimeOfDay? _jamSelesai;
 
   bool _isLoading = false;
 
@@ -126,54 +111,9 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
   }
 
   // ===========================================================================
-  // 1. IMAGE PICKER NATIVE: MEMBUKA GALERI PERANGKAT & KAMERA ASLI
+  // 1. BOTTOM SHEET PILIHAN FOTO DOKTER BAWAAN (PREDEFINED ASSETS)
   // ===========================================================================
-  Future<void> _pickImage(ImageSource source) async {
-    try {
-      final pickedFile = await StorageService().pickImage(
-        source: source,
-        maxWidth: 1280,
-        maxHeight: 1280,
-        imageQuality: 80,
-      );
-
-      if (pickedFile != null) {
-        final bytes = await pickedFile.readAsBytes();
-
-        setState(() {
-          _imageBytes = bytes;
-          _selectedImagePath = pickedFile.path;
-        });
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                source == ImageSource.camera
-                    ? 'Foto berhasil diambil dari Kamera.'
-                    : 'Foto berhasil dipilih dari Galeri HP.',
-              ),
-              backgroundColor: const Color(0xFF16A34A),
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Tidak dapat membuka galeri/kamera: $e'),
-            backgroundColor: _AddDoctorColors.requiredRed,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    }
-  }
-
-  void _openImagePicker() {
+  void _openPhotoSelector() {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -182,234 +122,126 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFCBD5E1),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Pilih Foto Dokter',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: _AddDoctorColors.textMain,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Pilih foto profil dokter dari Galeri atau Kamera perangkat.',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: _AddDoctorColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // Dua Tombol Utama: Galeri Perangkat & Kamera
-              Row(
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.75,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Opsi 1: Galeri HP Asli
-                  Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _pickImage(ImageSource.gallery);
-                      },
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        decoration: BoxDecoration(
-                          color: _AddDoctorColors.softButterYellow,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: _AddDoctorColors.primaryYellow,
-                            width: 1.5,
-                          ),
-                        ),
-                        child: const Column(
-                          children: [
-                            Icon(
-                              Icons.photo_library_rounded,
-                              color: _AddDoctorColors.amberDark,
-                              size: 28,
-                            ),
-                            SizedBox(height: 8),
-                            Text(
-                              'Galeri HP',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: _AddDoctorColors.textMain,
-                              ),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Pilih dari Galeri',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: _AddDoctorColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFCBD5E1),
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Pilih Foto Dokter',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: _AddDoctorColors.textMain,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Pilih salah satu foto profil dokter bawaan di bawah ini:',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: _AddDoctorColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
 
-                  // Opsi 2: Kamera
-                  Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _pickImage(ImageSource.camera);
-                      },
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: _AddDoctorColors.inputBorder,
-                            width: 1.2,
+                  // Koleksi Foto Dokter Bawaan (Predefined Assets)
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: 0.85,
+                    ),
+                    itemCount: _predefinedDoctorPhotos.length,
+                    itemBuilder: (context, index) {
+                      final photo = _predefinedDoctorPhotos[index];
+                      final isSelected = _selectedPhoto == photo;
+
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _selectedPhoto = photo;
+                          });
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Foto dokter berhasil dipilih.'),
+                              backgroundColor: Color(0xFF16A34A),
+                              behavior: SnackBarBehavior.floating,
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: isSelected
+                                  ? _AddDoctorColors.primaryYellow
+                                  : const Color(0xFFE2E8F0),
+                              width: isSelected ? 2.5 : 1.2,
+                            ),
+                          ),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: Image.asset(
+                                  photo,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const Center(
+                                    child: Icon(Icons.person, color: Colors.grey),
+                                  ),
+                                ),
+                              ),
+                              if (isSelected)
+                                Positioned(
+                                  top: 6,
+                                  right: 6,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(3),
+                                    decoration: const BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: _AddDoctorColors.primaryYellow,
+                                    ),
+                                    child: const Icon(
+                                      Icons.check,
+                                      size: 14,
+                                      color: _AddDoctorColors.textMain,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                        child: const Column(
-                          children: [
-                            Icon(
-                              Icons.camera_alt_rounded,
-                              color: _AddDoctorColors.amberDark,
-                              size: 28,
-                            ),
-                            SizedBox(height: 8),
-                            Text(
-                              'Ambil Kamera',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: _AddDoctorColors.textMain,
-                              ),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Foto Langsung',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: _AddDoctorColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
-
-              // Opsi Alternatif: Koleksi Foto Dokter Cepat
-              const Text(
-                'Atau Pilih dari Foto Dokter Tersedia:',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: _AddDoctorColors.textMain,
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              SizedBox(
-                height: 120,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  itemCount: _doctorGalleryPhotos.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (context, index) {
-                    final photo = _doctorGalleryPhotos[index];
-                    final isSelected =
-                        _imageBytes == null && _selectedPhoto == photo;
-
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedPhoto = photo;
-                          _imageBytes = null;
-                        });
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Foto dokter berhasil dipilih.'),
-                            backgroundColor: Color(0xFF16A34A),
-                            behavior: SnackBarBehavior.floating,
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                      child: Container(
-                        width: 95,
-                        height: 120,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: isSelected
-                                ? _AddDoctorColors.primaryYellow
-                                : const Color(0xFFE2E8F0),
-                            width: isSelected ? 2.5 : 1.2,
-                          ),
-                        ),
-                        child: Stack(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: Image.network(
-                                photo,
-                                width: 95,
-                                height: 120,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Center(
-                                  child: Icon(Icons.person, color: Colors.grey),
-                                ),
-                              ),
-                            ),
-                            if (isSelected)
-                              Positioned(
-                                top: 6,
-                                right: 6,
-                                child: Container(
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: _AddDoctorColors.primaryYellow,
-                                  ),
-                                  child: const Icon(
-                                    Icons.check,
-                                    size: 14,
-                                    color: _AddDoctorColors.textMain,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
+            ),
           ),
         );
       },
@@ -422,7 +254,7 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
   Future<void> _pickJamMulai() async {
     final picked = await showTimePicker(
       context: context,
-      initialTime: _jamMulai,
+      initialTime: _jamMulai ?? const TimeOfDay(hour: 8, minute: 0),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -444,7 +276,7 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
   Future<void> _pickJamSelesai() async {
     final picked = await showTimePicker(
       context: context,
-      initialTime: _jamSelesai,
+      initialTime: _jamSelesai ?? const TimeOfDay(hour: 16, minute: 0),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -673,37 +505,32 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
   // 4. PREVIEW FOTO AVATAR
   // ===========================================================================
   Widget _buildAvatarImage() {
-    if (_imageBytes != null) {
-      return Image.memory(
-        _imageBytes!,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildCameraPlaceholder(),
+    if (_selectedPhoto == null || _selectedPhoto!.trim().isEmpty) {
+      return const Center(
+        child: Icon(
+          Icons.person_rounded,
+          size: 48,
+          color: _AddDoctorColors.amberDark,
+        ),
       );
     }
-    if (_selectedPhoto.startsWith('data:image')) {
-      try {
-        final base64Data = _selectedPhoto.split(',').last;
-        return Image.memory(
-          base64Decode(base64Data),
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _buildCameraPlaceholder(),
-        );
-      } catch (_) {}
-    }
-    if (_selectedPhoto.startsWith('http')) {
-      return Image.network(
-        _selectedPhoto,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildCameraPlaceholder(),
-      );
-    }
-    return _buildCameraPlaceholder();
+    return Image.asset(
+      _selectedPhoto!,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => const Center(
+        child: Icon(
+          Icons.person_rounded,
+          size: 48,
+          color: _AddDoctorColors.amberDark,
+        ),
+      ),
+    );
   }
 
   // ===========================================================================
   // 5. PENYIMPANAN DATA KE FIRESTORE
   // ===========================================================================
-  Future<void> _handleSave() async {
+  Future<void> _saveDoctor() async {
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -726,32 +553,36 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
       return;
     }
 
+    if (_jamMulai == null || _jamSelesai == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tentukan jam mulai dan jam selesai praktik dokter.'),
+          backgroundColor: _AddDoctorColors.requiredRed,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
 
     try {
-      final expYears = int.tryParse(_experienceController.text.trim()) ?? 10;
-      final jamMulaiStr = _formatTimeOfDay(_jamMulai);
-      final jamSelesaiStr = _formatTimeOfDay(_jamSelesai);
+      final expYears = int.tryParse(_experienceController.text.trim()) ?? 0;
+      final jamMulaiStr = _formatTimeOfDay(_jamMulai!);
+      final jamSelesaiStr = _formatTimeOfDay(_jamSelesai!);
       final daysList = _allDays.where((d) => _selectedDays.contains(d)).toList();
 
-      String finalPhotoUrl = _selectedPhoto;
-      if (_imageBytes != null) {
-        finalPhotoUrl = await StorageService().uploadImage(
-          destinationFolder: 'doctors',
-          bytes: _imageBytes!,
-          filePath: _selectedImagePath,
-        );
-      }
+      debugPrint('[AddDoctorPage] Memulai penyimpanan dokter: ${_nameController.text.trim()}');
 
       final newDoctor = DoctorModel(
         name: _nameController.text.trim(),
         email: _emailController.text.trim(),
         role: 'doctor',
-        specialist: _selectedSpecialist ?? 'Sp. Orthopaedi & Traumatologi',
-        imageUrl: finalPhotoUrl,
-        hospital: _hospitalController.text.trim().isNotEmpty
-            ? _hospitalController.text.trim()
-            : 'RS. Hayati II',
+        specialist: _selectedSpecialist ?? '',
+        imageUrl: (_selectedPhoto != null && _selectedPhoto!.isNotEmpty)
+            ? _selectedPhoto!
+            : 'assets/images/doctors/dr1.jpg',
+        hospital: _hospitalController.text.trim(),
         experienceYears: expYears,
         nomorStr: _nomorStrController.text.trim(),
         nomorSip: _nomorSipController.text.trim(),
@@ -768,26 +599,30 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
         isOnline: false,
       );
 
+      debugPrint('[AddDoctorPage] 2. Menyimpan data dokter ke Firestore...');
       await DoctorRepository().createDoctorWithAuth(
         doctor: newDoctor,
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
+      debugPrint('[AddDoctorPage] 2. Firestore update berhasil.');
 
+      debugPrint('[AddDoctorPage] 3. Data dokter berhasil disimpan sepenuhnya.');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Dokter "${newDoctor.name}" berhasil ditambahkan.'),
-          backgroundColor: const Color(0xFF16A34A),
+        const SnackBar(
+          content: Text('Data dokter berhasil disimpan.'),
+          backgroundColor: Color(0xFF16A34A),
           behavior: SnackBarBehavior.floating,
         ),
       );
       Navigator.pop(context, true);
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint('[AddDoctorPage] ERROR simpan dokter: $e\n$stack');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal menambahkan dokter: $e'),
+          content: Text('Gagal menyimpan data dokter: $e'),
           backgroundColor: _AddDoctorColors.requiredRed,
           behavior: SnackBarBehavior.floating,
         ),
@@ -833,10 +668,10 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. Area Foto Dokter (Tap Langsung Buka Image Picker Galeri/Kamera)
+                // 1. Area Foto Dokter (Tap Langsung Buka Pilihan Foto Bawaan)
                 Center(
                   child: GestureDetector(
-                    onTap: _openImagePicker,
+                    onTap: _openPhotoSelector,
                     child: Stack(
                       children: [
                         Container(
@@ -862,7 +697,7 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
                             child: _buildAvatarImage(),
                           ),
                         ),
-                        // Badge Ikon Kamera di Sudut
+                        // Badge Ikon Ubah di Sudut
                         Positioned(
                           bottom: 0,
                           right: 0,
@@ -882,7 +717,7 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
                               ],
                             ),
                             child: const Icon(
-                              Icons.camera_alt_rounded,
+                              Icons.edit_rounded,
                               size: 16,
                               color: _AddDoctorColors.textMain,
                             ),
@@ -895,9 +730,9 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
                 const SizedBox(height: 8),
                 Center(
                   child: GestureDetector(
-                    onTap: _openImagePicker,
+                    onTap: _openPhotoSelector,
                     child: const Text(
-                      'Pilih Foto dari Galeri / Kamera',
+                      'Pilih Foto Dokter',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -1000,6 +835,14 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
                 _buildFieldLabel('Spesialisasi', isRequired: true),
                 DropdownButtonFormField<String>(
                   value: _selectedSpecialist,
+                  hint: const Text(
+                    'Pilih Spesialisasi',
+                    style: TextStyle(
+                      color: _AddDoctorColors.textMuted,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
                   isExpanded: true,
                   icon: const Icon(
                     Icons.keyboard_arrow_down_rounded,
@@ -1011,7 +854,7 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
                     color: _AddDoctorColors.textMain,
                   ),
                   decoration: _inputDecoration(
-                    hintText: 'Pilih spesialisasi',
+                    hintText: 'Pilih Spesialisasi',
                     prefixIcon: Icons.medical_services_outlined,
                   ),
                   items: _specialistOptions.map((opt) {
@@ -1175,11 +1018,17 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
                                       ),
                                     ),
                                     Text(
-                                      _formatTimeOfDay(_jamMulai),
-                                      style: const TextStyle(
+                                      _jamMulai != null
+                                          ? _formatTimeOfDay(_jamMulai!)
+                                          : 'Pilih Jam',
+                                      style: TextStyle(
                                         fontSize: 13.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: _AddDoctorColors.textMain,
+                                        fontWeight: _jamMulai != null
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: _jamMulai != null
+                                            ? _AddDoctorColors.textMain
+                                            : _AddDoctorColors.textMuted,
                                       ),
                                     ),
                                   ],
@@ -1237,11 +1086,17 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
                                       ),
                                     ),
                                     Text(
-                                      _formatTimeOfDay(_jamSelesai),
-                                      style: const TextStyle(
+                                      _jamSelesai != null
+                                          ? _formatTimeOfDay(_jamSelesai!)
+                                          : 'Pilih Jam',
+                                      style: TextStyle(
                                         fontSize: 13.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: _AddDoctorColors.textMain,
+                                        fontWeight: _jamSelesai != null
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: _jamSelesai != null
+                                            ? _AddDoctorColors.textMain
+                                            : _AddDoctorColors.textMuted,
                                       ),
                                     ),
                                   ],
@@ -1309,7 +1164,7 @@ class _AddDoctorPageState extends State<AddDoctorPage> {
                   width: double.infinity,
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: _isLoading ? null : _handleSave,
+                    onPressed: _isLoading ? null : _saveDoctor,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _AddDoctorColors.primaryYellow,
                       foregroundColor: _AddDoctorColors.textMain,

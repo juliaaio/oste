@@ -113,7 +113,7 @@ class _EditArticlePageState extends State<EditArticlePage> {
       text: a.source.isNotEmpty ? a.source : 'Alodokter',
     );
     _publicationStatus = a.isPublished ? 'Dipublikasikan' : 'Draft';
-    _existingThumbnailUrl = a.thumbnailUrl;
+    _existingThumbnailUrl = ArticleModel.sanitizeAssetPath(a.thumbnailUrl);
   }
 
   @override
@@ -200,7 +200,7 @@ class _EditArticlePageState extends State<EditArticlePage> {
         : 'Osteo';
 
     try {
-      String finalDownloadUrl = _existingThumbnailUrl;
+      String finalDownloadUrl = ArticleModel.sanitizeAssetPath(_existingThumbnailUrl);
 
       // Jika admin memilih gambar baru dari galeri, unggah ke Firebase Storage menggunakan StorageService
       if (_selectedImageBytes != null) {
@@ -605,7 +605,7 @@ class _EditArticlePageState extends State<EditArticlePage> {
     }
 
     if (hasExistingImage) {
-      final thumb = _existingThumbnailUrl.trim();
+      final thumb = ArticleModel.sanitizeAssetPath(_existingThumbnailUrl);
       if (thumb.startsWith('data:image')) {
         try {
           final commaIndex = thumb.indexOf(',');
@@ -639,7 +639,7 @@ class _EditArticlePageState extends State<EditArticlePage> {
         );
       }
 
-      if (!thumb.startsWith('http')) {
+      if (thumb.isNotEmpty && !thumb.startsWith('http')) {
         return Image.asset(
           thumb,
           fit: BoxFit.cover,

@@ -90,34 +90,21 @@ class DoctorCard extends StatelessWidget {
                             ),
                           ),
                           child: ClipOval(
-                            child: Image.network(
-                              doctor.imageUrl,
+                            child: Image.asset(
+                              (doctor.imageUrl.isNotEmpty &&
+                                      doctor.imageUrl.startsWith('assets/'))
+                                  ? doctor.imageUrl
+                                  : 'assets/images/doctors/dr1.jpg',
                               width: 60,
                               height: 60,
                               fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) {
-                                return const Center(
-                                  child: Icon(
-                                    Icons.person_rounded,
-                                    size: 36,
-                                    color: Color(0xFF8A9AB5),
-                                  ),
-                                );
-                              },
-                              loadingBuilder:
-                                  (context, child, loadingProgress) {
-                                if (loadingProgress == null) return child;
-                                return const Center(
-                                  child: SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Color(0xFFFFD34E),
-                                    ),
-                                  ),
-                                );
-                              },
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Image.asset(
+                                'assets/images/doctors/dr1.jpg',
+                                width: 60,
+                                height: 60,
+                                fit: BoxFit.cover,
+                              ),
                             ),
                           ),
                         ),

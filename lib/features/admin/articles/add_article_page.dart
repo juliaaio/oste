@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../services/article_repository.dart';
+import '../../../services/open_graph_service.dart';
 import '../../../services/storage_service.dart';
 import '../../education/articles/article_model.dart';
 import '../widgets/admin_bottom_navigation_bar.dart';
@@ -80,35 +82,141 @@ class _AddArticlePageState extends State<AddArticlePage> {
 
   // Controller Form Input
   final TextEditingController _titleController = TextEditingController();
-  final TextEditingController _urlController = TextEditingController();
+  final TextEditingController _sourceUrlController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _contentController = TextEditingController();
-  final TextEditingController _sourceController =
-      TextEditingController(text: 'Alodokter');
+
+  // FocusNodes
+  final FocusNode _sourceUrlFocusNode = FocusNode();
+  final FocusNode _contentFocusNode = FocusNode();
 
   String _publicationStatus = 'Dipublikasikan'; // 'Dipublikasikan' atau 'Draft'
 
-  // Image Picking State
-  Uint8List? _selectedImageBytes;
-  String? _selectedImagePath;
+  // Gambar Artikel (khusus Detail Artikel)
+  Uint8List? _selectedArticleImageBytes;
+  String? _selectedArticleImagePath;
+
+  // Open Graph Metadata State (untuk thumbnail otomatis pada card list)
+  String? _ogImageUrl;
+  bool _isFetchingMetadata = false;
+  String? _lastFetchedUrl;
 
   bool _isLoading = false;
   String _loadingStatusText = 'Menyimpan artikel...';
 
   @override
+  void initState() {
+    super.initState();
+    _sourceUrlFocusNode.addListener(_onSourceUrlFocusChanged);
+  }
+
+  @override
   void dispose() {
+    _sourceUrlFocusNode.removeListener(_onSourceUrlFocusChanged);
+    _sourceUrlFocusNode.dispose();
+    _contentFocusNode.dispose();
     _titleController.dispose();
-    _urlController.dispose();
+    _sourceUrlController.dispose();
     _descriptionController.dispose();
     _contentController.dispose();
-    _sourceController.dispose();
     super.dispose();
   }
 
   // ===========================================================================
-  // 1. IMAGE PICKER UNTUK THUMBNAIL DARI GALERI (KOMPRESI & RESIZE OTOMATIS)
+  // EKSTRAKSI METADATA OPEN GRAPH KETIKA URL SUMBER KEHILANGAN FOKUS
   // ===========================================================================
-  Future<void> _pickThumbnail() async {
+  void _onSourceUrlFocusChanged() {
+    if (!_sourceUrlFocusNode.hasFocus) {
+      final trimmed = _sourceUrlController.text.trim();
+      if (trimmed.isNotEmpty &&
+          (trimmed.contains('.') || trimmed.startsWith('http'))) {
+        _fetchMetadataFromUrl(trimmed);
+      }
+    }
+  }
+
+  Future<void> _fetchMetadataFromUrl(String rawUrl) async {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return;
+
+    if (_lastFetchedUrl == trimmed && _ogImageUrl != null) return;
+
+    setState(() {
+      _isFetchingMetadata = true;
+    });
+
+    try {
+      final meta = await OpenGraphService().extractMetadata(trimmed);
+
+      if (!mounted) return;
+
+      if (meta == null || meta.isEmpty) {
+        setState(() {
+          _isFetchingMetadata = false;
+        });
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tidak dapat mengambil metadata artikel.'),
+            backgroundColor: _AddArticleColors.requiredRed,
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 3),
+          ),
+        );
+        return;
+      }
+
+      _lastFetchedUrl = trimmed;
+
+      setState(() {
+        _isFetchingMetadata = false;
+
+        // 1. Thumbnail otomatis untuk Card List: disimpan ke _ogImageUrl di latar belakang
+        if (meta.hasImage) {
+          _ogImageUrl = meta.image;
+        }
+
+        // 2. Judul: opsional jika masih kosong, jangan overwrite data admin
+        if (_titleController.text.trim().isEmpty && meta.hasTitle) {
+          _titleController.text = meta.title!;
+        }
+
+        // 3. Deskripsi singkat: opsional jika masih kosong, jangan overwrite
+        if (_descriptionController.text.trim().isEmpty && meta.hasDescription) {
+          _descriptionController.text = meta.description!;
+        }
+      });
+
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Metadata artikel berhasil diambil.'),
+          backgroundColor: Color(0xFF16A34A),
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isFetchingMetadata = false;
+      });
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tidak dapat mengambil metadata artikel.'),
+          backgroundColor: _AddArticleColors.requiredRed,
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  // ===========================================================================
+  // UPLOAD GAMBAR ARTIKEL DARI GALERI (KHUSUS DETAIL ARTIKEL)
+  // ===========================================================================
+  Future<void> _pickArticleImage() async {
     try {
       final image = await StorageService().pickFromGallery(
         maxWidth: 1280,
@@ -119,14 +227,14 @@ class _AddArticlePageState extends State<AddArticlePage> {
       if (image != null) {
         final bytes = await image.readAsBytes();
         setState(() {
-          _selectedImageBytes = bytes;
-          _selectedImagePath = image.path;
+          _selectedArticleImageBytes = bytes;
+          _selectedArticleImagePath = image.path;
         });
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Gambar thumbnail berhasil dipilih dari Galeri.'),
+              content: Text('Gambar artikel berhasil dipilih dari Galeri.'),
               backgroundColor: Color(0xFF16A34A),
               behavior: SnackBarBehavior.floating,
               duration: Duration(seconds: 2),
@@ -148,7 +256,276 @@ class _AddArticlePageState extends State<AddArticlePage> {
   }
 
   // ===========================================================================
-  // 2. UPLOAD KE FIREBASE STORAGE & SIMPAN URL KE FIRESTORE
+  // TOOLBAR FORMATTING LOGIC UNTUK ISI ARTIKEL: [B] [I] [U] [• List] [1. List]
+  // ===========================================================================
+  void _formatSelectedContent({
+    required String prefix,
+    required String suffix,
+    required String defaultPlaceholder,
+  }) {
+    final text = _contentController.text;
+    var selection = _contentController.selection;
+
+    if (!selection.isValid) {
+      selection = TextSelection.collapsed(offset: text.length);
+    }
+
+    final start = selection.start;
+    final end = selection.end;
+
+    if (start != end) {
+      // Ada teks yang dipilih admin
+      final selectedText = text.substring(start, end);
+      final newText =
+          text.replaceRange(start, end, '$prefix$selectedText$suffix');
+      _contentController.value = TextEditingValue(
+        text: newText,
+        selection: TextSelection(
+          baseOffset: start + prefix.length,
+          extentOffset: start + prefix.length + selectedText.length,
+        ),
+      );
+    } else {
+      // Kursor tanpa seleksi teks
+      final insertText = '$prefix$defaultPlaceholder$suffix';
+      final newText = text.replaceRange(start, end, insertText);
+      _contentController.value = TextEditingValue(
+        text: newText,
+        selection: TextSelection(
+          baseOffset: start + prefix.length,
+          extentOffset: start + prefix.length + defaultPlaceholder.length,
+        ),
+      );
+    }
+    _contentFocusNode.requestFocus();
+  }
+
+  void _formatListContent({required bool isNumbered}) {
+    final text = _contentController.text;
+    var selection = _contentController.selection;
+
+    if (!selection.isValid) {
+      selection = TextSelection.collapsed(offset: text.length);
+    }
+
+    final start = selection.start;
+    final end = selection.end;
+
+    if (start != end) {
+      final selectedText = text.substring(start, end);
+      final lines = selectedText.split('\n');
+      var num = 1;
+      final formattedLines = lines.map((line) {
+        if (line.trim().isEmpty) return line;
+        if (isNumbered) {
+          return RegExp(r'^\d+\.\s').hasMatch(line.trimLeft())
+              ? line
+              : '${num++}. $line';
+        } else {
+          return line.trimLeft().startsWith('- ') ||
+                  line.trimLeft().startsWith('• ')
+              ? line
+              : '- $line';
+        }
+      }).join('\n');
+
+      final newText = text.replaceRange(start, end, formattedLines);
+      _contentController.value = TextEditingValue(
+        text: newText,
+        selection: TextSelection(
+          baseOffset: start,
+          extentOffset: start + formattedLines.length,
+        ),
+      );
+    } else {
+      final prefix = isNumbered ? '1. ' : '- ';
+      const placeholder = 'Poin edukasi';
+      final needsNewline = start > 0 && !text.endsWith('\n');
+      final insertText = '${needsNewline ? '\n' : ''}$prefix$placeholder\n';
+      final newText = text.replaceRange(start, end, insertText);
+      final newStart = start + (needsNewline ? 1 : 0) + prefix.length;
+      _contentController.value = TextEditingValue(
+        text: newText,
+        selection: TextSelection(
+          baseOffset: newStart,
+          extentOffset: newStart + placeholder.length,
+        ),
+      );
+    }
+    _contentFocusNode.requestFocus();
+  }
+
+  // ===========================================================================
+  // WIDGET TOOLBAR EDITOR SEDERHANA: [B] [I] [U] [• List] [1. List]
+  // ===========================================================================
+  Widget _buildEditorToolbar() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: _AddArticleColors.inputBorder,
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildToolbarFormatButton(
+              label: 'B',
+              tooltip: 'Tebal (Bold)',
+              isBold: true,
+              onPressed: () => _formatSelectedContent(
+                prefix: '**',
+                suffix: '**',
+                defaultPlaceholder: 'teks tebal',
+              ),
+            ),
+            const SizedBox(width: 6),
+            _buildToolbarFormatButton(
+              label: 'I',
+              tooltip: 'Miring (Italic)',
+              isItalic: true,
+              onPressed: () => _formatSelectedContent(
+                prefix: '*',
+                suffix: '*',
+                defaultPlaceholder: 'teks miring',
+              ),
+            ),
+            const SizedBox(width: 6),
+            _buildToolbarFormatButton(
+              label: 'U',
+              tooltip: 'Garis Bawah (Underline)',
+              isUnderline: true,
+              onPressed: () => _formatSelectedContent(
+                prefix: '<u>',
+                suffix: '</u>',
+                defaultPlaceholder: 'teks garis bawah',
+              ),
+            ),
+            _buildToolbarDivider(),
+            _buildToolbarListButton(
+              label: '• List',
+              tooltip: 'Daftar Poin (Bullet List)',
+              onPressed: () => _formatListContent(isNumbered: false),
+            ),
+            const SizedBox(width: 6),
+            _buildToolbarListButton(
+              label: '1. List',
+              tooltip: 'Daftar Nomor (Numbered List)',
+              onPressed: () => _formatListContent(isNumbered: true),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildToolbarFormatButton({
+    required String label,
+    required String tooltip,
+    bool isBold = false,
+    bool isItalic = false,
+    bool isUnderline = false,
+    required VoidCallback onPressed,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: onPressed,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: const Color(0xFFE2E8F0),
+                width: 1,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isBold ? FontWeight.w900 : FontWeight.w700,
+                fontStyle: isItalic ? FontStyle.italic : FontStyle.normal,
+                decoration: isUnderline
+                    ? TextDecoration.underline
+                    : TextDecoration.none,
+                color: _AddArticleColors.textDark,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildToolbarListButton({
+    required String label,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: onPressed,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: const Color(0xFFE2E8F0),
+                width: 1,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: _AddArticleColors.textDark,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildToolbarDivider() {
+    return Container(
+      width: 1,
+      height: 20,
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      color: const Color(0xFFE2E8F0),
+    );
+  }
+
+  // ===========================================================================
+  // SIMPAN DATA ARTIKEL KE FIRESTORE
   // ===========================================================================
   Future<void> _handleSaveArticle() async {
     if (!_formKey.currentState!.validate()) {
@@ -163,21 +540,11 @@ class _AddArticlePageState extends State<AddArticlePage> {
       return;
     }
 
-    if (_selectedImageBytes == null) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Mohon pilih gambar thumbnail artikel dari Galeri.'),
-          backgroundColor: _AddArticleColors.requiredRed,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
     setState(() {
       _isLoading = true;
-      _loadingStatusText = 'Mengunggah thumbnail...';
+      _loadingStatusText = _selectedArticleImageBytes != null
+          ? 'Mengunggah gambar artikel...'
+          : 'Menyimpan artikel...';
     });
 
     final now = DateTime.now();
@@ -199,36 +566,56 @@ class _AddArticlePageState extends State<AddArticlePage> {
     final dateFormatted = '${now.day} ${months[now.month]} ${now.year}';
 
     final title = _titleController.text.trim();
-    final url = _urlController.text.trim();
     final description = _descriptionController.text.trim();
     final content = _contentController.text.trim();
-    final source = _sourceController.text.trim().isNotEmpty
-        ? _sourceController.text.trim()
-        : 'Osteo';
+    final sourceUrl = _sourceUrlController.text.trim();
+
+    // Tentukan sumber referensi artikel (derive site name atau default Osteo)
+    String sourceName = 'Osteo';
+    if (sourceUrl.isNotEmpty) {
+      try {
+        final uri = Uri.tryParse(
+          sourceUrl.startsWith('http') ? sourceUrl : 'https://$sourceUrl',
+        );
+        if (uri != null && uri.host.isNotEmpty) {
+          sourceName = OpenGraphService.deriveSiteName(uri);
+        }
+      } catch (_) {}
+    }
 
     try {
-      // 1. Upload Gambar ke Firebase Storage menggunakan StorageService terpadu
-      final finalDownloadUrl = await StorageService().uploadImage(
-        destinationFolder: 'articles',
-        bytes: _selectedImageBytes!,
-        filePath: _selectedImagePath,
-      );
+      // 1. Gambar Artikel: Khusus untuk tampilan Detail Artikel
+      String finalArticleImageUrl = 'assets/images/articles/ac1.jpeg';
+      if (_selectedArticleImageBytes != null) {
+        finalArticleImageUrl = await StorageService().uploadImage(
+          destinationFolder: 'articles',
+          bytes: _selectedArticleImageBytes!,
+          filePath: _selectedArticleImagePath,
+        );
+      }
 
       if (!mounted) return;
       setState(() {
         _loadingStatusText = 'Menyimpan artikel...';
       });
 
-      // 2. Simpan Dokumen ke Firestore (Hanya URL gambar, bukan data file)
+      // 2. Thumbnail card: otomatis dari OpenGraph (og:image) atau fallback ke default asset
+      final String finalThumbnailUrl =
+        (_ogImageUrl != null && _ogImageUrl!.trim().isNotEmpty)
+            ? _ogImageUrl!.trim()
+            : 'assets/images/articles/ac1.jpeg';
+
+      // 3. Simpan Dokumen ke Firestore sesuai field yang ditentukan
       final newArticle = ArticleModel(
         id: 'art_${DateTime.now().millisecondsSinceEpoch}',
         title: title,
-        url: url,
-        thumbnailUrl: finalDownloadUrl,
-        imageAsset: finalDownloadUrl,
+        url: sourceUrl,
+        articleImage: finalArticleImageUrl,
+        imageAsset: finalArticleImageUrl,
+        thumbnailUrl: finalThumbnailUrl,
         description: description,
         content: content,
-        source: source,
+        source: sourceName,
         status: _publicationStatus,
         date: dateFormatted,
         category: 'Edukasi Tulang',
@@ -269,154 +656,176 @@ class _AddArticlePageState extends State<AddArticlePage> {
     return PopScope(
       canPop: !_isLoading,
       child: Scaffold(
-      backgroundColor: _AddArticleColors.background,
-      body: Stack(
-        children: [
-          const Positioned.fill(
-            child: CustomPaint(
-              painter: _AddArticleBackgroundPainter(),
+        backgroundColor: _AddArticleColors.background,
+        body: Stack(
+          children: [
+            const Positioned.fill(
+              child: CustomPaint(
+                painter: _AddArticleBackgroundPainter(),
+              ),
             ),
-          ),
-          SafeArea(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 12),
+            SafeArea(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 12),
 
-                    // Header: Tombol Kembali & Judul "Tambah Artikel"
-                    _buildHeader(context),
-                    const SizedBox(height: 20),
+                      // Header: Tombol Kembali & Judul "Tambah Artikel" (tanpa lonceng)
+                      _buildHeader(context),
+                      const SizedBox(height: 20),
 
-                    // 1. Thumbnail Artikel (Upload dari Galeri dengan Preview)
-                    _buildFieldLabel('Thumbnail Artikel', isRequired: true),
-                    const Text(
-                      'Pilih foto sampul artikel dari Galeri (akan disimpan ke Firebase Storage)',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: _AddArticleColors.textMuted,
+                      // 1. Judul Artikel *
+                      _buildFieldLabel('Judul Artikel', isRequired: true),
+                      _buildTextInput(
+                        controller: _titleController,
+                        hintText:
+                            'Contoh: Mengenal Osteoporosis: Penyebab dan Pencegahan',
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) {
+                            return 'Judul artikel wajib diisi';
+                          }
+                          return null;
+                        },
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    _buildThumbnailUploader(),
-                    const SizedBox(height: 18),
+                      const SizedBox(height: 16),
 
-                    // 2. Judul Artikel *
-                    _buildFieldLabel('Judul Artikel', isRequired: true),
-                    _buildTextInput(
-                      controller: _titleController,
-                      hintText:
-                          'Contoh: Mengenal Osteoporosis: Penyebab dan Pencegahan',
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) {
-                          return 'Judul artikel wajib diisi';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-
-                    // 3. Deskripsi Singkat * (Ringkasan di Card)
-                    _buildFieldLabel('Deskripsi Singkat', isRequired: true),
-                    const Text(
-                      'Ringkasan singkat yang akan tampil pada card daftar artikel',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: _AddArticleColors.textMuted,
+                      // 2. Field Baru: Gambar Artikel (Upload Galeri untuk Detail Artikel)
+                      _buildFieldLabel('Gambar Artikel', isRequired: false),
+                      const Text(
+                        'Upload gambar utama dari Galeri (khusus digunakan pada halaman Detail Artikel)',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: _AddArticleColors.textMuted,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    _buildTextInput(
-                      controller: _descriptionController,
-                      hintText:
-                          'Tulis ringkasan singkat artikel seputar kesehatan tulang...',
-                      maxLines: 3,
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) {
-                          return 'Deskripsi singkat wajib diisi';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 8),
+                      _buildArticleImageUploader(),
+                      const SizedBox(height: 16),
 
-                    // 4. Isi Artikel Lengkap * (maxLines: 16)
-                    _buildFieldLabel('Isi Artikel', isRequired: true),
-                    const Text(
-                      'Tulis isi materi artikel lengkap yang akan dibaca pengguna',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: _AddArticleColors.textMuted,
+                      // 3. Deskripsi Singkat * (Ringkasan di Card)
+                      _buildFieldLabel('Deskripsi Singkat', isRequired: true),
+                      const Text(
+                        'Ringkasan singkat yang akan tampil pada card daftar artikel',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: _AddArticleColors.textMuted,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    _buildTextInput(
-                      controller: _contentController,
-                      hintText:
-                          'Pencegahan osteoporosis dapat dilakukan sejak usia muda dengan menjaga aktivitas fisik, mencukupi kalsium, vitamin D, dan menghindari kebiasaan merokok...\n\nTulis isi materi lengkap di sini...',
-                      maxLines: 16,
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) {
-                          return 'Isi artikel wajib diisi';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 6),
+                      _buildTextInput(
+                        controller: _descriptionController,
+                        hintText:
+                            'Tulis ringkasan singkat artikel seputar kesehatan tulang...',
+                        maxLines: 3,
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) {
+                            return 'Deskripsi singkat wajib diisi';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
 
-                    // 5. Link Artikel (URL Opsional)
-                    _buildFieldLabel('Link Artikel (URL)', isRequired: false),
-                    _buildTextInput(
-                      controller: _urlController,
-                      hintText: 'https://www.alodokter.com/osteoporosis... (opsional)',
-                      prefixIcon: Icons.link_rounded,
-                    ),
-                    const SizedBox(height: 16),
+                      // 4. Isi Artikel Lengkap * (dengan Toolbar Editor sederhana)
+                      _buildFieldLabel('Isi Artikel', isRequired: true),
+                      const Text(
+                        'Tulis isi materi artikel lengkap yang akan dibaca pengguna',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: _AddArticleColors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _buildEditorToolbar(),
+                      const SizedBox(height: 8),
+                      _buildTextInput(
+                        controller: _contentController,
+                        focusNode: _contentFocusNode,
+                        hintText:
+                            'Pencegahan osteoporosis dapat dilakukan sejak usia muda dengan menjaga aktivitas fisik, mencukupi kalsium, vitamin D, dan menghindari kebiasaan merokok...\n\nTulis isi materi lengkap di sini...',
+                        maxLines: 16,
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) {
+                            return 'Isi artikel wajib diisi';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
 
-                    // 6. Sumber Artikel *
-                    _buildFieldLabel('Sumber Artikel', isRequired: true),
-                    _buildTextInput(
-                      controller: _sourceController,
-                      hintText: 'Contoh: Alodokter, Kemenkes RI, Osteo Admin',
-                      prefixIcon: Icons.verified_user_outlined,
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) {
-                          return 'Sumber artikel wajib diisi';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
+                      // 5. Sumber Artikel (Opsional)
+                      _buildFieldLabel('Sumber Artikel (Opsional)', isRequired: false),
+                      const Text(
+                        'Tautan referensi artikel asli. Thumbnail card artikel otomatis diambil dari tautan ini saat kolom kehilangan fokus.',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: _AddArticleColors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      _buildTextInput(
+                        controller: _sourceUrlController,
+                        focusNode: _sourceUrlFocusNode,
+                        hintText: 'https://www.alodokter.com/osteoporosis',
+                        prefixIcon: Icons.link_rounded,
+                        suffixIcon: _isFetchingMetadata
+                            ? const Padding(
+                                padding: EdgeInsets.all(12),
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: _AddArticleColors.amberDark,
+                                  ),
+                                ),
+                              )
+                            : (_sourceUrlController.text.trim().isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(
+                                      Icons.sync_rounded,
+                                      size: 20,
+                                      color: _AddArticleColors.amberDark,
+                                    ),
+                                    tooltip: 'Ambil metadata dari URL',
+                                    onPressed: () => _fetchMetadataFromUrl(
+                                      _sourceUrlController.text.trim(),
+                                    ),
+                                  )
+                                : null),
+                      ),
+                      const SizedBox(height: 16),
 
-                    // 7. Status Publikasi
-                    _buildFieldLabel('Status Publikasi', isRequired: true),
-                    _buildPublicationStatusSelector(),
-                    const SizedBox(height: 28),
+                      // 6. Status Publikasi
+                      _buildFieldLabel('Status Publikasi', isRequired: true),
+                      _buildPublicationStatusSelector(),
+                      const SizedBox(height: 28),
 
-                    // Tombol Aksi: Batal & Simpan
-                    _buildActionButtons(context),
-                    const SizedBox(height: 32),
-                  ],
+                      // Tombol Aksi: Batal & Simpan
+                      _buildActionButtons(context),
+                      const SizedBox(height: 32),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
+        bottomNavigationBar: const AdminBottomNavigationBar(currentIndex: 3),
       ),
-      bottomNavigationBar: const AdminBottomNavigationBar(currentIndex: 3),
-    ),
-  );
-}
+    );
+  }
 
   // ===========================================================================
-  // WIDGET THUMBNAIL UPLOADER DENGAN PREVIEW
+  // WIDGET GAMBAR ARTIKEL DARI GALERI (UNTUK HALAMAN DETAIL ARTIKEL)
   // ===========================================================================
-  Widget _buildThumbnailUploader() {
-    if (_selectedImageBytes != null) {
+  Widget _buildArticleImageUploader() {
+    if (_selectedArticleImageBytes != null) {
       return Container(
         width: double.infinity,
         decoration: BoxDecoration(
@@ -437,11 +846,12 @@ class _AddArticlePageState extends State<AddArticlePage> {
         child: Column(
           children: [
             ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(16)),
               child: AspectRatio(
                 aspectRatio: 16 / 9,
                 child: Image.memory(
-                  _selectedImageBytes!,
+                  _selectedArticleImageBytes!,
                   fit: BoxFit.cover,
                 ),
               ),
@@ -458,7 +868,7 @@ class _AddArticlePageState extends State<AddArticlePage> {
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text(
-                      'Thumbnail dipilih dari Galeri',
+                      'Gambar artikel dipilih dari Galeri',
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -467,9 +877,9 @@ class _AddArticlePageState extends State<AddArticlePage> {
                     ),
                   ),
                   TextButton.icon(
-                    onPressed: _pickThumbnail,
+                    onPressed: _pickArticleImage,
                     icon: const Icon(Icons.refresh_rounded, size: 16),
-                    label: const Text('Ganti Gambar'),
+                    label: const Text('Ganti'),
                     style: TextButton.styleFrom(
                       foregroundColor: _AddArticleColors.amberDark,
                       textStyle: const TextStyle(
@@ -477,6 +887,17 @@ class _AddArticlePageState extends State<AddArticlePage> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                  ),
+                  IconButton(
+                    onPressed: () {
+                      setState(() {
+                        _selectedArticleImageBytes = null;
+                        _selectedArticleImagePath = null;
+                      });
+                    },
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    color: _AddArticleColors.requiredRed,
+                    tooltip: 'Hapus gambar',
                   ),
                 ],
               ),
@@ -486,13 +907,12 @@ class _AddArticlePageState extends State<AddArticlePage> {
       );
     }
 
-    // Belum ada gambar dipilih: Card pemilih
     return InkWell(
-      onTap: _pickThumbnail,
+      onTap: _pickArticleImage,
       borderRadius: BorderRadius.circular(18),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
@@ -504,8 +924,8 @@ class _AddArticlePageState extends State<AddArticlePage> {
         child: Column(
           children: [
             Container(
-              width: 58,
-              height: 58,
+              width: 54,
+              height: 54,
               decoration: BoxDecoration(
                 color: _AddArticleColors.softButterYellow,
                 shape: BoxShape.circle,
@@ -516,13 +936,13 @@ class _AddArticlePageState extends State<AddArticlePage> {
               ),
               child: const Icon(
                 Icons.add_photo_alternate_rounded,
-                size: 28,
+                size: 26,
                 color: _AddArticleColors.amberDark,
               ),
             ),
             const SizedBox(height: 12),
             const Text(
-              'Upload Thumbnail Artikel',
+              'Upload Gambar Artikel',
               style: TextStyle(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w800,
@@ -530,11 +950,16 @@ class _AddArticlePageState extends State<AddArticlePage> {
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
-              'Ketuk di sini untuk memilih gambar dari Galeri HP',
-              style: TextStyle(
-                fontSize: 12,
-                color: _AddArticleColors.textMuted,
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                'Pilih gambar dari Galeri HP untuk ditampilkan di halaman Detail Artikel',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _AddArticleColors.textMuted,
+                  height: 1.35,
+                ),
               ),
             ),
             const SizedBox(height: 14),
@@ -612,43 +1037,8 @@ class _AddArticlePageState extends State<AddArticlePage> {
           ),
         ),
 
-        // Tombol Lonceng Notifikasi melingkar warna putih
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(22),
-              onTap: () {
-                ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Belum ada notifikasi baru untuk Admin.'),
-                    duration: Duration(seconds: 2),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              },
-              child: const Icon(
-                Icons.notifications_none_rounded,
-                color: _AddArticleColors.textDark,
-                size: 22,
-              ),
-            ),
-          ),
-        ),
+        // Pengimbang lebar tombol kembali agar judul tetap presisi di tengah
+        const SizedBox(width: 44, height: 44),
       ],
     );
   }
@@ -686,7 +1076,10 @@ class _AddArticlePageState extends State<AddArticlePage> {
   Widget _buildTextInput({
     required TextEditingController controller,
     required String hintText,
+    FocusNode? focusNode,
     IconData? prefixIcon,
+    Widget? suffixIcon,
+    void Function(String)? onChanged,
     int maxLines = 1,
     String? Function(String?)? validator,
   }) {
@@ -704,7 +1097,9 @@ class _AddArticlePageState extends State<AddArticlePage> {
       ),
       child: TextFormField(
         controller: controller,
+        focusNode: focusNode,
         maxLines: maxLines,
+        onChanged: onChanged,
         validator: validator,
         style: const TextStyle(
           fontSize: 14,
@@ -722,6 +1117,7 @@ class _AddArticlePageState extends State<AddArticlePage> {
           prefixIcon: prefixIcon != null
               ? Icon(prefixIcon, color: _AddArticleColors.textMuted, size: 20)
               : null,
+          suffixIcon: suffixIcon,
           filled: true,
           fillColor: Colors.white,
           contentPadding: const EdgeInsets.symmetric(

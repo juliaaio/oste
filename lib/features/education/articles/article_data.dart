@@ -392,7 +392,7 @@ class ArticleData {
       url:
           'https://www-afmc-org.translate.goog/blog/start-young-to-prevent-osteoporosis?_x_tr_sl=en&_x_tr_tl=id&_x_tr_hl=id&_x_tr_pto=tc',
       thumbnailUrl: 'https://www.afmc.org/images/news/OsteoporosisCOVER.png',
-      heroAssetPath: 'assets/images/afmc_hero.jpg',
+      heroAssetPath: 'assets/images/afmc_hero.png',
       bannerBottomText: 'PUNCAK MASSA TULANG & PENCEGAHAN SEJAK DINI',
       sourceActionLabel: 'Baca Artikel Asli',
       sections: [
@@ -639,7 +639,7 @@ class ArticleData {
           'https://www.rspondokindah.co.id/id/news/deteksi-dan-cegah-osteoporosis',
       thumbnailUrl:
           'https://nos.wjv-1.neo.id/rspi-assets-production/rspi-api/uploads/MTcyNDI5MzA0OTE2MQ==.jpeg',
-      heroAssetPath: 'assets/images/rspi_hero.jpg',
+      heroAssetPath: 'assets/images/osteoporosis_hero.jpg',
       bannerBottomText: 'PEMERIKSAAN KEPADATAN TULANG (BMD/DEXA)',
       sourceActionLabel: 'Baca Artikel Asli',
       sections: [

@@ -93,15 +93,17 @@ class DoctorProfilePage extends StatelessWidget {
                                       ],
                                     ),
                                     child: ClipOval(
-                                      child: Image.network(
-                                        doctor.imageUrl,
+                                      child: Image.asset(
+                                        (doctor.imageUrl.isNotEmpty &&
+                                                doctor.imageUrl.startsWith('assets/'))
+                                            ? doctor.imageUrl
+                                            : 'assets/images/doctors/dr1.jpg',
                                         fit: BoxFit.cover,
                                         errorBuilder:
                                             (context, error, stackTrace) =>
-                                                const Icon(
-                                          Icons.person_rounded,
-                                          size: 48,
-                                          color: Color(0xFF94A3B8),
+                                                Image.asset(
+                                          'assets/images/doctors/dr1.jpg',
+                                          fit: BoxFit.cover,
                                         ),
                                       ),
                                     ),
