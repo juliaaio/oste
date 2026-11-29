@@ -24,7 +24,7 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
@@ -48,15 +48,11 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
       builder: (context, snapshot) {
         final cleanList = snapshot.data ?? ChatService().conversations;
 
-        // Bagi menjadi 4 kategori berdasarkan consultationStatus dari Firestore
-        // All: seluruh percakapan pasien
-        // Unread: chat yang statusnya 'unread' di Firestore (pasien kirim, belum dibalas dokter)
-        // Active: chat yang statusnya 'active' di Firestore (dokter sudah buka & balas)
-        // Completed: chat yang statusnya 'completed' di Firestore (konsultasi diselesaikan)
+        // Bagi menjadi 3 kategori berdasarkan consultationStatus dari Firestore
+        // All: seluruh percakapan pasien yang pernah dibuat
+        // Active: chat yang statusnya 'active' di Firestore
+        // Completed: chat yang statusnya 'completed' di Firestore
         final allList = cleanList;
-        final unreadList = cleanList
-            .where((c) => c.consultationStatus == 'unread')
-            .toList();
         final activeList = cleanList
             .where((c) => c.consultationStatus == 'active')
             .toList();
@@ -160,11 +156,9 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
                 tabs: [
                   _buildTabItem('All', allList.length, _tabController.index == 0),
                   _buildTabItem(
-                      'Unread', unreadList.length, _tabController.index == 1),
-                  _buildTabItem(
-                      'Active', activeList.length, _tabController.index == 2),
+                      'Active', activeList.length, _tabController.index == 1),
                   _buildTabItem('Completed', completedList.length,
-                      _tabController.index == 3),
+                      _tabController.index == 2),
                 ],
               ),
 
@@ -177,7 +171,6 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
                   physics: const BouncingScrollPhysics(),
                   children: [
                     _buildCategoryList(allList, 'all'),
-                    _buildCategoryList(unreadList, 'unread'),
                     _buildCategoryList(activeList, 'active'),
                     _buildCategoryList(completedList, 'completed'),
                   ],
@@ -298,17 +291,6 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
     String subtitle;
 
     switch (categoryType) {
-      case 'unread':
-        icon = isSearching
-            ? Icons.search_off_rounded
-            : Icons.mark_chat_unread_outlined;
-        title = isSearching
-            ? 'Pesan belum dibaca tidak ditemukan'
-            : 'Tidak ada pesan baru';
-        subtitle = isSearching
-            ? 'Coba gunakan kata kunci pencarian yang lain'
-            : 'Semua pesan baru dari pasien sudah Anda buka';
-        break;
       case 'active':
         icon = isSearching
             ? Icons.search_off_rounded
@@ -318,7 +300,7 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
             : 'Tidak ada konsultasi aktif';
         subtitle = isSearching
             ? 'Coba gunakan kata kunci pencarian yang lain'
-            : 'Buka pesan dari tab Unread untuk memulai sesi konsultasi';
+            : 'Balas pesan dari tab All untuk memulai sesi konsultasi';
         break;
       case 'completed':
         icon = isSearching
@@ -436,22 +418,15 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          // Sorot latar kuning butter tipis untuk percakapan yang belum dibaca
-          color: item.unreadCount > 0
-              ? const Color(0xFFFFFBEB)
-              : Colors.white,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: item.unreadCount > 0
-                ? const Color(0xFFFDE68A)
-                : const Color(0xFFF1F5F9),
-            width: item.unreadCount > 0 ? 1.5 : 1.2,
+            color: const Color(0xFFF1F5F9),
+            width: 1.2,
           ),
           boxShadow: [
             BoxShadow(
-              color: item.unreadCount > 0
-                  ? const Color(0xFFF7C948).withValues(alpha: 0.12)
-                  : Colors.black.withValues(alpha: 0.025),
+              color: Colors.black.withValues(alpha: 0.025),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -566,15 +541,11 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
                     item.latestMessage,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 12,
                       height: 1.35,
-                      color: item.unreadCount > 0
-                          ? const Color(0xFF334155)
-                          : DoctorThemeColors.textMuted,
-                      fontWeight: item.unreadCount > 0
-                          ? FontWeight.w600
-                          : FontWeight.w400,
+                      color: DoctorThemeColors.textMuted,
+                      fontWeight: FontWeight.w400,
                     ),
                   ),
                 ],
@@ -583,45 +554,20 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
 
             const SizedBox(width: 10),
 
-            // ── Waktu & Badge Pesan Belum Dibaca ────────────────────────
+            // ── Waktu Pesan Terakhir ──────────────────────────────────────
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   item.latestTimestamp,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 11,
-                    fontWeight: item.unreadCount > 0
-                        ? FontWeight.w700
-                        : FontWeight.w500,
-                    color: item.unreadCount > 0
-                        ? const Color(0xFF475569)
-                        : const Color(0xFF94A3B8),
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF94A3B8),
                   ),
                 ),
-                const SizedBox(height: 6),
-                if (item.unreadCount > 0)
-                  Container(
-                    width: 20,
-                    height: 20,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF59E0B),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        '${item.unreadCount}',
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  const SizedBox(height: 20),
+                const SizedBox(height: 20),
               ],
             ),
           ],

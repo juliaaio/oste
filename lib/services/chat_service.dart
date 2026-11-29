@@ -27,7 +27,7 @@ class ConversationSummary {
   final String lastSenderId;
   final DateTime? updatedAt;
   final bool isAdminChat;
-  final String consultationStatus; // 'unread' | 'active' | 'completed'
+  final String consultationStatus; // 'pending' | 'active' | 'completed'
   final String sessionId;
   final String status; // 'active' | 'closed'
   final DateTime? startedAt;
@@ -52,7 +52,7 @@ class ConversationSummary {
     this.lastSenderId = '',
     this.updatedAt,
     this.isAdminChat = false,
-    this.consultationStatus = 'unread',
+    this.consultationStatus = 'pending',
     this.sessionId = '',
     this.status = 'active',
     this.startedAt,

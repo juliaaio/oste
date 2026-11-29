@@ -155,46 +155,39 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
       ),
       child: SafeArea(
         top: false,
-        child: AnimatedBuilder(
-          animation: ChatService(),
-          builder: (context, _) {
-            final totalUnread = ChatService().totalUnreadCount;
-            return Container(
-              height: 64,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildNavItem(
-                    index: 0,
-                    icon: Icons.home_rounded,
-                    activeIcon: Icons.home_rounded,
-                    label: 'Beranda',
-                  ),
-                  _buildNavItem(
-                    index: 1,
-                    icon: Icons.calendar_today_outlined,
-                    activeIcon: Icons.calendar_today_rounded,
-                    label: 'Riwayat',
-                  ),
-                  _buildNavItem(
-                    index: 2,
-                    icon: Icons.chat_bubble_outline_rounded,
-                    activeIcon: Icons.chat_bubble_rounded,
-                    label: 'Chat Pasien',
-                    usePillStyle: true,
-                    badgeCount: totalUnread,
-                  ),
-                  _buildNavItem(
-                    index: 3,
-                    icon: Icons.person_outline_rounded,
-                    activeIcon: Icons.person_rounded,
-                    label: 'Profil',
-                  ),
-                ],
+        child: Container(
+          height: 64,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildNavItem(
+                index: 0,
+                icon: Icons.home_rounded,
+                activeIcon: Icons.home_rounded,
+                label: 'Beranda',
               ),
-            );
-          },
+              _buildNavItem(
+                index: 1,
+                icon: Icons.calendar_today_outlined,
+                activeIcon: Icons.calendar_today_rounded,
+                label: 'Riwayat',
+              ),
+              _buildNavItem(
+                index: 2,
+                icon: Icons.chat_bubble_outline_rounded,
+                activeIcon: Icons.chat_bubble_rounded,
+                label: 'Chat Pasien',
+                usePillStyle: true,
+              ),
+              _buildNavItem(
+                index: 3,
+                icon: Icons.person_outline_rounded,
+                activeIcon: Icons.person_rounded,
+                label: 'Profil',
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -207,44 +200,8 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
     required IconData activeIcon,
     required String label,
     bool usePillStyle = false,
-    int badgeCount = 0,
   }) {
     final isSelected = _currentIndex == index;
-
-    // Widget ikon dengan badge notifikasi
-    Widget iconWithBadge(IconData iconData, Color iconColor) {
-      return Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Icon(iconData, color: iconColor, size: 22),
-          if (badgeCount > 0)
-            Positioned(
-              top: -4,
-              right: -6,
-              child: Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEF4444), // Merah vivid
-                  shape: badgeCount > 9 ? BoxShape.rectangle : BoxShape.circle,
-                  borderRadius: badgeCount > 9 ? BorderRadius.circular(8) : null,
-                  border: Border.all(color: Colors.white, width: 1.5),
-                ),
-                constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                child: Center(
-                  child: Text(
-                    badgeCount > 99 ? '99+' : '$badgeCount',
-                    style: const TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      );
-    }
 
     if (usePillStyle && isSelected) {
       return GestureDetector(
@@ -260,7 +217,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              iconWithBadge(activeIcon, DoctorThemeColors.orange),
+              Icon(activeIcon, color: DoctorThemeColors.orange, size: 22),
               const SizedBox(height: 3),
               Text(
                 label,
@@ -284,9 +241,12 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            iconWithBadge(
+            Icon(
               isSelected ? activeIcon : icon,
-              isSelected ? DoctorThemeColors.orange : DoctorThemeColors.textLight,
+              color: isSelected
+                  ? DoctorThemeColors.orange
+                  : DoctorThemeColors.textLight,
+              size: 22,
             ),
             const SizedBox(height: 3),
             Text(
