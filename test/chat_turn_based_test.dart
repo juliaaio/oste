@@ -59,7 +59,7 @@ void main() {
       );
     });
 
-    test('Latest message from doctor: patientCanSend = true, doctorCanSend = false', () {
+    test('After doctor replies once: both patient and doctor can send unlimited messages', () {
       const msgs = [
         ChatMessage(
           id: 'm1',
@@ -82,7 +82,33 @@ void main() {
       );
       expect(
         ChatService.canSendMessage(messages: msgs, isDoctorPOV: true),
-        isFalse,
+        isTrue,
+      );
+
+      // Even if patient sends multiple consecutive messages after doctor replied, both remain unlocked
+      final msgsWithPatientFollowUp = [
+        ...msgs,
+        const ChatMessage(
+          id: 'm3',
+          text: 'Three days ago.',
+          time: '09:03',
+          isFromDoctor: false,
+          senderRole: 'patient',
+        ),
+      ];
+      expect(
+        ChatService.canSendMessage(
+          messages: msgsWithPatientFollowUp,
+          isDoctorPOV: false,
+        ),
+        isTrue,
+      );
+      expect(
+        ChatService.canSendMessage(
+          messages: msgsWithPatientFollowUp,
+          isDoctorPOV: true,
+        ),
+        isTrue,
       );
     });
   });
@@ -103,7 +129,7 @@ void main() {
     });
 
     testWidgets(
-        'Patient sends message -> input locks immediately -> doctor replies -> input unlocks automatically',
+        'Patient sends first message -> input locks -> doctor replies -> patient can send multiple consecutive messages',
         (tester) async {
       UserService().setCurrentUserForTesting(mockPatient);
 
@@ -167,7 +193,7 @@ void main() {
       expect(textField.showCursor, isTrue);
       expect(find.text('Type your message...'), findsOneWidget);
 
-      // 4. Patient sends second message -> locks again
+      // 4. Patient sends second and third consecutive messages -> input stays enabled
       await tester.enterText(find.byType(TextField), 'Three days ago.');
       await tester.tap(find.byIcon(Icons.send_rounded));
       await tester.pump();
@@ -175,11 +201,20 @@ void main() {
 
       expect(find.text('Three days ago.'), findsOneWidget);
       textField = tester.widget<TextField>(find.byType(TextField));
-      expect(textField.enabled, isFalse);
-      expect(find.text("Waiting for doctor's reply..."), findsOneWidget);
+      expect(textField.enabled, isTrue);
+      expect(find.text('Type your message...'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'Also swollen in the morning.');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text('Also swollen in the morning.'), findsOneWidget);
+      textField = tester.widget<TextField>(find.byType(TextField));
+      expect(textField.enabled, isTrue);
     });
 
-    testWidgets('Doctor POV starts disabled when empty, enables after patient sends, disables after doctor replies',
+    testWidgets('Doctor POV starts disabled when empty, enables after patient sends, stays enabled after doctor replies',
         (tester) async {
       UserService().setCurrentUserForTesting(
         const UserModel(
@@ -225,7 +260,7 @@ void main() {
       textField = tester.widget<TextField>(find.byType(TextField));
       expect(textField.enabled, isTrue);
 
-      // Doctor replies -> doctor disabled again until patient replies
+      // Doctor replies -> doctor stays enabled and can send consecutive messages
       await tester.enterText(find.byType(TextField), 'Sejak kapan sakitnya?');
       await tester.tap(find.byIcon(Icons.send_rounded));
       await tester.pump();
@@ -233,7 +268,7 @@ void main() {
 
       expect(find.text('Sejak kapan sakitnya?'), findsOneWidget);
       textField = tester.widget<TextField>(find.byType(TextField));
-      expect(textField.enabled, isFalse);
+      expect(textField.enabled, isTrue);
     });
   });
 }

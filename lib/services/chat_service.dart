@@ -733,13 +733,14 @@ class ChatService extends ChangeNotifier {
     return List.unmodifiable(_localMessages[chatId] ?? []);
   }
 
-  /// Menentukan izin kirim pesan (turn-based) berdasarkan pesan terakhir percakapan.
+  /// Menentukan izin kirim pesan pada sesi konsultasi:
   /// - Jika status chat `closed` (isClosed == true): kedua pihak tidak dapat mengirim pesan.
   /// - Jika [activeSessionId] diisi dan ada pesan yang memiliki sessionId:
   ///   hanya memeriksa pesan dalam sesi aktif tersebut (backward compatible dengan pesan lama tanpa sessionId).
-  /// - Jika belum ada pesan pada sesi aktif: patientCanSend = true, doctorCanSend = false.
-  /// - Jika pesan terakhir dari pasien: patientCanSend = false, doctorCanSend = true.
-  /// - Jika pesan terakhir dari dokter: patientCanSend = true, doctorCanSend = false.
+  /// - Ketika sesi baru dimulai (belum ada pesan): patientCanSend = true, doctorCanSend = false.
+  /// - Setelah pasien mengirim pesan pertama dan dokter belum membalas: patientCanSend = false, doctorCanSend = true.
+  /// - Setelah dokter mengirim balasan pertama (minimal 1 pesan dokter pada sesi):
+  ///   pembatasan dihapus dan baik dokter maupun pasien dapat mengirim pesan tanpa harus bergantian.
   static bool canSendMessage({
     required List<ChatMessage> messages,
     required bool isDoctorPOV,
@@ -758,13 +759,17 @@ class ChatService extends ChangeNotifier {
       }
     }
 
+    final hasDoctorReplied = relevantMessages.any(
+      (m) => m.senderRole.toLowerCase() == 'doctor' || m.isFromDoctor,
+    );
+    if (hasDoctorReplied) {
+      return true;
+    }
+
     if (relevantMessages.isEmpty) {
       return !isDoctorPOV;
     }
-    final latest = relevantMessages.last;
-    final isLatestFromDoctor =
-        latest.senderRole.toLowerCase() == 'doctor' || latest.isFromDoctor;
-    return isDoctorPOV ? !isLatestFromDoctor : isLatestFromDoctor;
+    return isDoctorPOV;
   }
 
   /// Stream daftar percakapan milik pasien langsung dari Firestore berdasarkan UID pasien
