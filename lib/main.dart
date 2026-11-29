@@ -124,10 +124,74 @@ class _AuthGate extends StatelessWidget {
 
               // Masih memuat data profil dari Firestore
               if (currentUser == null) {
-                return const Scaffold(
-                  body: Center(
-                    child: CircularProgressIndicator(
-                      color: Color(0xFFF7C948),
+                if (UserService().isLoadingUser) {
+                  return const Scaffold(
+                    body: Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xFFF7C948),
+                      ),
+                    ),
+                  );
+                }
+
+                // Dokumen profil belum ditemukan / gagal dimuat
+                return Scaffold(
+                  backgroundColor: const Color(0xFFFFF9E8),
+                  body: SafeArea(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 28),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.account_circle_outlined,
+                              size: 64,
+                              color: Color(0xFFF59E0B),
+                            ),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'Profil Belum Ditemukan',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF2D3748),
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Akun (${user.email ?? user.uid}) sedang aktif, namun data profil Firestore belum siap.',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF718096),
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFF7C948),
+                                foregroundColor: const Color(0xFF2D3748),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(24),
+                                ),
+                              ),
+                              onPressed: () => UserService().refreshUser(),
+                              child: const Text('Muat Ulang Profil'),
+                            ),
+                            const SizedBox(height: 10),
+                            TextButton(
+                              onPressed: () => FirebaseAuth.instance.signOut(),
+                              child: const Text(
+                                'Keluar dari Akun',
+                                style: TextStyle(color: Color(0xFFE11D48)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 );

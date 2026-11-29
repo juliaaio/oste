@@ -76,6 +76,9 @@ class UserService extends ChangeNotifier {
   /// Apakah ada user yang sedang login.
   bool get isLoggedIn => _currentUser != null;
 
+  /// Apakah sedang dalam proses memuat profil pengguna dari Firestore
+  bool get isLoadingUser => _activeLoadFuture != null;
+
   /// Menyetel _currentUser untuk keperluan testing tanpa jaringan/Firebase.
   @visibleForTesting
   void setCurrentUserForTesting(UserModel? user) {
@@ -176,6 +179,9 @@ class UserService extends ChangeNotifier {
         }
       }
 
+      bool adminCheckCompleted = false;
+      bool userCheckCompletedFromServer = false;
+
       // 1. Prioritas 1: Periksa koleksi 'admins/{uid}'
       try {
         debugPrint('[AUTH-TRACE] Memeriksa dokumen di koleksi "$_kAdminsCollection/$uid" ...');
@@ -183,6 +189,7 @@ class UserService extends ChangeNotifier {
             .collection(_kAdminsCollection)
             .doc(uid)
             .get();
+        adminCheckCompleted = !adminDoc.metadata.isFromCache || adminDoc.exists;
 
         debugPrint('[AUTH-TRACE] Hasil $_kAdminsCollection/$uid: exists=${adminDoc.exists}');
         if (adminDoc.exists && adminDoc.data() != null) {
@@ -229,6 +236,7 @@ class UserService extends ChangeNotifier {
                 .collection(_kAdminsCollection)
                 .doc(uid)
                 .get();
+            adminCheckCompleted = !retryDoc.metadata.isFromCache || retryDoc.exists;
             if (retryDoc.exists && retryDoc.data() != null) {
               final adminData = retryDoc.data()!;
               final roleVal = adminData['role']?.toString().toLowerCase().trim() ?? '';
@@ -273,8 +281,9 @@ class UserService extends ChangeNotifier {
             .collection(_kUsersCollection)
             .doc(uid)
             .get();
+        userCheckCompletedFromServer = !userDoc.metadata.isFromCache;
 
-        debugPrint('[AUTH-TRACE] Hasil users/$uid: exists=${userDoc.exists}');
+        debugPrint('[AUTH-TRACE] Hasil users/$uid: exists=${userDoc.exists} (fromCache=${userDoc.metadata.isFromCache})');
         if (userDoc.exists && userDoc.data() != null) {
           final rawData = userDoc.data()!;
           final loadedUser = UserModel.fromFirestore(userDoc);
@@ -346,8 +355,50 @@ class UserService extends ChangeNotifier {
         debugPrint('[AUTH-TRACE] Error memeriksa users/$uid: $e');
       }
 
-      // Role tidak ditemukan pada admins maupun users
+      // Dokumen tidak ditemukan di admins maupun users
       debugPrint('[AUTH-TRACE] ⚠️ Dokumen tidak ditemukan di admins maupun users untuk UID: $uid');
+
+      // Jika akun terautentikasi resmi di Firebase Auth namun dokumen Firestore belum ada
+      // (terkonfirmasi langsung dari server Firestore, bukan karena offline/error jaringan),
+      // buatkan dokumen profil default di koleksi 'users' dengan role 'patient'
+      // agar akun tidak macet / stuck di loading.
+      if (fbUser != null &&
+          fbUser.uid == uid &&
+          adminCheckCompleted &&
+          userCheckCompletedFromServer) {
+        debugPrint('[AUTH-TRACE] Otomatis membuat dokumen profil pasien default untuk UID: $uid ...');
+        try {
+          final defaultName = (fbUser.displayName != null && fbUser.displayName!.trim().isNotEmpty)
+              ? fbUser.displayName!.trim()
+              : (fbUser.email != null && fbUser.email!.isNotEmpty
+                  ? fbUser.email!.split('@').first
+                  : 'Pengguna OsteoCare');
+
+          final defaultUser = UserModel(
+            uid: uid,
+            name: defaultName,
+            email: fbUser.email ?? '',
+            phone: fbUser.phoneNumber ?? '',
+            role: 'patient',
+          );
+
+          await FirebaseFirestore.instance
+              .collection(_kUsersCollection)
+              .doc(uid)
+              .set({
+            ...defaultUser.toFirestore(),
+            'created_at': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+
+          _currentUser = defaultUser;
+          debugPrint('[AUTH-TRACE] Berhasil membuat profil pasien default untuk UID: $uid');
+          notifyListeners();
+          return _currentUser;
+        } catch (autoCreateErr) {
+          debugPrint('[AUTH-TRACE] Gagal auto-create profil default di Firestore: $autoCreateErr');
+        }
+      }
+
       _currentUser = null;
       notifyListeners();
       return null;
@@ -418,6 +469,7 @@ class UserService extends ChangeNotifier {
 
       return null; // sukses
     } on FirebaseAuthException catch (e) {
+      debugPrint('[AUTH-TRACE] Gagal register Firebase Auth (${e.code}): ${e.message}');
       return _friendlyAuthError(e);
     } catch (e) {
       return 'Terjadi kesalahan tidak terduga. Silakan coba lagi.';
@@ -436,6 +488,8 @@ class UserService extends ChangeNotifier {
     required String password,
   }) async {
     try {
+      debugPrint("EMAIL: '${email.trim()}'");
+  debugPrint("PASSWORD: '$password'");
       final credential =
           await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: email.trim(),
@@ -465,6 +519,7 @@ class UserService extends ChangeNotifier {
 
       return null; // sukses
     } on FirebaseAuthException catch (e) {
+      debugPrint('[AUTH-TRACE] Gagal login Firebase Auth (${e.code}): ${e.message}');
       return _friendlyAuthError(e);
     } catch (e) {
       return 'Terjadi kesalahan saat masuk: $e';

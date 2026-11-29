@@ -10,7 +10,8 @@ plugins {
 android {
     namespace = "com.oste.oste"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // Pin ke NDK 27 stabil — NDK 28 punya bug llvm-strip di Windows
+    ndkVersion = "27.0.12077973"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -37,6 +38,17 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+        }
+        debug {
+            // Nonaktifkan strip debug symbols untuk debug build
+            // (workaround tambahan jika llvm-strip masih bermasalah)
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Tidak strip JNI libs saat packaging debug build
+            useLegacyPackaging = false
         }
     }
 }
