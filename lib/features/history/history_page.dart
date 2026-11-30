@@ -68,6 +68,7 @@ class _HistoryPageState extends State<HistoryPage> {
 
     Stream<QuerySnapshot<Map<String, dynamic>>> screeningStream = const Stream.empty();
     Stream<QuerySnapshot<Map<String, dynamic>>> consultationStream = const Stream.empty();
+    Stream<QuerySnapshot<Map<String, dynamic>>> sharedConsultationStream = const Stream.empty();
     if (uid.isNotEmpty) {
       try {
         screeningStream = FirebaseFirestore.instance
@@ -83,6 +84,12 @@ class _HistoryPageState extends State<HistoryPage> {
             .collection('riwayat_konsultasi')
             .snapshots();
       } catch (_) {}
+      try {
+        sharedConsultationStream = FirebaseFirestore.instance
+            .collection('consultations')
+            .where('patientId', isEqualTo: uid)
+            .snapshots();
+      } catch (_) {}
     }
 
     return Scaffold(
@@ -94,6 +101,9 @@ class _HistoryPageState extends State<HistoryPage> {
             return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: consultationStream,
               builder: (context, consultationSnapshot) {
+                return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: sharedConsultationStream,
+                  builder: (context, sharedSnapshot) {
                 return AnimatedBuilder(
                   animation: historyService,
                   builder: (context, _) {
@@ -113,24 +123,32 @@ class _HistoryPageState extends State<HistoryPage> {
                       screeningList = historyService.screeningHistories;
                     }
 
-                    // Ambil data riwayat konsultasi murni dari Firestore secara realtime
-                    List<ConsultationHistory> consultationList = [];
+                    // Ambil data riwayat konsultasi dari sumber data tunggal 'consultations' (+ legacy 'riwayat_konsultasi')
+                    final Map<String, ConsultationHistory> byId = {};
                     if (consultationSnapshot.hasData &&
                         consultationSnapshot.data!.docs.isNotEmpty) {
-                      consultationList = consultationSnapshot.data!.docs.map((doc) {
-                        return ConsultationHistory.fromFirestore(doc);
-                      }).toList();
-
-                      // Urutkan riwayat konsultasi dari yang terbaru ke terlama
-                      consultationList.sort((a, b) {
-                        final aTime = a.completedAt ?? a.createdAt;
-                        final bTime = b.completedAt ?? b.createdAt;
-                        if (aTime != null && bTime != null) {
-                          return bTime.compareTo(aTime);
-                        }
-                        return b.id.compareTo(a.id);
-                      });
+                      for (final doc in consultationSnapshot.data!.docs) {
+                        final item = ConsultationHistory.fromFirestore(doc);
+                        byId[item.id] = item;
+                      }
                     }
+                    if (sharedSnapshot.hasData &&
+                        sharedSnapshot.data!.docs.isNotEmpty) {
+                      for (final doc in sharedSnapshot.data!.docs) {
+                        final item = ConsultationHistory.fromFirestore(doc);
+                        byId[item.id] = item;
+                      }
+                    }
+                    final List<ConsultationHistory> consultationList =
+                        byId.values.toList()
+                          ..sort((a, b) {
+                            final aTime = a.completedAt ?? a.createdAt;
+                            final bTime = b.completedAt ?? b.createdAt;
+                            if (aTime != null && bTime != null) {
+                              return bTime.compareTo(aTime);
+                            }
+                            return b.id.compareTo(a.id);
+                          });
 
                     final latestScreening = screeningList.isNotEmpty
                         ? screeningList.first
@@ -199,6 +217,8 @@ class _HistoryPageState extends State<HistoryPage> {
                         ),
                       ],
                     );
+                  },
+                );
                   },
                 );
               },

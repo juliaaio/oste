@@ -130,10 +130,19 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
     Stream<QuerySnapshot<Map<String, dynamic>>>? consultationStream;
     try {
       consultationStream = FirebaseFirestore.instance
-          .collectionGroup('riwayat_konsultasi')
+          .collection('consultations')
           .snapshots();
     } catch (_) {
       consultationStream = null;
+    }
+
+    Stream<QuerySnapshot<Map<String, dynamic>>>? legacyConsultationStream;
+    try {
+      legacyConsultationStream = FirebaseFirestore.instance
+          .collectionGroup('riwayat_konsultasi')
+          .snapshots();
+    } catch (_) {
+      legacyConsultationStream = null;
     }
 
     return SafeArea(
@@ -143,6 +152,9 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: consultationStream,
             builder: (context, consultationSnapshot) {
+              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: legacyConsultationStream,
+                builder: (context, legacySnapshot) {
               return AnimatedBuilder(
                 animation: Listenable.merge([historyService, chatService]),
                 builder: (context, _) {
@@ -190,23 +202,44 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                     }
                   }
 
-                  // Riwayat konsultasi murni dari Firestore collectionGroup('riwayat_konsultasi')
-                  final List<ConsultationHistory> consultations = [];
+                  // Riwayat konsultasi dari sumber data tunggal 'consultations' (+ fallback legacy 'riwayat_konsultasi')
+                  final currentUser = UserService().currentUser;
+                  final currentDoctorUid = currentUser?.uid ?? '';
+                  final linkedDoctorId = currentUser?.linkedDoctorId ?? '';
+                  final Map<String, ConsultationHistory> byId = {};
+
+                  if (legacySnapshot.hasData &&
+                      legacySnapshot.data!.docs.isNotEmpty) {
+                    for (final doc in legacySnapshot.data!.docs) {
+                      final item = ConsultationHistory.fromFirestore(doc);
+                      byId[item.id] = item;
+                    }
+                  }
                   if (consultationSnapshot.hasData &&
                       consultationSnapshot.data!.docs.isNotEmpty) {
-                    consultations.addAll(consultationSnapshot.data!.docs.map((doc) {
-                      return ConsultationHistory.fromFirestore(doc);
-                    }));
-
-                    consultations.sort((a, b) {
-                      final aTime = a.completedAt ?? a.createdAt;
-                      final bTime = b.completedAt ?? b.createdAt;
-                      if (aTime != null && bTime != null) {
-                        return bTime.compareTo(aTime);
-                      }
-                      return b.id.compareTo(a.id);
-                    });
+                    for (final doc in consultationSnapshot.data!.docs) {
+                      final item = ConsultationHistory.fromFirestore(doc);
+                      byId[item.id] = item;
+                    }
                   }
+
+                  final List<ConsultationHistory> consultations = byId.values
+                      .where((item) {
+                        if (currentDoctorUid.isEmpty) return true;
+                        return item.doctorId == currentDoctorUid ||
+                            (linkedDoctorId.isNotEmpty &&
+                                item.doctorId == linkedDoctorId);
+                      })
+                      .toList();
+
+                  consultations.sort((a, b) {
+                    final aTime = a.completedAt ?? a.createdAt;
+                    final bTime = b.completedAt ?? b.createdAt;
+                    if (aTime != null && bTime != null) {
+                      return bTime.compareTo(aTime);
+                    }
+                    return b.id.compareTo(a.id);
+                  });
 
                   final query = _searchQuery.trim().toLowerCase();
                   final filteredScreenings = query.isEmpty
@@ -366,6 +399,8 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                       ),
                     ],
                   );
+                },
+              );
                 },
               );
             },
@@ -740,6 +775,15 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
       itemBuilder: (context, index) {
         final c = consultations[index];
         final patientName = _resolvePatientNameForConsultation(c);
+        final displayPatientName =
+            patientName.isNotEmpty ? patientName : 'Pasien';
+        final patientInitial = displayPatientName[0].toUpperCase();
+        final patientPhoto = c is ConsultationHistory ? c.patientPhoto : '';
+        final assessmentText = (c is ConsultationHistory &&
+                c.soap != null &&
+                c.soap!.assessment.isNotEmpty)
+            ? c.soap!.assessment
+            : c.diagnosis.toString();
 
         return Material(
           color: Colors.transparent,
@@ -752,6 +796,7 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                     consultation: c is ConsultationHistory ? c : null,
                     doctor: c.doctor,
                     messages: c.messages,
+                    isDoctorPOV: true,
                   ),
                 ),
               );
@@ -777,52 +822,106 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (patientName.isNotEmpty) ...[
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.person_outline_rounded,
-                          size: 14,
-                          color: Color(0xFF64748B),
-                        ),
-                        const SizedBox(width: 5),
-                        const Text(
-                          'Nama Pasien: ',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: DoctorThemeColors.textMuted,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            patientName,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: DoctorThemeColors.textDark,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                  ],
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
+                      // Foto pasien (atau inisial bila foto belum tersedia)
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0xFFFEF3C7),
+                          border: Border.all(
+                            color: const Color(0xFFFDE68A),
+                            width: 1,
+                          ),
+                        ),
+                        child: ClipOval(
+                          child: patientPhoto.isNotEmpty
+                              ? Image.network(
+                                  patientPhoto,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Center(
+                                    child: Text(
+                                      patientInitial,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFFB45309),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : Center(
+                                  child: Text(
+                                    patientInitial,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFFB45309),
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
-                          c.diagnosis,
-                          style: const TextStyle(
-                            fontSize: 14.5,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              displayPatientName,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: DoctorThemeColors.textDark,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                const Icon(Icons.calendar_today_outlined,
+                                    size: 12, color: Color(0xFF94A3B8)),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    c.time.toString().isNotEmpty
+                                        ? '${c.date} · ${c.time}'
+                                        : c.date.toString(),
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: Color(0xFF94A3B8),
+                                      fontWeight: FontWeight.w400,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFECFDF5),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'Completed',
+                          style: TextStyle(
+                            fontSize: 10.5,
                             fontWeight: FontWeight.w700,
-                            color: DoctorThemeColors.textDark,
+                            color: Color(0xFF10B981),
                           ),
                         ),
                       ),
+                      const SizedBox(width: 4),
                       const Icon(
                         Icons.chevron_right_rounded,
                         color: Color(0xFF94A3B8),
@@ -830,32 +929,15 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      const Icon(Icons.calendar_today_outlined,
-                          size: 13, color: Color(0xFF94A3B8)),
-                      const SizedBox(width: 4),
-                      Text(
-                        c.time.toString().isNotEmpty
-                            ? '${c.date} · ${c.time}'
-                            : c.date.toString(),
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: Color(0xFF94A3B8),
-                          fontWeight: FontWeight.w400,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Text(
-                    c.summary,
+                    assessmentText,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 12.5,
                       height: 1.4,
+                      fontWeight: FontWeight.w500,
                       color: DoctorThemeColors.textMuted,
                     ),
                   ),

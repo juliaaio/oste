@@ -1259,8 +1259,12 @@ class ChatService extends ChangeNotifier {
   }
 
   /// Menyelesaikan konsultasi: mengubah status percakapan menjadi 'completed' dan status sesi menjadi 'closed'.
-  /// Dipanggil ketika dokter menekan tombol "Selesaikan Konsultasi".
-  Future<void> completeConsultation(String chatId) async {
+  /// Dipanggil ketika dokter menekan tombol "Simpan Ringkasan Konsultasi" pada Form SOAP.
+  Future<void> completeConsultation(
+    String chatId, {
+    SoapNote? soap,
+    String? patientPhoto,
+  }) async {
     final now = DateTime.now();
     ConversationSummary? conv;
     final idx = _conversations.indexWhere((c) => c.chatId == chatId);
@@ -1287,6 +1291,7 @@ class ChatService extends ChangeNotifier {
 
     String patientId = conv?.patientId ?? '';
     String patientName = conv?.patientName ?? '';
+    String resolvedPatientPhoto = patientPhoto ?? '';
     String doctorId = conv?.doctorId ?? '';
     String doctorName = conv?.doctorName ?? '';
     String doctorPhoto = conv?.doctorImageUrl ?? '';
@@ -1302,6 +1307,9 @@ class ChatService extends ChangeNotifier {
         final data = chatDoc.data()!;
         if (patientId.isEmpty) patientId = data['patientId']?.toString() ?? '';
         if (patientName.isEmpty) patientName = data['patientName']?.toString() ?? '';
+        if (resolvedPatientPhoto.isEmpty) {
+          resolvedPatientPhoto = data['patientPhoto']?.toString() ?? '';
+        }
         if (doctorId.isEmpty) doctorId = data['doctorId']?.toString() ?? '';
         if (doctorName.isEmpty) doctorName = data['doctorName']?.toString() ?? '';
         if (doctorPhoto.isEmpty) {
@@ -1322,6 +1330,21 @@ class ChatService extends ChangeNotifier {
       sessionId = generateSessionId();
     }
 
+    // Lengkapi foto pasien dari profil users/{patientId} bila belum tersedia
+    if (resolvedPatientPhoto.isEmpty && patientId.isNotEmpty) {
+      try {
+        final userDoc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(patientId)
+            .get();
+        if (userDoc.exists && userDoc.data() != null) {
+          final ud = userDoc.data()!;
+          resolvedPatientPhoto =
+              (ud['photoUrl'] ?? ud['imageUrl'] ?? ud['avatarUrl'])?.toString() ?? '';
+        }
+      } catch (_) {}
+    }
+
     final docMatch = DoctorRepository().getDoctorById(doctorId);
     if (docMatch != null) {
       if (doctorId.isEmpty) doctorId = docMatch.uid;
@@ -1335,6 +1358,10 @@ class ChatService extends ChangeNotifier {
         ? allMsgs.where((m) => m.sessionId == sessionId).toList()
         : allMsgs;
     final messageCount = sessionMsgs.length;
+    final effectiveStartedAt = startedAt ??
+        (sessionMsgs.isNotEmpty
+            ? resolveMessageDateTime(sessionMsgs.first)
+            : now);
     const months = [
       'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
       'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
@@ -1343,10 +1370,12 @@ class ChatService extends ChangeNotifier {
     final timeStr =
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} WIB';
 
-    final consultationId = 'consult_${chatId}_${now.millisecondsSinceEpoch}';
+    // Gunakan sessionId sebagai consultationId tunggal agar dokter dan pasien merujuk ke 1 sumber data yang sama
+    final consultationId = sessionId;
 
     final historyItem = ConsultationHistory(
       id: consultationId,
+      sessionId: sessionId,
       chatId: chatId,
       doctorId: doctorId,
       doctorName: doctorName,
@@ -1356,21 +1385,33 @@ class ChatService extends ChangeNotifier {
       doctorHospital: docMatch?.hospital ?? '',
       patientId: patientId,
       patientName: patientName,
+      patientPhoto: resolvedPatientPhoto,
       date: dateStr,
       time: timeStr,
-      summary: lastMsg.isNotEmpty
-          ? lastMsg
-          : 'Sesi konsultasi medis telah diselesaikan.',
-      diagnosis: 'Konsultasi Selesai',
-      doctorNotes: 'Konsultasi selesai dengan ${patientName.isNotEmpty ? patientName : 'pasien'}.',
-      doctorRecommendation:
-          'Lanjutkan anjuran dokter dan kontrol berkala bila diperlukan.',
+      summary: soap != null && soap.subjective.trim().isNotEmpty
+          ? soap.subjective.trim()
+          : (lastMsg.isNotEmpty
+              ? lastMsg
+              : 'Sesi konsultasi medis telah diselesaikan.'),
+      diagnosis: soap != null && soap.assessment.trim().isNotEmpty
+          ? soap.assessment.trim()
+          : 'Konsultasi Selesai',
+      doctorNotes: soap != null && soap.objective.trim().isNotEmpty
+          ? soap.objective.trim()
+          : 'Konsultasi selesai dengan ${patientName.isNotEmpty ? patientName : 'pasien'}.',
+      doctorRecommendation: soap != null && soap.plan.trim().isNotEmpty
+          ? soap.plan.trim()
+          : 'Lanjutkan anjuran dokter dan kontrol berkala bila diperlukan.',
       nutritionRecommendation:
           'Pertahankan asupan kalsium dan vitamin D seimbang.',
+      followUpAdvice: soap != null && soap.plan.trim().isNotEmpty
+          ? soap.plan.trim()
+          : 'Lakukan kontrol berkala atau evaluasi lanjutan dalam 1-3 bulan ke depan.',
+      soap: soap,
       consultationStatus: 'completed',
       messageCount: messageCount,
       messages: sessionMsgs,
-      createdAt: now,
+      createdAt: effectiveStartedAt,
       completedAt: now,
     );
 
@@ -1382,35 +1423,23 @@ class ChatService extends ChangeNotifier {
       endedAtServerTimestamp: true,
     );
 
-    // 2. Tahap 4: Otomatis buat dokumen ringkasan konsultasi pada koleksi 'consultations' berdasarkan sessionId
+    // 2. Simpan satu sumber data ringkasan SOAP pada koleksi 'consultations/{consultationId}'
     try {
       await FirebaseFirestore.instance
           .collection('consultations')
-          .doc(sessionId)
+          .doc(consultationId)
           .set({
-        'sessionId': sessionId,
-        'chatId': chatId,
-        'doctorId': doctorId,
-        'doctorName': doctorName,
-        'doctorSpecialist': doctorSpecialist,
-        'patientId': patientId,
-        'patientName': patientName,
-        'summary': historyItem.summary,
+        ...historyItem.toFirestore(),
+        'status': 'Completed',
         'lastMessage': lastMsg,
-        'messageCount': messageCount,
-        'status': 'closed',
-        'consultationStatus': 'completed',
-        'startedAt': startedAt != null
-            ? Timestamp.fromDate(startedAt)
-            : FieldValue.serverTimestamp(),
+        'startedAt': Timestamp.fromDate(effectiveStartedAt),
         'endedAt': FieldValue.serverTimestamp(),
-        'createdAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (e) {
-      debugPrint('[ChatService] Warning simpan dokumen consultations/$sessionId: $e');
+      debugPrint('[ChatService] Warning simpan dokumen consultations/$consultationId: $e');
     }
 
-    // 3. Simpan consultation history ke ConsultationHistoryService & Firestore
+    // 3. Sinkronkan ke ConsultationHistoryService & users/{patientId}/riwayat_konsultasi dengan ID yang sama
     try {
       ConsultationHistoryService().addConsultation(historyItem);
       if (patientId.isNotEmpty) {

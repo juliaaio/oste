@@ -27,12 +27,19 @@ class ConsultationHistoryPage extends StatelessWidget {
     }
 
     Stream<QuerySnapshot<Map<String, dynamic>>> stream = const Stream.empty();
+    Stream<QuerySnapshot<Map<String, dynamic>>> sharedStream = const Stream.empty();
     if (uid.isNotEmpty) {
       try {
         stream = FirebaseFirestore.instance
             .collection('users')
             .doc(uid)
             .collection('riwayat_konsultasi')
+            .snapshots();
+      } catch (_) {}
+      try {
+        sharedStream = FirebaseFirestore.instance
+            .collection('consultations')
+            .where('patientId', isEqualTo: uid)
             .snapshots();
       } catch (_) {}
     }
@@ -71,30 +78,43 @@ class ConsultationHistoryPage extends StatelessWidget {
         child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: stream,
           builder: (context, snapshot) {
-            List<ConsultationHistory> histories = [];
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: sharedStream,
+              builder: (context, sharedSnapshot) {
+            final Map<String, ConsultationHistory> byId = {};
 
             if (snapshot.hasData && snapshot.data!.docs.isNotEmpty) {
-              histories = snapshot.data!.docs.map((doc) {
-                return ConsultationHistory.fromFirestore(doc);
-              }).toList();
-
-              // Filter khusus dokter tertentu jika diberikan parameter
-              if (doctor != null) {
-                histories = histories
-                    .where((item) => item.doctorId == doctor!.id)
-                    .toList();
+              for (final doc in snapshot.data!.docs) {
+                final item = ConsultationHistory.fromFirestore(doc);
+                byId[item.id] = item;
               }
-
-              // Urutkan riwayat dari yang terbaru ke terlama
-              histories.sort((a, b) {
-                final aTime = a.completedAt ?? a.createdAt;
-                final bTime = b.completedAt ?? b.createdAt;
-                if (aTime != null && bTime != null) {
-                  return bTime.compareTo(aTime);
-                }
-                return b.id.compareTo(a.id);
-              });
             }
+            if (sharedSnapshot.hasData &&
+                sharedSnapshot.data!.docs.isNotEmpty) {
+              for (final doc in sharedSnapshot.data!.docs) {
+                final item = ConsultationHistory.fromFirestore(doc);
+                byId[item.id] = item;
+              }
+            }
+
+            List<ConsultationHistory> histories = byId.values.toList();
+
+            // Filter khusus dokter tertentu jika diberikan parameter
+            if (doctor != null) {
+              histories = histories
+                  .where((item) => item.doctorId == doctor!.id)
+                  .toList();
+            }
+
+            // Urutkan riwayat dari yang terbaru ke terlama
+            histories.sort((a, b) {
+              final aTime = a.completedAt ?? a.createdAt;
+              final bTime = b.completedAt ?? b.createdAt;
+              if (aTime != null && bTime != null) {
+                return bTime.compareTo(aTime);
+              }
+              return b.id.compareTo(a.id);
+            });
 
             if (histories.isEmpty) {
               return Center(
@@ -167,6 +187,8 @@ class ConsultationHistoryPage extends StatelessWidget {
                     );
                   },
                 );
+              },
+            );
               },
             );
           },

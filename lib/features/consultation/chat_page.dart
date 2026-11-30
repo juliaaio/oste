@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:oste/features/consultation/chat_bubble.dart';
+import 'package:oste/models/consultation_summary_model.dart';
 import 'package:oste/models/doctor_model.dart';
 import 'package:oste/services/chat_service.dart';
 import 'package:oste/services/doctor_presence_service.dart';
@@ -20,6 +21,7 @@ class ChatPage extends StatefulWidget {
   final bool isPatientOnline;
   final String? initialStatus;
   final bool isFromUnreadCategory;
+  final bool isReadOnly;
 
   const ChatPage({
     super.key,
@@ -33,6 +35,7 @@ class ChatPage extends StatefulWidget {
     this.isPatientOnline = true,
     this.initialStatus,
     this.isFromUnreadCategory = false,
+    this.isReadOnly = false,
   });
 
   @override
@@ -476,11 +479,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   ? (!m.isFromDoctor && !m.isRead)
                   : (m.isFromDoctor && !m.isRead),
             );
+            final effectiveIsClosed =
+                widget.isReadOnly || _chatStatus == 'closed';
             final canSend = ChatService.canSendMessage(
               messages: messages,
               isDoctorPOV: widget.isDoctorPOV,
               activeSessionId: _currentSessionId,
-              isClosed: _chatStatus == 'closed',
+              isClosed: effectiveIsClosed,
             );
             if (messages.length != _lastMessageCount) {
               _lastMessageCount = messages.length;
@@ -513,7 +518,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 ),
 
                 // Kolom input pesan dan tombol kirim (Turn-based & Status Closed)
-                if (_chatStatus == 'closed') ...[
+                if (effectiveIsClosed) ...[
                   Container(
                     width: double.infinity,
                     margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -537,8 +542,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                widget.isDoctorPOV
-                                    ? 'Konsultasi telah selesai. Pasien dapat memulai konsultasi baru kapan saja.'
+                                widget.isDoctorPOV || widget.isReadOnly
+                                    ? 'Konsultasi telah selesai'
                                     : 'Konsultasi telah selesai. Terima kasih telah berkonsultasi.',
                                 style: const TextStyle(
                                   fontSize: 12.5,
@@ -549,7 +554,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                             ),
                           ],
                         ),
-                        if (!widget.isDoctorPOV) ...[
+                        if (!widget.isDoctorPOV && !widget.isReadOnly) ...[
                           const SizedBox(height: 10),
                           SizedBox(
                             height: 40,
@@ -863,6 +868,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       ),
       actions: [
         if (widget.isDoctorPOV &&
+            !widget.isReadOnly &&
             _consultationStatus == 'active' &&
             _chatStatus != 'closed')
           Padding(
@@ -892,9 +898,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                       ),
                       SizedBox(width: 4),
                       Text(
-                        'Selesaikan',
+                        'Selesaikan Konsultasi',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF92400E),
                         ),
@@ -914,6 +920,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
         ),
@@ -927,7 +934,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Selesaikan Konsultasi?',
+                'Selesaikan Konsultasi',
                 style: TextStyle(
                   fontSize: 16.5,
                   fontWeight: FontWeight.w700,
@@ -937,12 +944,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             ),
           ],
         ),
-        content: Text(
-          'Konsultasi dengan ${widget.patientName ?? "pasien"} akan ditandai selesai dan dipindahkan ke kategori Completed. Pasien tetap dapat memulai konsultasi baru kapan saja.',
-          style: const TextStyle(
-            fontSize: 13,
-            color: Color(0xFF64748B),
-            height: 1.4,
+        content: const Text(
+          'Apakah konsultasi telah selesai?',
+          style: TextStyle(
+            fontSize: 13.5,
+            color: Color(0xFF475569),
+            height: 1.45,
           ),
         ),
         actions: [
@@ -966,36 +973,259 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               ),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             ),
-            onPressed: () async {
+            onPressed: () {
               Navigator.pop(ctx);
-              await ChatService().completeConsultation(_effectiveChatId);
-              if (mounted) {
-                setState(() {
-                  _consultationStatus = 'completed';
-                  _chatStatus = 'closed';
-                });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: const Text(
-                      'Konsultasi telah berhasil diselesaikan.',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    backgroundColor: const Color(0xFF1E293B),
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                );
-              }
+              _showSoapFormBottomSheet();
             },
             child: const Text(
-              'Ya, Selesaikan',
+              'Lanjutkan',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  /// Menampilkan Form Ringkasan Konsultasi (SOAP) sebelum konsultasi ditutup
+  void _showSoapFormBottomSheet() {
+    final formKey = GlobalKey<FormState>();
+    final subjectiveCtrl = TextEditingController();
+    final objectiveCtrl = TextEditingController();
+    final assessmentCtrl = TextEditingController();
+    final planCtrl = TextEditingController();
+    bool isSaving = false;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (sheetCtx, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  14,
+                  20,
+                  MediaQuery.of(sheetCtx).viewInsets.bottom + 20,
+                ),
+                child: SingleChildScrollView(
+                  child: Form(
+                    key: formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE2E8F0),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Ringkasan Konsultasi (SOAP)',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF1E293B),
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Lengkapi catatan medis untuk ${widget.patientName ?? "pasien"} sebelum mengakhiri sesi.',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        _buildSoapField(
+                          controller: subjectiveCtrl,
+                          label: 'Subjective (S)',
+                          hint: 'Keluhan utama pasien',
+                          maxLines: 2,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildSoapField(
+                          controller: objectiveCtrl,
+                          label: 'Objective (O)',
+                          hint: 'Hasil observasi atau informasi yang didapat dokter',
+                          maxLines: 2,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildSoapField(
+                          controller: assessmentCtrl,
+                          label: 'Assessment (A)',
+                          hint: 'Diagnosis / Penilaian dokter',
+                          maxLines: 2,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildSoapField(
+                          controller: planCtrl,
+                          label: 'Plan (P)',
+                          hint: 'Edukasi, Saran, Obat (jika ada), Tindak lanjut',
+                          maxLines: 3,
+                        ),
+                        const SizedBox(height: 20),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFF7C948),
+                              foregroundColor: const Color(0xFF1E293B),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                            ),
+                            onPressed: isSaving
+                                ? null
+                                : () async {
+                                    if (!(formKey.currentState?.validate() ??
+                                        false)) {
+                                      return;
+                                    }
+                                    setSheetState(() => isSaving = true);
+                                    final soap = SoapNote(
+                                      subjective: subjectiveCtrl.text.trim(),
+                                      objective: objectiveCtrl.text.trim(),
+                                      assessment: assessmentCtrl.text.trim(),
+                                      plan: planCtrl.text.trim(),
+                                    );
+                                    await ChatService().completeConsultation(
+                                      _effectiveChatId,
+                                      soap: soap,
+                                    );
+                                    if (sheetCtx.mounted) {
+                                      Navigator.pop(sheetCtx);
+                                    }
+                                    if (mounted) {
+                                      setState(() {
+                                        _consultationStatus = 'completed';
+                                        _chatStatus = 'closed';
+                                      });
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: const Text(
+                                            'Konsultasi telah selesai',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w600),
+                                          ),
+                                          backgroundColor:
+                                              const Color(0xFF1E293B),
+                                          behavior: SnackBarBehavior.floating,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  },
+                            child: isSaving
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Color(0xFF1E293B),
+                                    ),
+                                  )
+                                : const Text(
+                                    'Simpan Ringkasan Konsultasi',
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// Helper field input konsisten untuk Form SOAP
+  Widget _buildSoapField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    int maxLines = 2,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF1E293B),
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: controller,
+          maxLines: maxLines,
+          style: const TextStyle(
+            fontSize: 13,
+            color: Color(0xFF1E293B),
+          ),
+          validator: (val) {
+            if (val == null || val.trim().isEmpty) {
+              return '$label wajib diisi';
+            }
+            return null;
+          },
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: const TextStyle(
+              fontSize: 12.5,
+              color: Color(0xFF94A3B8),
+            ),
+            filled: true,
+            fillColor: const Color(0xFFF8FAFC),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.4),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: Color(0xFFE11D48)),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
