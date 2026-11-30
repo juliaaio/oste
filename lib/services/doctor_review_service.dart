@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:oste/models/doctor_review_model.dart';
 
@@ -37,6 +38,10 @@ class DoctorReviewService extends ChangeNotifier {
 
   /// Berlangganan data ulasan dan dokumen dokter secara realtime dari Firestore
   void subscribeToDoctorReviews(String doctorId) {
+    print("========== REVIEW DEBUG ==========");
+    print("Doctor ID : $doctorId");
+    print("Current UID : ${FirebaseAuth.instance.currentUser?.uid}");
+    print("Logged In : ${FirebaseAuth.instance.currentUser != null}");
     // 1. Subscribe ke subcollection reviews
     if (!_subscriptions.containsKey(doctorId)) {
       try {
@@ -57,17 +62,15 @@ class DoctorReviewService extends ChangeNotifier {
           _reviews.removeWhere((r) => r.doctorId == doctorId);
           _reviews.addAll(firestoreReviews);
 
-          // Update cached stats jika belum ada dari doc dokter
-          if (!_doctorReviewCounts.containsKey(doctorId)) {
-            _doctorReviewCounts[doctorId] = firestoreReviews.length;
-            if (firestoreReviews.isNotEmpty) {
-              final total = firestoreReviews.fold<double>(
-                  0.0, (sum, r) => sum + r.rating);
-              _doctorAverageRatings[doctorId] = double.parse(
-                  (total / firestoreReviews.length).toStringAsFixed(1));
-            } else {
-              _doctorAverageRatings[doctorId] = 0.0;
-            }
+          // Sinkronisasi statistik secara akurat dari data nyata subkoleksi reviews
+          _doctorReviewCounts[doctorId] = firestoreReviews.length;
+          if (firestoreReviews.isNotEmpty) {
+            final total = firestoreReviews.fold<double>(
+                0.0, (sum, r) => sum + r.rating);
+            _doctorAverageRatings[doctorId] = double.parse(
+                (total / firestoreReviews.length).toStringAsFixed(1));
+          } else {
+            _doctorAverageRatings[doctorId] = 0.0;
           }
 
           notifyListeners();
@@ -85,9 +88,10 @@ class DoctorReviewService extends ChangeNotifier {
         final docSub = _doctorDocRef(doctorId).snapshots().listen((docSnap) {
           if (docSnap.exists && docSnap.data() != null) {
             final data = docSnap.data()!;
-            if (data.containsKey('averageRating')) {
+            final rawRating = data['averageRating'] ?? data['rating'];
+            if (rawRating != null) {
               _doctorAverageRatings[doctorId] =
-                  (data['averageRating'] as num).toDouble();
+                  (rawRating as num).toDouble();
             }
             if (data.containsKey('reviewCount')) {
               _doctorReviewCounts[doctorId] =
@@ -123,8 +127,8 @@ class DoctorReviewService extends ChangeNotifier {
 
         notifyListeners();
         return firestoreReviews;
-      }).handleError((_) {
-        return getReviewsForDoctor(doctorId);
+      }).handleError((e) {
+        debugPrint('[DoctorReviewService] Error streaming reviews: $e');
       });
     } catch (_) {
       return Stream.value(getReviewsForDoctor(doctorId));
@@ -165,24 +169,25 @@ class DoctorReviewService extends ChangeNotifier {
     required String comment,
   }) async {
     final now = DateTime.now();
+        print("========== SAVE REVIEW ==========");
+        print("Doctor : $doctorId");
+        print("Patient : $userId");
+        print("Rating : $rating");
+        print("Comment : $comment");
 
     try {
       final firestore = FirebaseFirestore.instance;
       final reviewDocRef = _reviewsRef(doctorId).doc(userId);
       final doctorRef = _doctorDocRef(doctorId);
 
-      // Gunakan Transaction agar data konsisten (ACID)
-      final bool isNew = await firestore.runTransaction<bool>((transaction) async {
-        final reviewSnap = await transaction.get(reviewDocRef);
-        final bool isExisting = reviewSnap.exists;
+      // 1. Ambil semua review untuk dokter ini guna menghitung statistik baru secara akurat
+      // sebelum memulai transaksi (mengikuti best practice Firestore SDK)
+      double totalRating = 0.0;
+      int count = 0;
+      bool foundUserReviewInQuery = false;
 
-        // Ambil semua review untuk dokter ini guna menghitung statistik baru secara akurat
+      try {
         final allReviewsSnap = await _reviewsRef(doctorId).get();
-
-        double totalRating = 0.0;
-        int count = 0;
-        bool foundUserReviewInQuery = false;
-
         for (final doc in allReviewsSnap.docs) {
           if (doc.id == userId) {
             foundUserReviewInQuery = true;
@@ -195,18 +200,29 @@ class DoctorReviewService extends ChangeNotifier {
             count++;
           }
         }
+      } catch (_) {}
 
-        if (!foundUserReviewInQuery) {
-          totalRating += rating;
-          count++;
-        }
+      if (!foundUserReviewInQuery) {
+        totalRating += rating;
+        count++;
+      }
 
-        final double newAvgRating = count > 0
-            ? double.parse((totalRating / count).toStringAsFixed(1))
-            : 0.0;
+      final double newAvgRating = count > 0
+          ? double.parse((totalRating / count).toStringAsFixed(1))
+          : 0.0;
+
+      print("Doctor Ref : ${doctorRef.path}");
+      print("Review Ref : ${reviewDocRef.path}");
+
+      // 2. Gunakan Transaction agar penulisan ulasan dan update rating atomik
+      final bool isNew = await firestore.runTransaction<bool>((transaction) async {
+        print("Transaction started");
+        final reviewSnap = await transaction.get(reviewDocRef);
+        final bool isExisting = reviewSnap.exists;
 
         if (!isExisting) {
-          // 1. Simpan dokumen review baru
+          // Simpan dokumen review baru
+          print("WRITING REVIEW TO: ${reviewDocRef.path}");
           transaction.set(reviewDocRef, {
             'rating': rating,
             'comment': comment,
@@ -216,8 +232,13 @@ class DoctorReviewService extends ChangeNotifier {
             'userName': userName,
             'userPhoto': userPhoto,
           });
+
+          print("Review SET executed");
+
         } else {
-          // 2. Perbarui dokumen review yang ada
+      
+
+          // Perbarui dokumen review yang ada
           transaction.update(reviewDocRef, {
             'rating': rating,
             'comment': comment,
@@ -225,21 +246,29 @@ class DoctorReviewService extends ChangeNotifier {
             'userName': userName,
             if (userPhoto != null) 'userPhoto': userPhoto,
           });
+
+          print("Review UPDATE executed");
         }
 
-        // 3. Simpan statistik rating pada dokumen doctors/{doctorId}
+        // Simpan statistik rating pada dokumen users/{doctorId}
+        // (konsisten dengan field 'rating', 'averageRating', dan 'reviewCount')
+
         transaction.set(
           doctorRef,
           {
+            'rating': newAvgRating,
             'averageRating': newAvgRating,
             'reviewCount': count,
             'updatedAt': FieldValue.serverTimestamp(),
           },
           SetOptions(merge: true),
         );
+        
+        print("Doctor UPDATE executed");
 
         return !isExisting;
-      });
+        });
+
 
       final review = DoctorReview(
         userId: userId,
@@ -287,48 +316,13 @@ class DoctorReviewService extends ChangeNotifier {
       notifyListeners();
       return isNew;
     } catch (e) {
-      // Fallback jika Firebase tidak tersedia (misal offline atau unit testing)
-      final existingIndex = _reviewsByDoctor[doctorId]
-              ?.indexWhere((r) => r.userId == userId) ??
-          -1;
-      final bool isExisting = existingIndex != -1;
-
-      final review = DoctorReview(
-        userId: userId,
-        doctorId: doctorId,
-        userName: userName,
-        userPhoto: userPhoto,
-        rating: rating,
-        comment: comment,
-        createdAt: now,
-        updatedAt: now,
-      );
-
-      _reviewsByDoctor.putIfAbsent(doctorId, () => []);
-      if (!isExisting) {
-        _reviewsByDoctor[doctorId]!.insert(0, review);
-        _reviews.insert(0, review);
-      } else {
-        _reviewsByDoctor[doctorId]![existingIndex] = review;
-        final gIdx = _reviews
-            .indexWhere((r) => r.doctorId == doctorId && r.userId == userId);
-        if (gIdx != -1) _reviews[gIdx] = review;
-      }
-
-      final list = _reviewsByDoctor[doctorId] ?? [];
-      _doctorReviewCounts[doctorId] = list.length;
-      if (list.isNotEmpty) {
-        final total = list.fold<double>(0.0, (sum, r) => sum + r.rating);
-        _doctorAverageRatings[doctorId] =
-            double.parse((total / list.length).toStringAsFixed(1));
-      } else {
-        _doctorAverageRatings[doctorId] = 0.0;
-      }
-
-      notifyListeners();
-      return !isExisting;
+      print("Error saving review: $e");
+      return false;
     }
   }
+  
+  
+
 
   /// Mengambil semua ulasan untuk dokter tertentu, diurutkan dari yang terbaru
   List<DoctorReview> getReviewsForDoctor(String doctorId) {
@@ -343,8 +337,11 @@ class DoctorReviewService extends ChangeNotifier {
     return List<DoctorReview>.from(list);
   }
 
-  /// Mengambil jumlah ulasan untuk dokter tertentu dari dokumen doctors/{doctorId} atau cache
+  /// Mengambil jumlah ulasan untuk dokter tertentu dari data reviews Firestore atau cache
   int getReviewCount(String doctorId) {
+    if (_reviewsByDoctor.containsKey(doctorId)) {
+      return _reviewsByDoctor[doctorId]!.length;
+    }
     if (_doctorReviewCounts.containsKey(doctorId)) {
       return _doctorReviewCounts[doctorId]!;
     }
@@ -352,8 +349,14 @@ class DoctorReviewService extends ChangeNotifier {
   }
 
   /// Menghitung / mengambil rating rata-rata untuk dokter tertentu (skala 0.0 - 5.0)
-  /// dari dokumen doctors/{doctorId} atau cache
+  /// dari data reviews Firestore atau cache
   double getAverageRating(String doctorId) {
+    if (_reviewsByDoctor.containsKey(doctorId)) {
+      final list = _reviewsByDoctor[doctorId]!;
+      if (list.isEmpty) return 0.0;
+      final total = list.fold<double>(0.0, (sum, r) => sum + r.rating);
+      return double.parse((total / list.length).toStringAsFixed(1));
+    }
     if (_doctorAverageRatings.containsKey(doctorId)) {
       return _doctorAverageRatings[doctorId]!;
     }

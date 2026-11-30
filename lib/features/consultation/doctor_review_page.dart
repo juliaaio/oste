@@ -28,6 +28,9 @@ class DoctorReviewPage extends StatelessWidget {
     // Gunakan dokter yang diterima atau fallback ke dokter aktif pertama
     final currentDoctor =
         doctor ?? DoctorRepository().activeDoctors.firstOrNull;
+        debugPrint("========== REVIEW PAGE ==========");
+        debugPrint("Doctor ID : ${currentDoctor?.id}");
+        debugPrint("Doctor Name : ${currentDoctor?.name}");
     if (currentDoctor == null) {
       return Scaffold(
         backgroundColor: _background,

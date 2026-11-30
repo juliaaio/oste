@@ -35,7 +35,7 @@ service cloud.firestore {
     // - Pengguna dilarang menetapkan atau menaikkan hak akses menjadi Admin (case-insensitive).
     // - Role yang sudah ada tidak dapat diubah secara sepihak oleh pengguna melalui aplikasi.
     match /users/{userId} {
-      allow read: if isOwner(userId) || isDoctor() || isAdmin() || (isAuthenticated() && resource.data.role == 'doctor' && resource.data.isActive == true);
+      allow read: if isOwner(userId) || isDoctor() || isAdmin() || (isAuthenticated() && resource.data.role.matches('(?i)^(doctor|dokter)$'));
       allow write: if isAdmin() || (
         isOwner(userId)
         && (
@@ -45,11 +45,22 @@ service cloud.firestore {
             (resource == null || request.resource.data.role == resource.data.role)
           )
         )
+      ) || (
+        // Mengizinkan pasien terautentikasi untuk memperbarui agregat rating dan reviewCount dokter
+        isAuthenticated() &&
+        resource.data.role.matches('(?i)^(doctor|dokter)$') &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'averageRating', 'reviewCount', 'updatedAt'])
       );
 
-      // Subkoleksi ulasan dokter: users/{doctorUid}/reviews/{userId}
+      // Subkoleksi ulasan dokter: users/{doctorUid}/reviews/{patientUid}
+      // - User harus login (isAuthenticated).
+      // - Semua user login boleh membaca review dokter.
+      // - Pasien hanya boleh membuat atau mengupdate review miliknya sendiri (UID == reviewId).
+      // - Review tidak boleh dihapus.
       match /reviews/{reviewId} {
-        allow read, write: if isAuthenticated();
+        allow read: if isAuthenticated();
+        allow create, update: if isAuthenticated() && request.auth.uid == reviewId;
+        allow delete: if false;
       }
 
       // Subkoleksi riwayat skrining: users/{userId}/riwayat_skrining/{skriningId}

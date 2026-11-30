@@ -234,7 +234,7 @@ class DoctorProfilePage extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
 
-                    // Kartu Statistik 3 Kolom (Pengalaman, Pasien, Rating)
+                    // Kartu Statistik 2 Kolom (Pengalaman, Rating)
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
@@ -249,36 +249,33 @@ class DoctorProfilePage extends StatelessWidget {
                         ),
                       ),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _buildStatItem(
-                            icon: Icons.work_outline_rounded,
-                            value: '${doctor.experienceYears} Thn',
-                            label: 'Pengalaman',
+                          Expanded(
+                            child: _buildStatItem(
+                              icon: Icons.work_outline_rounded,
+                              value: '${doctor.experienceYears} Thn',
+                              label: 'Pengalaman',
+                            ),
                           ),
                           _buildDivider(),
-                          _buildStatItem(
-                            icon: Icons.people_outline_rounded,
-                            value: '${doctor.patientCount}+',
-                            label: 'Pasien',
-                          ),
-                          _buildDivider(),
-                          ListenableBuilder(
-                            listenable: DoctorReviewService(),
-                            builder: (context, _) {
-                              final reviewService = DoctorReviewService();
-                              final count = reviewService.getReviewCount(doctor.id);
-                              final avg = reviewService.getAverageRating(doctor.id);
-                              final ratingText = count == 0 ? '—' : avg.toStringAsFixed(1);
-                              return _buildStatItem(
-                                icon: Icons.star_rounded,
-                                iconColor: count == 0
-                                    ? const Color(0xFF94A3B8)
-                                    : const Color(0xFFF59E0B),
-                                value: ratingText,
-                                label: count == 0 ? 'Belum ada ulasan' : 'Rating ($count)',
-                              );
-                            },
+                          Expanded(
+                            child: ListenableBuilder(
+                              listenable: DoctorReviewService(),
+                              builder: (context, _) {
+                                final reviewService = DoctorReviewService();
+                                final count = reviewService.getReviewCount(doctor.id);
+                                final avg = reviewService.getAverageRating(doctor.id);
+                                final ratingText = count == 0 ? '—' : avg.toStringAsFixed(1);
+                                return _buildStatItem(
+                                  icon: Icons.star_rounded,
+                                  iconColor: count == 0
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFFF59E0B),
+                                  value: ratingText,
+                                  label: count == 0 ? 'Belum ada ulasan' : 'Rating ($count)',
+                                );
+                              },
+                            ),
                           ),
                         ],
                       ),
