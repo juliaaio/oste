@@ -13,6 +13,7 @@ import 'package:oste/services/patient_presence_service.dart';
 // ---------------------------------------------------------------------------
 const _kUsersCollection = 'users';
 const _kAdminsCollection = 'admins';
+const _kCountersCollection = 'counters';
 
 // ---------------------------------------------------------------------------
 // Helper: terjemahkan Firebase error code ke pesan ramah pengguna
@@ -84,6 +85,94 @@ class UserService extends ChangeNotifier {
   void setCurrentUserForTesting(UserModel? user) {
     _currentUser = user;
     notifyListeners();
+  }
+
+  // ── NORM (Nomor Rekam Medis) Helpers ─────────────────────────────────────
+
+  /// Membentuk format NORM standar `RM-YYYY-NNNNN` (misal `RM-2026-00001`).
+  static String formatNorm(int year, int sequence) {
+    final seqStr = sequence.toString().padLeft(5, '0');
+    return 'RM-$year-$seqStr';
+  }
+
+  /// Memvalidasi format NORM `RM-YYYY-NNNNN`.
+  static bool isValidNorm(String norm) {
+    return RegExp(r'^RM-\d{4}-\d{5,}$').hasMatch(norm.trim());
+  }
+
+  /// ID dokumen counter tahunan pada koleksi `counters`.
+  static String counterDocIdForYear(int year) => 'patient_norm_$year';
+
+  /// Menetapkan NORM secara atomik melalui Firestore Transaction.
+  ///
+  /// - Jika `users/{uid}` sudah memiliki `norm`, mengembalikan `norm` tersebut
+  ///   tanpa menaikkan counter (idempoten & tidak berubah saat edit/login ulang).
+  /// - Jika belum memiliki `norm`, membaca & menaikkan `counters/patient_norm_{year}`
+  ///   lalu menulis `norm` ke `users/{uid}` dalam satu transaksi atomik agar
+  ///   aman terhadap race condition ketika banyak pasien mendaftar bersamaan.
+  Future<String> _assignPatientNormTransaction({
+    required String uid,
+    Map<String, dynamic>? initialProfileData,
+    DateTime? now,
+  }) async {
+    final firestore = FirebaseFirestore.instance;
+    final userRef = firestore.collection(_kUsersCollection).doc(uid);
+    final currentYear = (now ?? DateTime.now()).year;
+    final counterRef = firestore
+        .collection(_kCountersCollection)
+        .doc(counterDocIdForYear(currentYear));
+
+    return firestore.runTransaction<String>((tx) async {
+      final userSnap = await tx.get(userRef);
+      final existingNorm =
+          userSnap.data()?['norm']?.toString().trim() ?? '';
+
+      if (existingNorm.isNotEmpty) {
+        if (initialProfileData != null && initialProfileData.isNotEmpty) {
+          final safeData = Map<String, dynamic>.from(initialProfileData)
+            ..remove('norm');
+          if (safeData.isNotEmpty) {
+            tx.set(userRef, safeData, SetOptions(merge: true));
+          }
+        }
+        return existingNorm;
+      }
+
+      final counterSnap = await tx.get(counterRef);
+      final currentSeq =
+          (counterSnap.data()?['lastSequence'] as num?)?.toInt() ?? 0;
+      final nextSeq = currentSeq + 1;
+      final assignedNorm = formatNorm(currentYear, nextSeq);
+
+      tx.set(
+        counterRef,
+        {
+          'lastSequence': nextSeq,
+          'year': currentYear,
+          'updated_at': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      final payload = <String, dynamic>{
+        if (initialProfileData != null) ...initialProfileData,
+        'norm': assignedNorm,
+      };
+      tx.set(userRef, payload, SetOptions(merge: true));
+
+      return assignedNorm;
+    });
+  }
+
+  /// Migrasi aman (on-demand) untuk pasien lama yang belum memiliki NORM.
+  /// Tidak mengubah UID, ID dokumen, maupun riwayat pasien.
+  Future<String> _assignNormIfMissing(String uid) async {
+    try {
+      return await _assignPatientNormTransaction(uid: uid);
+    } catch (e) {
+      debugPrint('[AUTH-TRACE] Gagal migrasi NORM on-demand untuk $uid: $e');
+      return '';
+    }
   }
 
   // ── Auth State Listener ───────────────────────────────────────────────────
@@ -325,13 +414,11 @@ class UserService extends ChangeNotifier {
 
           // Periksa apakah pasien / user terverifikasi atau default-kan ke pasien
           final rawRole = rawData['role']?.toString().trim() ?? '';
-          final effectiveUser = (loadedUser.isPatient || loadedUser.role.isEmpty)
+          var effectiveUser = (loadedUser.isPatient || loadedUser.role.isEmpty)
               ? (loadedUser.role.isEmpty
                   ? loadedUser.copyWith(role: 'patient')
                   : loadedUser)
               : loadedUser;
-
-          _currentUser = effectiveUser;
 
           // Jika role di dokumen Firestore sebelumnya kosong atau belum ada,
           // sinkronkan otomatis role: 'patient' agar dokumen di database lengkap
@@ -346,6 +433,17 @@ class UserService extends ChangeNotifier {
               debugPrint('[AUTH-TRACE] Gagal sync role default ke Firestore (abaikan jika offline): $syncErr');
             }
           }
+
+          // Migrasi aman on-demand: pasien lama yang belum memiliki NORM
+          // diberikan NORM atomik tanpa mengubah UID, ID dokumen, atau riwayat.
+          if (effectiveUser.isPatient && effectiveUser.norm.trim().isEmpty) {
+            final migratedNorm = await _assignNormIfMissing(uid);
+            if (migratedNorm.isNotEmpty) {
+              effectiveUser = effectiveUser.copyWith(norm: migratedNorm);
+            }
+          }
+
+          _currentUser = effectiveUser;
 
           debugPrint('[AUTH-TRACE] Terverifikasi sebagai PASIEN/USER: role="${effectiveUser.role}"');
           notifyListeners();
@@ -382,15 +480,15 @@ class UserService extends ChangeNotifier {
             role: 'patient',
           );
 
-          await FirebaseFirestore.instance
-              .collection(_kUsersCollection)
-              .doc(uid)
-              .set({
-            ...defaultUser.toFirestore(),
-            'created_at': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
+          final assignedNorm = await _assignPatientNormTransaction(
+            uid: uid,
+            initialProfileData: {
+              ...defaultUser.toFirestore(),
+              'created_at': FieldValue.serverTimestamp(),
+            },
+          );
 
-          _currentUser = defaultUser;
+          _currentUser = defaultUser.copyWith(norm: assignedNorm);
           debugPrint('[AUTH-TRACE] Berhasil membuat profil pasien default untuk UID: $uid');
           notifyListeners();
           return _currentUser;
@@ -439,7 +537,15 @@ class UserService extends ChangeNotifier {
         await credential.user!.updateDisplayName(name.trim());
       } catch (_) {}
 
-      // 3. Buat dokumen Firestore di koleksi 'users'
+      // 2b. Paksa refresh token agar token autentikasi baru terpropagasi
+      //     ke Firestore client sebelum write pertama dilakukan.
+      //     Tanpa ini, Firestore bisa menerima request dengan auth null
+      //     (race condition) → PERMISSION_DENIED.
+      try {
+        await credential.user!.getIdToken(true);
+      } catch (_) {}
+
+      // 3. Buat dokumen Firestore di koleksi 'users' dengan NORM atomik
       final newUser = UserModel(
         uid: uid,
         name: name.trim(),
@@ -451,19 +557,30 @@ class UserService extends ChangeNotifier {
         height: height,
       );
 
-      await FirebaseFirestore.instance
-          .collection(_kUsersCollection)
-          .doc(uid)
-          .set({
-        ...newUser.toFirestore(),
-        'created_at': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      final String assignedNorm;
+      try {
+        assignedNorm = await _assignPatientNormTransaction(
+          uid: uid,
+          initialProfileData: {
+            ...newUser.toFirestore(),
+            'created_at': FieldValue.serverTimestamp(),
+          },
+        );
+      } catch (firestoreErr) {
+        // Rollback akun Auth yang baru dibuat jika pembuatan profil + NORM gagal
+        // agar tidak meninggalkan profil kosong atau tanpa NORM.
+        try {
+          await credential.user?.delete();
+        } catch (_) {}
+        debugPrint('[AUTH-TRACE] Gagal membuat profil & NORM saat register: $firestoreErr');
+        return 'Gagal membuat profil pasien. Silakan coba lagi.';
+      }
 
       // 4. Muat profil dari Firestore untuk sinkronisasi UserModel
       await _loadUserFromFirestore(uid);
 
       if (_currentUser == null) {
-        _currentUser = newUser;
+        _currentUser = newUser.copyWith(norm: assignedNorm);
         notifyListeners();
       }
 
@@ -542,10 +659,20 @@ class UserService extends ChangeNotifier {
 
       final doc = await docRef.get();
       if (!doc.exists) {
-        await docRef.set({
-          ...effectiveUser.toFirestore(),
-          'created_at': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+        if (effectiveUser.isPatient) {
+          await _assignPatientNormTransaction(
+            uid: effectiveUser.uid,
+            initialProfileData: {
+              ...effectiveUser.toFirestore(),
+              'created_at': FieldValue.serverTimestamp(),
+            },
+          );
+        } else {
+          await docRef.set({
+            ...effectiveUser.toFirestore(),
+            'created_at': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
       } else {
         await docRef.set({
           'name': effectiveUser.name,

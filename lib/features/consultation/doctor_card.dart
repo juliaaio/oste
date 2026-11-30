@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:oste/core/widgets/presence_status_text.dart';
 import 'package:oste/models/doctor_model.dart';
 import 'package:oste/services/chat_service.dart';
 import 'package:oste/services/doctor_presence_service.dart';
@@ -27,11 +28,14 @@ class DoctorCard extends StatelessWidget {
         DoctorReviewService(),   // re-build saat rating ulasan berubah
       ]),
       builder: (context, _) {
+        final doctorKey = doctor.uid.isNotEmpty ? doctor.uid : doctor.id;
         final unreadCount =
             ChatService().getPatientUnreadCountForDoctor(doctor.uid);
         final conversation =
             ChatService().getPatientConversationForDoctor(doctor.uid);
-        final isOnline = DoctorPresenceService().isOnline(doctor.uid);
+        final isOnline = DoctorPresenceService().isOnline(doctorKey);
+        final lastSeen = DoctorPresenceService().getLastSeen(doctorKey) ??
+            conversation?.updatedAt;
         final schedule = DoctorScheduleService().getSchedule(
           doctor.id,
           fallbackDoctorName: doctor.name,
@@ -337,11 +341,9 @@ class DoctorCard extends StatelessWidget {
                                         ),
                                         const SizedBox(width: 4),
                                         Flexible(
-                                          child: Text(
-                                            DoctorPresenceService()
-                                                .formatLastSeenText(doctor.uid),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
+                                          child: PresenceStatusText(
+                                            lastSeen: lastSeen,
+                                            expandToMaxWidth: false,
                                             style: const TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w600,

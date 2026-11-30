@@ -21,13 +21,46 @@ class DoctorHistoryTab extends StatefulWidget {
 class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
   int _selectedTabIndex = 0; // 0 = Skrining Pasien, 1 = Riwayat Konsultasi
   final Map<String, String> _patientNamesCache = {};
+  final Map<String, String> _patientNormCache = {};
+  final Set<String> _fetchingPatientIds = {};
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _screeningStream;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _consultationStream;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _legacyConsultationStream;
 
   @override
   void initState() {
     super.initState();
+    _initStreams();
     _populateInitialNames();
+  }
+
+  void _initStreams() {
+    try {
+      _screeningStream = FirebaseFirestore.instance
+          .collectionGroup('riwayat_skrining')
+          .snapshots();
+    } catch (_) {
+      _screeningStream = null;
+    }
+
+    try {
+      _consultationStream = FirebaseFirestore.instance
+          .collection('consultations')
+          .snapshots();
+    } catch (_) {
+      _consultationStream = null;
+    }
+
+    try {
+      _legacyConsultationStream = FirebaseFirestore.instance
+          .collectionGroup('riwayat_konsultasi')
+          .snapshots();
+    } catch (_) {
+      _legacyConsultationStream = null;
+    }
   }
 
   @override
@@ -42,15 +75,15 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
         _patientNamesCache[conv.patientId] = conv.patientName;
       }
     }
-    final user = UserService().currentUser;
-    if (user != null && !user.isDoctor && user.name.isNotEmpty) {
-      _patientNamesCache[user.uid] = user.name;
-    }
   }
 
   void _fetchAndCachePatientName(String patientId) {
-    if (patientId.isEmpty || _patientNamesCache.containsKey(patientId)) return;
-    _patientNamesCache[patientId] = ''; // Cegah request berulang
+    if (patientId.isEmpty ||
+        _patientNamesCache.containsKey(patientId) ||
+        _fetchingPatientIds.contains(patientId)) {
+      return;
+    }
+    _fetchingPatientIds.add(patientId);
     try {
       FirebaseFirestore.instance
           .collection('users')
@@ -58,10 +91,12 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
           .get()
           .then((doc) {
         if (doc.exists && doc.data() != null) {
-          final name = doc.data()!['name']?.toString() ?? '';
-          if (name.isNotEmpty && mounted) {
+          final name = doc.data()!['name']?.toString().trim() ?? '';
+          final norm = doc.data()!['norm']?.toString().trim() ?? '';
+          if (mounted) {
             setState(() {
-              _patientNamesCache[patientId] = name;
+              if (name.isNotEmpty) _patientNamesCache[patientId] = name;
+              if (norm.isNotEmpty) _patientNormCache[patientId] = norm;
             });
           }
         }
@@ -69,46 +104,32 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
     } catch (_) {}
   }
 
-  String _resolvePatientNameForScreening(HistoryModel item) {
-    if (item.patientName != null && item.patientName!.trim().isNotEmpty) {
-      return item.patientName!.trim();
+  String _resolvePatientName(String? explicitName, String? patientId) {
+    final trimmedExplicit = explicitName?.trim() ?? '';
+    if (trimmedExplicit.isNotEmpty) {
+      return trimmedExplicit;
     }
-    if (item.patientId != null && item.patientId!.isNotEmpty) {
-      final cached = _patientNamesCache[item.patientId!];
-      if (cached != null && cached.isNotEmpty) return cached;
-    }
-    final convs = ChatService().conversations;
-    for (final conv in convs) {
-      if (conv.patientName.isNotEmpty) {
-        return conv.patientName;
+    final pid = patientId?.trim() ?? '';
+    if (pid.isEmpty) return '';
+
+    final cached = _patientNamesCache[pid]?.trim() ?? '';
+    if (cached.isNotEmpty) return cached;
+
+    for (final conv in ChatService().conversations) {
+      if (conv.patientId.trim() == pid && conv.patientName.trim().isNotEmpty) {
+        return conv.patientName.trim();
       }
-    }
-    final user = UserService().currentUser;
-    if (user != null && !user.isDoctor && user.name.isNotEmpty) {
-      return user.name;
     }
     return '';
   }
 
+  String _resolvePatientNameForScreening(HistoryModel item) {
+    return _resolvePatientName(item.patientName, item.patientId);
+  }
+
   String _resolvePatientNameForConsultation(dynamic c) {
     if (c is ConsultationHistory) {
-      if (c.patientName != null && c.patientName!.trim().isNotEmpty) {
-        return c.patientName!.trim();
-      }
-      if (c.patientId != null && c.patientId!.isNotEmpty) {
-        final cached = _patientNamesCache[c.patientId!];
-        if (cached != null && cached.isNotEmpty) return cached;
-      }
-    }
-    final convs = ChatService().conversations;
-    for (final conv in convs) {
-      if (conv.patientName.isNotEmpty) {
-        return conv.patientName;
-      }
-    }
-    final user = UserService().currentUser;
-    if (user != null && !user.isDoctor && user.name.isNotEmpty) {
-      return user.name;
+      return _resolvePatientName(c.patientName, c.patientId);
     }
     return '';
   }
@@ -118,51 +139,101 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
     final historyService = HistoryService();
     final chatService = ChatService();
 
-    Stream<QuerySnapshot<Map<String, dynamic>>>? screeningStream;
-    try {
-      screeningStream = FirebaseFirestore.instance
-          .collectionGroup('riwayat_skrining')
-          .snapshots();
-    } catch (_) {
-      screeningStream = null;
-    }
-
-    Stream<QuerySnapshot<Map<String, dynamic>>>? consultationStream;
-    try {
-      consultationStream = FirebaseFirestore.instance
-          .collectionGroup('riwayat_konsultasi')
-          .snapshots();
-    } catch (_) {
-      consultationStream = null;
-    }
-
     return SafeArea(
       child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: screeningStream,
+        stream: _screeningStream,
         builder: (context, firestoreSnapshot) {
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: consultationStream,
+            stream: _consultationStream,
             builder: (context, consultationSnapshot) {
+              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: _legacyConsultationStream,
+                builder: (context, legacySnapshot) {
               return AnimatedBuilder(
                 animation: Listenable.merge([historyService, chatService]),
                 builder: (context, _) {
-                  List<HistoryModel> liveScreenings = [];
+                  // Sinkronkan cache nama pasien dari ChatService berdasarkan patientId
+                  for (final conv in chatService.conversations) {
+                    if (conv.patientId.isNotEmpty && conv.patientName.isNotEmpty) {
+                      _patientNamesCache.putIfAbsent(conv.patientId, () => conv.patientName);
+                    }
+                  }
 
-                  if (firestoreSnapshot.hasData &&
+                  // Riwayat konsultasi dari sumber data tunggal 'consultations' (+ fallback legacy 'riwayat_konsultasi')
+                  final currentUser = UserService().currentUser;
+                  final currentDoctorUid = currentUser?.uid.trim() ?? '';
+                  final linkedDoctorId = currentUser?.linkedDoctorId.trim() ?? '';
+                  final Set<String> currentDoctorIds = {
+                    if (currentDoctorUid.isNotEmpty) currentDoctorUid,
+                    if (linkedDoctorId.isNotEmpty) linkedDoctorId,
+                  };
+
+                  final Map<String, ConsultationHistory> byId = {};
+
+                  if (legacySnapshot.hasData &&
+                      legacySnapshot.data!.docs.isNotEmpty) {
+                    for (final doc in legacySnapshot.data!.docs) {
+                      var item = ConsultationHistory.fromFirestore(doc);
+                      if (item.patientId.isEmpty) {
+                        final parentUid = doc.reference.parent.parent?.id ?? '';
+                        if (parentUid.isNotEmpty) {
+                          item = item.copyWith(patientId: parentUid);
+                        }
+                      }
+                      byId[item.id] = item;
+                    }
+                  }
+                  if (consultationSnapshot.hasData &&
+                      consultationSnapshot.data!.docs.isNotEmpty) {
+                    for (final doc in consultationSnapshot.data!.docs) {
+                      final item = ConsultationHistory.fromFirestore(doc);
+                      byId[item.id] = item;
+                    }
+                  }
+
+                  // Hanya konsultasi yang selesai (status == completed) milik dokter ini
+                  final List<ConsultationHistory> consultations =
+                      ConsultationHistoryService.filterCompletedConsultationsForDoctor(
+                    consultations: byId.values,
+                    doctorIds: currentDoctorIds,
+                  );
+
+                  // Daftar patientId unik yang pernah menyelesaikan konsultasi dengan dokter ini
+                  final Set<String> allowedPatientIds =
+                      ConsultationHistoryService.extractDoctorPatientIds(
+                    consultations: consultations,
+                    doctorIds: currentDoctorIds,
+                  );
+
+                  for (final c in consultations) {
+                    if (c.patientId.isNotEmpty && c.patientName.trim().isNotEmpty) {
+                      _patientNamesCache[c.patientId] = c.patientName.trim();
+                    } else if (c.patientId.isNotEmpty) {
+                      _fetchAndCachePatientName(c.patientId);
+                    }
+                  }
+
+                  // Riwayat skrining hanya untuk pasien yang pernah menyelesaikan minimal 1 konsultasi dengan dokter ini
+                  List<HistoryModel> rawScreenings = [];
+                  if (allowedPatientIds.isNotEmpty &&
+                      firestoreSnapshot.hasData &&
                       firestoreSnapshot.data!.docs.isNotEmpty) {
-                    liveScreenings = firestoreSnapshot.data!.docs.map((doc) {
+                    rawScreenings = firestoreSnapshot.data!.docs.map((doc) {
                       final data = doc.data();
                       data['id'] = doc.id;
                       final parentUid = doc.reference.parent.parent?.id ?? '';
                       final patientId =
-                          (data['patientId'] ?? data['userId'] ?? parentUid).toString();
+                          (data['patientId'] ?? data['userId'] ?? parentUid).toString().trim();
 
                       String pName = (data['patientName'] ??
                               data['userName'] ??
                               data['namaPasien'] ??
                               '')
-                          .toString();
-                      if (pName.isEmpty && patientId.isNotEmpty) {
+                          .toString()
+                          .trim();
+                      if (pName.isEmpty &&
+                          patientId.isNotEmpty &&
+                          allowedPatientIds.contains(patientId)) {
                         pName = _patientNamesCache[patientId] ?? '';
                         if (pName.isEmpty) {
                           _fetchAndCachePatientName(patientId);
@@ -173,55 +244,28 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
 
                       return HistoryModel.fromMap(data);
                     }).toList();
-
-                    // Urutkan dari yang terbaru
-                    liveScreenings.sort((a, b) => b.tanggal.compareTo(a.tanggal));
                   }
 
-                  // Jika snapshot kosong atau offline, gunakan data HistoryService
-                  if (liveScreenings.isEmpty) {
-                    liveScreenings = historyService.screeningHistories;
-                  }
-
-                  // Sinkronkan cache percakapan dari ChatService
-                  for (final conv in chatService.conversations) {
-                    if (conv.patientId.isNotEmpty && conv.patientName.isNotEmpty) {
-                      _patientNamesCache.putIfAbsent(conv.patientId, () => conv.patientName);
-                    }
-                  }
-
-                  // Riwayat konsultasi murni dari Firestore collectionGroup('riwayat_konsultasi')
-                  final List<ConsultationHistory> consultations = [];
-                  if (consultationSnapshot.hasData &&
-                      consultationSnapshot.data!.docs.isNotEmpty) {
-                    consultations.addAll(consultationSnapshot.data!.docs.map((doc) {
-                      return ConsultationHistory.fromFirestore(doc);
-                    }));
-
-                    consultations.sort((a, b) {
-                      final aTime = a.completedAt ?? a.createdAt;
-                      final bTime = b.completedAt ?? b.createdAt;
-                      if (aTime != null && bTime != null) {
-                        return bTime.compareTo(aTime);
-                      }
-                      return b.id.compareTo(a.id);
-                    });
-                  }
+                  final List<HistoryModel> liveScreenings =
+                      ConsultationHistoryService.filterScreeningsForDoctor(
+                    screenings: rawScreenings,
+                    allowedPatientIds: allowedPatientIds,
+                  );
 
                   final query = _searchQuery.trim().toLowerCase();
-                  final filteredScreenings = query.isEmpty
-                      ? liveScreenings
-                      : liveScreenings.where((item) {
-                          final name = _resolvePatientNameForScreening(item).toLowerCase();
-                          return name.contains(query);
-                        }).toList();
+                  final filteredScreenings =
+                      ConsultationHistoryService.filterByPatientNameSearch<HistoryModel>(
+                    items: liveScreenings,
+                    query: query,
+                    resolvePatientName: _resolvePatientNameForScreening,
+                  );
 
-                  final filteredConsultations = query.isEmpty
-                      ? consultations
-                      : consultations.where((c) {
-                          final name = _resolvePatientNameForConsultation(c).toLowerCase();
-                          return name.contains(query);
-                        }).toList();
+                  final filteredConsultations =
+                      ConsultationHistoryService.filterByPatientNameSearch<ConsultationHistory>(
+                    items: consultations,
+                    query: query,
+                    resolvePatientName: _resolvePatientNameForConsultation,
+                  );
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -368,6 +412,8 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                   );
                 },
               );
+                },
+              );
             },
           );
         },
@@ -433,6 +479,7 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
           final patientName = _resolvePatientNameForScreening(item);
 
           return _buildScreeningCard(
+            key: ValueKey('screening_${item.id}'),
             patientName: patientName,
             title: item.status,
             date:
@@ -459,6 +506,9 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                     autoSave: false,
                     source: 'history',
                     isReadOnly: true,
+                    patientNorm: item.patientId != null
+                        ? (_patientNormCache[item.patientId!] ?? '')
+                        : '',
                   ),
                 ),
               );
@@ -533,6 +583,7 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
   }
 
   Widget _buildScreeningCard({
+    Key? key,
     required String patientName,
     required String title,
     required String date,
@@ -543,6 +594,7 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
     VoidCallback? onTap,
   }) {
     return Material(
+      key: key,
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
@@ -740,8 +792,18 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
       itemBuilder: (context, index) {
         final c = consultations[index];
         final patientName = _resolvePatientNameForConsultation(c);
+        final displayPatientName =
+            patientName.isNotEmpty ? patientName : 'Pasien';
+        final patientInitial = displayPatientName[0].toUpperCase();
+        final patientPhoto = c is ConsultationHistory ? c.patientPhoto : '';
+        final assessmentText = (c is ConsultationHistory &&
+                c.soap != null &&
+                c.soap!.assessment.isNotEmpty)
+            ? c.soap!.assessment
+            : c.diagnosis.toString();
 
         return Material(
+          key: ValueKey('consultation_${c.id}'),
           color: Colors.transparent,
           child: InkWell(
             onTap: () {
@@ -752,6 +814,7 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                     consultation: c is ConsultationHistory ? c : null,
                     doctor: c.doctor,
                     messages: c.messages,
+                    isDoctorPOV: true,
                   ),
                 ),
               );
@@ -777,52 +840,106 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (patientName.isNotEmpty) ...[
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.person_outline_rounded,
-                          size: 14,
-                          color: Color(0xFF64748B),
-                        ),
-                        const SizedBox(width: 5),
-                        const Text(
-                          'Nama Pasien: ',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: DoctorThemeColors.textMuted,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            patientName,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: DoctorThemeColors.textDark,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                  ],
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
+                      // Foto pasien (atau inisial bila foto belum tersedia)
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0xFFFEF3C7),
+                          border: Border.all(
+                            color: const Color(0xFFFDE68A),
+                            width: 1,
+                          ),
+                        ),
+                        child: ClipOval(
+                          child: patientPhoto.isNotEmpty
+                              ? Image.network(
+                                  patientPhoto,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Center(
+                                    child: Text(
+                                      patientInitial,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFFB45309),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : Center(
+                                  child: Text(
+                                    patientInitial,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFFB45309),
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
-                          c.diagnosis,
-                          style: const TextStyle(
-                            fontSize: 14.5,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              displayPatientName,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: DoctorThemeColors.textDark,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                const Icon(Icons.calendar_today_outlined,
+                                    size: 12, color: Color(0xFF94A3B8)),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    c.time.toString().isNotEmpty
+                                        ? '${c.date} · ${c.time}'
+                                        : c.date.toString(),
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: Color(0xFF94A3B8),
+                                      fontWeight: FontWeight.w400,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFECFDF5),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'Completed',
+                          style: TextStyle(
+                            fontSize: 10.5,
                             fontWeight: FontWeight.w700,
-                            color: DoctorThemeColors.textDark,
+                            color: Color(0xFF10B981),
                           ),
                         ),
                       ),
+                      const SizedBox(width: 4),
                       const Icon(
                         Icons.chevron_right_rounded,
                         color: Color(0xFF94A3B8),
@@ -830,32 +947,15 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      const Icon(Icons.calendar_today_outlined,
-                          size: 13, color: Color(0xFF94A3B8)),
-                      const SizedBox(width: 4),
-                      Text(
-                        c.time.toString().isNotEmpty
-                            ? '${c.date} · ${c.time}'
-                            : c.date.toString(),
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: Color(0xFF94A3B8),
-                          fontWeight: FontWeight.w400,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Text(
-                    c.summary,
+                    assessmentText,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 12.5,
                       height: 1.4,
+                      fontWeight: FontWeight.w500,
                       color: DoctorThemeColors.textMuted,
                     ),
                   ),

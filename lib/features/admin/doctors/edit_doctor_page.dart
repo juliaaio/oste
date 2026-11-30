@@ -652,9 +652,10 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
 
       debugPrint(
           '[EditDoctorPage] Memperbarui profil dokter di Firestore: ${updatedDoctor.id}');
+
       await DoctorRepository().updateDoctorProfile(updatedDoctor);
+
       debugPrint('[EditDoctorPage] Firestore update berhasil.');
-      
       debugPrint(
           '[EditDoctorPage] Perubahan dokter berhasil disimpan sepenuhnya.');
       if (!mounted) return;

@@ -100,7 +100,11 @@ void main() {
       );
 
       // Pasien awalnya offline
-      PatientPresenceService().setMockStatus(patientId, false);
+      PatientPresenceService().setMockStatus(
+        patientId,
+        false,
+        lastSeen: DateTime.now(),
+      );
 
       await tester.pumpWidget(
         const MaterialApp(
@@ -113,17 +117,19 @@ void main() {
 
       expect(find.text('Chat Pasien'), findsOneWidget);
       expect(find.text(patientName), findsOneWidget);
+      expect(find.text('Offline'), findsNothing);
+      expect(find.textContaining('Terakhir dilihat'), findsOneWidget);
 
       // Pasien sekarang online di aplikasi
       PatientPresenceService().setMockStatus(patientId, true);
       await tester.pumpAndSettle();
 
-      // Badge teks Online harus ada
+      // Badge teks Online harus ada dan tepat di bawah nama
       expect(find.text('Online'), findsWidgets);
     });
 
     testWidgets(
-        'ChatPage in Doctor POV reacts dynamically when patient goes from Online to Offline',
+        'ChatPage in Doctor POV reacts dynamically when patient goes from Online to Last Seen without showing Offline',
         (tester) async {
       // Pasien awalnya online
       PatientPresenceService().setMockStatus(patientId, true);
@@ -146,12 +152,21 @@ void main() {
       expect(find.text('Online'), findsOneWidget);
 
       // Pasien menutup aplikasi / keluar (set offline)
-      PatientPresenceService().setMockStatus(patientId, false);
+      final offlineTime = DateTime.now();
+      PatientPresenceService().setMockStatus(
+        patientId,
+        false,
+        lastSeen: offlineTime,
+      );
       await tester.pumpAndSettle();
 
-      // Status langsung berganti menjadi Offline secara real-time
-      expect(find.text('Offline'), findsOneWidget);
+      // Status langsung berganti menjadi Terakhir dilihat tanpa teks Offline
+      expect(find.text('Offline'), findsNothing);
       expect(find.text('Online'), findsNothing);
+      expect(
+        find.text(PatientPresenceService().formatLastSeenText(patientId)),
+        findsOneWidget,
+      );
     });
   });
 }

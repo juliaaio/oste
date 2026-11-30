@@ -77,6 +77,10 @@ class HasilScreeningPage extends StatefulWidget {
   /// Mode baca saja (read-only), misalnya saat dibuka oleh dokter
   final bool isReadOnly;
 
+  /// NORM pasien — opsional, diisi dari luar saat dokter membuka riwayat skrining pasien.
+  /// Jika kosong, NORM milik pengguna yang sedang login akan digunakan (mode pasien).
+  final String? patientNorm;
+
   const HasilScreeningPage({
     super.key,
     this.scorePercentage = 58,
@@ -91,6 +95,7 @@ class HasilScreeningPage extends StatefulWidget {
     this.autoSave = true,
     this.source = 'screening',
     this.isReadOnly = false,
+    this.patientNorm,
   });
 
   // Data default 13 input pengguna sesuai model terbaru (tanpa perubahan hormonal)
@@ -574,6 +579,37 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
             ],
           ),
           const SizedBox(height: 20),
+
+          // NORM pasien — tampilkan jika tersedia (read-only) atau milik pengguna (pasien)
+          Builder(builder: (context) {
+            final norm = widget.isReadOnly
+                ? (widget.patientNorm?.isNotEmpty == true ? widget.patientNorm! : '')
+                : (UserService().currentUser?.norm.isNotEmpty == true
+                    ? UserService().currentUser!.norm
+                    : '');
+            if (norm.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.badge_outlined,
+                    size: 13,
+                    color: _HasilColors.textLight,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    'No. RM: $norm',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: _HasilColors.textLight,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
 
           // Gauge Melingkar & Maskot Tulang
           Row(

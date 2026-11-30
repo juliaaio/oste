@@ -31,32 +31,70 @@ service cloud.firestore {
     // 1. Koleksi Pengguna (users) & Subkoleksi Riwayat Skrining (riwayat_skrining)
     // -------------------------------------------------------------------------
     // - Pengguna hanya dapat membaca dan memperbarui data profil miliknya sendiri (berdasarkan UID).
-    // - Admin yang terverifikasi di koleksi admins memiliki akses baca untuk kebutuhan manajemen.
+    // - Admin yang terverifikasi di koleksi admins memiliki akses penuh untuk manajemen.
     // - Pengguna dilarang menetapkan atau menaikkan hak akses menjadi Admin (case-insensitive).
     // - Role yang sudah ada tidak dapat diubah secara sepihak oleh pengguna melalui aplikasi.
+    // - NORM yang sudah ditetapkan tidak dapat diubah atau dihapus oleh pengguna.
+    function isValidNormFormat(val) {
+      return val is string && val.matches('^RM-[0-9]{4}-[0-9]{5,}$');
+    }
+
     match /users/{userId} {
-      allow read: if isOwner(userId) || isDoctor() || isAdmin() || (isAuthenticated() && resource.data.role.matches('(?i)^(doctor|dokter)$'));
-      allow write: if isAdmin() || (
+    allow read: if
+        isOwner(userId) ||
+        isDoctor() ||
+        isAdmin() ||
+        (isAuthenticated() &&
+        resource.data.role.matches('(?i)^(doctor|dokter)$') &&
+        resource.data.isActive == true);
+
+    // CREATE
+    allow create: if isAdmin() || (
+    isOwner(userId)
+    && (
+      !('role' in request.resource.data) ||
+      !request.resource.data.role.matches('(?i)^.*(admin|administrator).*$')
+    )
+    && (
+      !('norm' in request.resource.data) ||
+      request.resource.data.norm == '' ||
+      isValidNormFormat(request.resource.data.norm)
+    )
+);
+
+// UPDATE
+  allow update: if isAdmin() || (
+    isOwner(userId)
+    
         isOwner(userId)
         && (
           !('role' in request.resource.data) ||
           (
             !request.resource.data.role.matches('(?i)^.*(admin|administrator).*$') &&
-            (resource == null || request.resource.data.role == resource.data.role)
+            (
+              !('role' in resource.data) ||
+              resource.data.role == '' ||
+              request.resource.data.role == resource.data.role
+            )
           )
         )
-      ) || (
-        // Mengizinkan pasien terautentikasi untuk memperbarui agregat rating dan reviewCount dokter
-        isAuthenticated() &&
-        resource.data.role.matches('(?i)^(doctor|dokter)$') &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'averageRating', 'reviewCount', 'updatedAt'])
+        && (
+          (!('norm' in resource.data) || resource.data.norm == '')
+            ? (
+                !('norm' in request.resource.data) ||
+                request.resource.data.norm == '' ||
+                isValidNormFormat(request.resource.data.norm)
+              )
+            : (
+                'norm' in request.resource.data &&
+                request.resource.data.norm == resource.data.norm
+              )
+        )
       );
 
-      // Subkoleksi ulasan dokter: users/{doctorUid}/reviews/{patientUid}
-      // - User harus login (isAuthenticated).
-      // - Semua user login boleh membaca review dokter.
-      // - Pasien hanya boleh membuat atau mengupdate review miliknya sendiri (UID == reviewId).
-      // - Review tidak boleh dihapus.
+      allow delete: if isAdmin() || isOwner(userId);
+
+      // Subkoleksi ulasan dokter: users/{doctorUid}/reviews/{userId}
       match /reviews/{reviewId} {
         allow read: if isAuthenticated();
         allow create, update: if isAuthenticated() && request.auth.uid == reviewId;
@@ -209,6 +247,29 @@ service cloud.firestore {
     match /exercise_videos/{videoId} {
       allow read: if true;
       allow write: if isAuthenticated();
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. Koleksi Counter Atomik (counters) untuk NORM Otomatis Pasien
+    // -------------------------------------------------------------------------
+    // - Digunakan oleh transaksi Firestore saat registrasi/migrasi pasien baru.
+    // - Hanya dokumen counter tahunan `patient_norm_{year}` yang diizinkan.
+    // - lastSequence wajib berupa integer yang bertambah secara inkremental (+1).
+    match /counters/{counterId} {
+      allow read: if isAuthenticated() &&
+        counterId.matches('^patient_norm_[0-9]{4}$');
+      allow create: if isAuthenticated() &&
+        counterId.matches('^patient_norm_[0-9]{4}$') &&
+        request.resource.data.lastSequence is int &&
+        request.resource.data.lastSequence == 1 &&
+        request.resource.data.year is int;
+      allow update: if isAuthenticated() &&
+        counterId.matches('^patient_norm_[0-9]{4}$') &&
+        request.resource.data.lastSequence is int &&
+        resource.data.lastSequence is int &&
+        request.resource.data.lastSequence == resource.data.lastSequence + 1 &&
+        (!('year' in resource.data) || request.resource.data.year == resource.data.year);
+      allow delete: if false;
     }
   }
 }

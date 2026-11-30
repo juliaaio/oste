@@ -18,6 +18,8 @@ class UserModel {
   /// ID dokter statis (doc_1, doc_2, dst.) yang ditautkan ke akun ini.
   /// Diisi saat dokter pertama kali login dan memilih profil mereka.
   final String linkedDoctorId;
+  /// Nomor Rekam Medis (NORM) otomatis untuk pasien, format `RM-YYYY-NNNNN`.
+  final String norm;
 
   const UserModel({
     required this.uid,
@@ -31,6 +33,7 @@ class UserModel {
     this.role = 'patient',
     this.specialist = '',
     this.linkedDoctorId = '',
+    this.norm = '',
   });
 
   /// Mengidentifikasi apakah pengguna memiliki peran dokter terverifikasi
@@ -126,6 +129,7 @@ class UserModel {
       role: parsedRole,
       specialist: _parseString(data['specialist']),
       linkedDoctorId: _parseString(data['linkedDoctorId']),
+      norm: _parseString(data['norm']),
     );
   }
 
@@ -143,6 +147,7 @@ class UserModel {
       'role': role,
       'specialist': specialist,
       'linkedDoctorId': linkedDoctorId,
+      if (norm.isNotEmpty) 'norm': norm,
     };
   }
 
@@ -161,6 +166,7 @@ class UserModel {
     String? role,
     String? specialist,
     String? linkedDoctorId,
+    String? norm,
   }) {
     return UserModel(
       uid: uid ?? this.uid,
@@ -174,6 +180,7 @@ class UserModel {
       role: role ?? this.role,
       specialist: specialist ?? this.specialist,
       linkedDoctorId: linkedDoctorId ?? this.linkedDoctorId,
+      norm: norm ?? this.norm,
     );
   }
 }

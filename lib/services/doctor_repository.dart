@@ -379,15 +379,14 @@ class DoctorRepository extends ChangeNotifier {
     await updateDoctorProfile(updated, includeSchedule: true);
   }
 
-  /// Soft delete dokter (Admin): mengubah `isActive = false`, tidak menghapus dokumen atau akun Auth.
+  /// Soft delete dokter (Admin): mengubah `isActive = false` di Firestore dan
+  /// langsung menghapus dari list lokal agar UI ter-refresh seketika.
   Future<void> deleteDoctor(String uid) async {
     if (uid.isEmpty) return;
 
-    final index = _doctors.indexWhere((d) => d.uid == uid || d.id == uid);
-    if (index != -1) {
-      _doctors[index] = _doctors[index].copyWith(isActive: false);
-      notifyListeners();
-    }
+    // Hapus dari cache lokal terlebih dahulu agar UI langsung ter-refresh
+    _doctors.removeWhere((d) => d.uid == uid || d.id == uid);
+    notifyListeners();
 
     final ref = _usersRef;
     if (ref != null) {
