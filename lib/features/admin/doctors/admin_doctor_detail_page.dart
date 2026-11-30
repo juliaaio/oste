@@ -118,16 +118,28 @@ class AdminDoctorDetailPage extends StatelessWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      await DoctorRepository().deleteDoctor(doc.id);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Dokter "${doc.name}" berhasil dihapus.'),
-            backgroundColor: _DetailDoctorColors.deleteRed,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        Navigator.pop(context);
+      try {
+        await DoctorRepository().deleteDoctor(doc.id);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Dokter "${doc.name}" berhasil dihapus.'),
+              backgroundColor: const Color(0xFF16A34A),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          Navigator.pop(context);
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Gagal menghapus dokter: $e'),
+              backgroundColor: _DetailDoctorColors.deleteRed,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
       }
     }
   }

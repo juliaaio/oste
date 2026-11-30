@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:oste/core/utils/presence_formatter.dart';
+import 'package:oste/core/widgets/presence_status_text.dart';
 import 'package:oste/features/consultation/chat_bubble.dart';
 import 'package:oste/models/consultation_summary_model.dart';
 import 'package:oste/models/doctor_model.dart';
@@ -53,7 +55,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   String _consultationStatus = 'unread';
   String _chatStatus = 'active'; // 'active' | 'closed'
   String _currentSessionId = '';
+<<<<<<< HEAD
   String _patientNorm = ''; // NORM pasien — diisi saat isDoctorPOV
+=======
+  DateTime? _fallbackChatUpdatedAt;
+>>>>>>> ebe36cc27c6d44150629011f4f5047b0c20bf5a9
 
   String get _effectiveDoctorId =>
       widget.doctor.uid.isNotEmpty ? widget.doctor.uid : widget.doctor.id;
@@ -155,6 +161,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     if (found.chatId.isNotEmpty) {
       _chatStatus = found.status;
       _currentSessionId = found.sessionId;
+      _fallbackChatUpdatedAt = found.updatedAt;
     }
     if (_consultationStatus == 'completed') {
       _chatStatus = 'closed';
@@ -203,14 +210,21 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               ? 'closed'
               : 'active';
           final nextSessionId = data?['sessionId']?.toString() ?? _currentSessionId;
+          final nextUpdatedAt = PresenceFormatter.parseTimestamp(
+            data?['latestTimestamp'] ?? data?['updatedAt'],
+          );
 
           if (_consultationStatus != nextConsultationStatus ||
               _chatStatus != nextChatStatus ||
-              _currentSessionId != nextSessionId) {
+              _currentSessionId != nextSessionId ||
+              (nextUpdatedAt != null && nextUpdatedAt != _fallbackChatUpdatedAt)) {
             setState(() {
               _consultationStatus = nextConsultationStatus;
               _chatStatus = nextChatStatus;
               _currentSessionId = nextSessionId;
+              if (nextUpdatedAt != null) {
+                _fallbackChatUpdatedAt = nextUpdatedAt;
+              }
             });
           }
         }
@@ -642,6 +656,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   /// AppBar yang menampilkan identitas lawan bicara (Pasien di POV Dokter, atau Dokter di POV Pasien)
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
+      toolbarHeight: 64,
       backgroundColor: Colors.white,
       elevation: 0,
       leading: IconButton(
@@ -660,13 +675,18 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         ]),
         builder: (context, _) {
           final isDoctorOnline =
-              DoctorPresenceService().isOnline(widget.doctor.id);
+              DoctorPresenceService().isOnline(_effectiveDoctorId);
           final isPatientOnline = PatientPresenceService().isOnline(
             _effectivePatientId,
             fallback: widget.isPatientOnline,
           );
           final isOnline =
               widget.isDoctorPOV ? isPatientOnline : isDoctorOnline;
+          final DateTime? rawLastSeen = widget.isDoctorPOV
+              ? (PatientPresenceService().getLastSeen(_effectivePatientId) ??
+                  _fallbackChatUpdatedAt)
+              : (DoctorPresenceService().getLastSeen(_effectiveDoctorId) ??
+                  _fallbackChatUpdatedAt);
 
           final isPartnerAdmin = widget.isDoctorPOV &&
               ((widget.patientName?.toLowerCase().contains('admin') == true) ||
@@ -827,51 +847,37 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                         ],
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            widget.isDoctorPOV
-                                ? (isPartnerAdmin
-                                    ? 'Administrator Osteo'
-                                    : 'Pasien OsteoCare')
-                                : widget.doctor.specialist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w400,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Text(
-                          '·',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF94A3B8),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          isOnline
-                              ? 'Online'
-                              : (widget.isDoctorPOV
-                                  ? 'Offline'
-                                  : DoctorPresenceService()
-                                      .formatLastSeenText(widget.doctor.uid)),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: isOnline
-                                ? const Color(0xFF10B981)
-                                : const Color(0xFF94A3B8),
-                          ),
-                        ),
-                      ],
+                    const SizedBox(height: 1.5),
+                    Text(
+                      widget.isDoctorPOV
+                          ? (isPartnerAdmin
+                              ? 'Administrator Osteo'
+                              : 'Pasien OsteoCare')
+                          : widget.doctor.specialist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w400,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                    const SizedBox(height: 1.5),
+                    PresenceStatusRow(
+                      isOnline: isOnline,
+                      lastSeen: rawLastSeen,
+                      dotSize: 6.5,
+                      dotSpacing: 5,
+                      onlineStyle: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF10B981),
+                      ),
+                      lastSeenStyle: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF64748B),
+                      ),
                     ),
                     if (widget.isDoctorPOV && !isPartnerAdmin && _patientNorm.isNotEmpty) ...[
                       const SizedBox(height: 1),

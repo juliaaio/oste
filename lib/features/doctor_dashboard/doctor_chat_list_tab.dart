@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:oste/core/widgets/presence_status_text.dart';
 import 'package:oste/features/consultation/chat_page.dart';
 import 'package:oste/features/doctor_dashboard/widgets/doctor_decorations.dart';
 import 'package:oste/models/doctor_model.dart';
@@ -56,7 +57,9 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
       stream: _conversationsStream,
       initialData: ChatService().conversations,
       builder: (context, snapshot) {
-        final cleanList = snapshot.data ?? ChatService().conversations;
+        final rawList = snapshot.data ?? ChatService().conversations;
+        final cleanList = List<ConversationSummary>.from(rawList);
+        ChatService.sortDoctorConversationsFifoInPlace(cleanList);
 
         // Bagi menjadi 3 kategori berdasarkan consultationStatus dari Firestore
         // All: seluruh percakapan pasien yang pernah dibuat
@@ -380,12 +383,22 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
     ConversationSummary item, {
     String categoryType = 'all',
   }) {
-    final isPatientOnline = PatientPresenceService().isOnline(
-      item.patientId,
-      fallback: item.isOnline,
-    );
+    final int unreadCount = item.unreadCountDoctor > 0
+        ? item.unreadCountDoctor
+        : item.unreadCount;
 
-    return InkWell(
+    return ListenableBuilder(
+      listenable: PatientPresenceService(),
+      builder: (context, _) {
+        final isPatientOnline = PatientPresenceService().isOnline(
+          item.patientId,
+          fallback: item.isOnline,
+        );
+        final DateTime? lastSeen =
+            PatientPresenceService().getLastSeen(item.patientId) ??
+                item.updatedAt;
+
+        return InkWell(
       onTap: () async {
         // Tandai percakapan sebagai sudah dibaca
         ChatService().markConversationAsRead(item.chatId);
@@ -423,6 +436,9 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
 
         // Setelah kembali dari chat, pastikan status read tetap tersinkronisasi
         ChatService().markConversationAsRead(item.chatId);
+        if (mounted) {
+          setState(() {});
+        }
       },
       borderRadius: BorderRadius.circular(18),
       child: Container(
@@ -541,10 +557,12 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
                           ),
                         ),
                       ],
-                      const SizedBox(width: 8),
-                      // Keterangan status Online / Offline
-                      _buildStatusBadge(isPatientOnline),
                     ],
+                  ),
+                  const SizedBox(height: 2),
+                  PresenceStatusRow(
+                    isOnline: isPatientOnline,
+                    lastSeen: lastSeen,
                   ),
                   const SizedBox(height: 3),
                   Text(
@@ -564,7 +582,7 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
 
             const SizedBox(width: 10),
 
-            // ── Waktu Pesan Terakhir ──────────────────────────────────────
+            // ── Waktu Pesan Terakhir & Badge Pesan Baru ───────────────────
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
@@ -577,53 +595,52 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
                     color: Color(0xFF94A3B8),
                   ),
                 ),
-                const SizedBox(height: 20),
+                if (unreadCount > 0) ...[
+                  const SizedBox(height: 6),
+                  _buildUnreadBadge(unreadCount),
+                ] else
+                  const SizedBox(height: 20),
               ],
             ),
           ],
         ),
       ),
     );
+      },
+    );
   }
 
-  /// Badge status keterangan Online / Offline identik dengan kartu konsultasi dokter
-  Widget _buildStatusBadge(bool isOnline) {
+  /// Badge bulat hijau bergaya WhatsApp untuk jumlah pesan baru yang belum dibuka dokter
+  Widget _buildUnreadBadge(int unreadCount) {
+    final String label = unreadCount > 99 ? '99+' : '$unreadCount';
+    final bool isSingleDigit = unreadCount <= 9;
+
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 8,
-        vertical: 2.5,
-      ),
+      width: isSingleDigit ? 20 : null,
+      height: 20,
+      constraints: isSingleDigit
+          ? null
+          : const BoxConstraints(minWidth: 20, minHeight: 20),
+      padding: isSingleDigit
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(
-        color: isOnline
-            ? const Color(0xFFE5F9EC)
-            : const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(10),
+        color: const Color(0xFF16A34A),
+        shape: isSingleDigit ? BoxShape.circle : BoxShape.rectangle,
+        borderRadius: isSingleDigit ? null : BorderRadius.circular(10),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: isOnline
-                  ? const Color(0xFF16B86A)
-                  : const Color(0xFF94A3B8),
-              shape: BoxShape.circle,
-            ),
+      child: Center(
+        widthFactor: isSingleDigit ? null : 1,
+        heightFactor: isSingleDigit ? null : 1,
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+            height: 1.0,
           ),
-          const SizedBox(width: 4),
-          Text(
-            isOnline ? 'Online' : 'Offline',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: isOnline
-                  ? const Color(0xFF16B86A)
-                  : const Color(0xFF94A3B8),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

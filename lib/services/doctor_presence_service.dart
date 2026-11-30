@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:oste/core/utils/presence_formatter.dart';
 
 /// Layanan singleton untuk mengelola status online/offline dokter secara real-time
 /// menggunakan Cloud Firestore sebagai backend presence (otomatis via login, logout, dan lifecycle).
@@ -32,7 +33,13 @@ class DoctorPresenceService extends ChangeNotifier {
   /// Dipanggil otomatis saat dokter login atau app lifecycle `resumed`.
   Future<void> setOnline(String doctorUid, {String doctorId = ''}) async {
     if (doctorUid.isEmpty) return;
+    final now = DateTime.now();
     _onlineStatus[doctorUid] = true;
+    _lastSeenMap[doctorUid] = now;
+    if (doctorId.isNotEmpty) {
+      _onlineStatus[doctorId] = true;
+      _lastSeenMap[doctorId] = now;
+    }
     notifyListeners();
 
     try {
@@ -98,11 +105,8 @@ class DoctorPresenceService extends ChangeNotifier {
               ? statusStr == 'online'
               : (data['isOnline'] as bool? ?? false);
 
-          final rawLastSeen = data['lastSeen'];
-          DateTime? lastSeenDate;
-          if (rawLastSeen is Timestamp) {
-            lastSeenDate = rawLastSeen.toDate();
-          }
+          final DateTime? lastSeenDate =
+              PresenceFormatter.parseTimestamp(data['lastSeen']);
 
           _onlineStatus[doctorUid] = isOnline;
           if (doctorId.isNotEmpty) {
@@ -151,13 +155,27 @@ class DoctorPresenceService extends ChangeNotifier {
     return _lastSeenMap[doctorUid];
   }
 
-  /// Format teks status offline untuk UI pasien: `Terakhir aktif HH:mm` (atau `Offline` jika belum ada lastSeen).
-  String formatLastSeenText(String doctorUid) {
-    final lastSeen = getLastSeen(doctorUid);
-    if (lastSeen == null) return 'Offline';
-    final hh = lastSeen.hour.toString().padLeft(2, '0');
-    final mm = lastSeen.minute.toString().padLeft(2, '0');
-    return 'Terakhir aktif $hh:$mm';
+  /// Mengembalikan detail tampilan Last Seen (teks & penanda marquee) bergaya WhatsApp.
+  LastSeenDisplay formatLastSeenDisplay(
+    String doctorUid, {
+    DateTime? fallbackLastSeen,
+    DateTime? now,
+  }) {
+    final lastSeen = getLastSeen(doctorUid) ?? fallbackLastSeen;
+    return PresenceFormatter.formatLastSeen(lastSeen, now: now);
+  }
+
+  /// Format teks status offline bergaya WhatsApp (tanpa teks "Offline").
+  String formatLastSeenText(
+    String doctorUid, {
+    DateTime? fallbackLastSeen,
+    DateTime? now,
+  }) {
+    return formatLastSeenDisplay(
+      doctorUid,
+      fallbackLastSeen: fallbackLastSeen,
+      now: now,
+    ).text;
   }
 
   /// Stream status online untuk satu dokter tertentu (berdasarkan UID dokter).

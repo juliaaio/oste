@@ -121,15 +121,27 @@ class _AdminDoctorListPageState extends State<AdminDoctorListPage> {
     );
 
     if (confirmed == true && mounted) {
-      await DoctorRepository().deleteDoctor(doctor.id);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Data "${doctor.name}" berhasil dihapus.'),
-            backgroundColor: _AdminDoctorColors.deleteIcon,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+      try {
+        await DoctorRepository().deleteDoctor(doctor.id);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Data "${doctor.name}" berhasil dihapus.'),
+              backgroundColor: _AdminDoctorColors.activeGreen,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Gagal menghapus dokter: $e'),
+              backgroundColor: _AdminDoctorColors.deleteIcon,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
       }
     }
   }
@@ -192,7 +204,7 @@ class _AdminDoctorListPageState extends State<AdminDoctorListPage> {
                               ),
                             ),
                             child: Text(
-                              '${repo.totalCount} Dokter',
+                              '${repo.activeCount} Dokter',
                               style: const TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
@@ -322,10 +334,12 @@ class _AdminDoctorListPageState extends State<AdminDoctorListPage> {
               child: AnimatedBuilder(
                 animation: repo,
                 builder: (context, _) {
-                  final allDoctors = repo.allDoctors;
+                  // Hanya tampilkan dokter yang aktif (isActive == true).
+                  // Dokter yang dihapus (isActive: false) tidak muncul di list.
+                  final activeDoctors = repo.activeDoctors;
                   final filtered = _searchQuery.isEmpty
-                      ? allDoctors
-                      : allDoctors.where((d) {
+                      ? activeDoctors
+                      : activeDoctors.where((d) {
                           return d.name.toLowerCase().contains(_searchQuery) ||
                               d.specialist.toLowerCase().contains(_searchQuery) ||
                               d.hospital.toLowerCase().contains(_searchQuery);

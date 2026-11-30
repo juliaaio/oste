@@ -423,20 +423,30 @@ class _DoctorListPageState extends State<DoctorListPage> {
                         ],
                       ),
                     )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-                      itemCount: filtered.length,
-                      itemBuilder: (context, index) {
-                        final doctor = filtered[index];
-                        return DoctorCard(
-                          doctor: doctor,
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    DoctorProfilePage(doctor: doctor),
+                  : ListenableBuilder(
+                      listenable: ChatService(),
+                      builder: (context, _) {
+                        final sortedDoctors =
+                            ChatService().sortDoctorsByLatestChat(filtered);
+                        return ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                          itemCount: sortedDoctors.length,
+                          itemBuilder: (context, index) {
+                            final doctor = sortedDoctors[index];
+                            return DoctorCard(
+                              key: ValueKey(
+                                doctor.uid.isNotEmpty ? doctor.uid : doctor.id,
                               ),
+                              doctor: doctor,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        DoctorProfilePage(doctor: doctor),
+                                  ),
+                                );
+                              },
                             );
                           },
                         );

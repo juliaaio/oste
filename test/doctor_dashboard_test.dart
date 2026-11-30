@@ -147,9 +147,10 @@ void main() {
       expect(find.text('Siti Rahmawati'), findsOneWidget);
       expect(find.text('Ahmad Maulana'), findsOneWidget);
 
-      // Keterangan status Online dan Offline pada kartu pasien
+      // Keterangan status Online dan Terakhir dilihat pada kartu pasien (tidak menampilkan Offline)
       expect(find.text('Online'), findsWidgets);
-      expect(find.text('Offline'), findsWidgets);
+      expect(find.text('Offline'), findsNothing);
+      expect(find.textContaining('Terakhir dilihat'), findsWidgets);
     });
 
     testWidgets('Tapping bottom nav Riwayat switches to Riwayat tab',
