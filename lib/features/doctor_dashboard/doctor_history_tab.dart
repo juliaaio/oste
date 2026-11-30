@@ -43,7 +43,7 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
       _screeningStream = FirebaseFirestore.instance
           .collectionGroup('riwayat_skrining')
           .snapshots();
-    } catch (_) {
+    } catch (e) {
       _screeningStream = null;
     }
 
@@ -51,7 +51,7 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
       _consultationStream = FirebaseFirestore.instance
           .collection('consultations')
           .snapshots();
-    } catch (_) {
+    } catch (e) {
       _consultationStream = null;
     }
 
@@ -59,7 +59,7 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
       _legacyConsultationStream = FirebaseFirestore.instance
           .collectionGroup('riwayat_konsultasi')
           .snapshots();
-    } catch (_) {
+    } catch (e) {
       _legacyConsultationStream = null;
     }
   }
@@ -206,6 +206,21 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                         (linkedDoctorId.isNotEmpty && (d.uid == linkedDoctorId || d.id == linkedDoctorId))) {
                       if (d.uid.isNotEmpty) currentDoctorIds.add(d.uid.trim());
                       if (d.id.isNotEmpty) currentDoctorIds.add(d.id.trim());
+                    }
+                  }
+
+                  // Tambahkan doctorId dari chat conversations sebagai fallback
+                  // agar doctorId tetap tersedia meskipun UserService belum selesai load
+                  for (final conv in chatService.conversations) {
+                    final cDoctorId = conv.doctorId.trim();
+                    if (cDoctorId.isNotEmpty) {
+                      // Hanya tambahkan jika doctorId conversation cocok dengan auth uid
+                      // (artinya conversation ini milik dokter yang sedang login)
+                      if (authUid.isNotEmpty &&
+                          (conv.doctorId == authUid ||
+                           conv.chatId.contains(authUid))) {
+                        currentDoctorIds.add(cDoctorId);
+                      }
                     }
                   }
 

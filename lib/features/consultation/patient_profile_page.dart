@@ -140,7 +140,6 @@ class PatientProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    print('PATIENT ID = $patientId');
     return Scaffold(
       backgroundColor: _background,
       appBar: AppBar(
@@ -167,17 +166,6 @@ class PatientProfilePage extends StatelessWidget {
             .doc(patientId)
             .snapshots(),
         builder: (context, snapshot) {
-          // ── DEBUG SEMENTARA ──────────────────────────────────────
-          print("===== PATIENT PROFILE =====");
-          print("patientId = $patientId");
-          print("connectionState = ${snapshot.connectionState}");
-          print("hasData = ${snapshot.hasData}");
-          print("exists = ${snapshot.data?.exists}");
-          print("hasError = ${snapshot.hasError}");
-          print("error = ${snapshot.error}");
-          print("data = ${snapshot.data?.data()}");
-          // ─────────────────────────────────────────────────────────
-
           // ── Loading ──────────────────────────────────────────────
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(

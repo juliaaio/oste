@@ -207,16 +207,23 @@ class ConsultationHistoryService extends ChangeNotifier {
   }) {
     final normalizedDoctorIds =
         doctorIds.map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
-    if (normalizedDoctorIds.isEmpty) return const [];
 
     final targetPatientId = patientId?.trim() ?? '';
     final filtered = consultations.where((item) {
       final docId = item.doctorId.trim();
-      final docMatch = DoctorRepository().getDoctorById(docId);
-      final isDoctorMatch = normalizedDoctorIds.contains(docId) ||
-          (docMatch != null &&
-              (normalizedDoctorIds.contains(docMatch.uid.trim()) ||
-                  normalizedDoctorIds.contains(docMatch.id.trim())));
+
+      // Jika dokterIds kosong (user belum di-load), tampilkan semua yg statusnya completed
+      // agar riwayat tidak kosong di render pertama
+      bool isDoctorMatch;
+      if (normalizedDoctorIds.isEmpty) {
+        isDoctorMatch = true;
+      } else {
+        final docMatch = DoctorRepository().getDoctorById(docId);
+        isDoctorMatch = normalizedDoctorIds.contains(docId) ||
+            (docMatch != null &&
+                (normalizedDoctorIds.contains(docMatch.uid.trim()) ||
+                    normalizedDoctorIds.contains(docMatch.id.trim())));
+      }
 
       if (!isDoctorMatch) return false;
       final status = item.consultationStatus.toLowerCase().trim();
