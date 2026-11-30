@@ -21,6 +21,8 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   late TabController _tabController;
+  String _streamDoctorUid = '';
+  Stream<List<ConversationSummary>>? _conversationsStream;
 
   @override
   void initState() {
@@ -29,6 +31,9 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
+    _streamDoctorUid = UserService().currentUser?.uid ?? '';
+    _conversationsStream =
+        ChatService().streamDoctorConversations(_streamDoctorUid);
     PatientPresenceService().startListeningAllPatients();
   }
 
@@ -43,8 +48,13 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
   @override
   Widget build(BuildContext context) {
     final doctorUid = UserService().currentUser?.uid ?? '';
+    if (doctorUid != _streamDoctorUid || _conversationsStream == null) {
+      _streamDoctorUid = doctorUid;
+      _conversationsStream =
+          ChatService().streamDoctorConversations(doctorUid);
+    }
     return StreamBuilder<List<ConversationSummary>>(
-      stream: ChatService().streamDoctorConversations(doctorUid),
+      stream: _conversationsStream,
       initialData: ChatService().conversations,
       builder: (context, snapshot) {
         final rawList = snapshot.data ?? ChatService().conversations;
