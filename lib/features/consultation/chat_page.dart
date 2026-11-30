@@ -53,6 +53,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   String _consultationStatus = 'unread';
   String _chatStatus = 'active'; // 'active' | 'closed'
   String _currentSessionId = '';
+  String _patientNorm = ''; // NORM pasien — diisi saat isDoctorPOV
 
   String get _effectiveDoctorId =>
       widget.doctor.uid.isNotEmpty ? widget.doctor.uid : widget.doctor.id;
@@ -111,6 +112,19 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       final targetPatientId = _effectivePatientId;
       if (targetPatientId.isNotEmpty) {
         PatientPresenceService().startListeningPatient(targetPatientId);
+
+        // Ambil NORM pasien untuk ditampilkan di AppBar
+        FirebaseFirestore.instance
+            .collection('users')
+            .doc(targetPatientId)
+            .get()
+            .then((doc) {
+          if (mounted) {
+            setState(() {
+              _patientNorm = doc.data()?['norm']?.toString() ?? '';
+            });
+          }
+        }).catchError((_) {});
       }
     } else {
       final patientUid = _effectivePatientId;
@@ -859,6 +873,19 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                         ),
                       ],
                     ),
+                    if (widget.isDoctorPOV && !isPartnerAdmin && _patientNorm.isNotEmpty) ...[
+                      const SizedBox(height: 1),
+                      Text(
+                        'No. RM: $_patientNorm',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF94A3B8),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

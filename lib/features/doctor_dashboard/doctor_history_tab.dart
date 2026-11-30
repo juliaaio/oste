@@ -21,6 +21,7 @@ class DoctorHistoryTab extends StatefulWidget {
 class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
   int _selectedTabIndex = 0; // 0 = Skrining Pasien, 1 = Riwayat Konsultasi
   final Map<String, String> _patientNamesCache = {};
+  final Map<String, String> _patientNormCache = {};
   final Set<String> _fetchingPatientIds = {};
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -91,9 +92,11 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
           .then((doc) {
         if (doc.exists && doc.data() != null) {
           final name = doc.data()!['name']?.toString().trim() ?? '';
-          if (name.isNotEmpty && mounted) {
+          final norm = doc.data()!['norm']?.toString().trim() ?? '';
+          if (mounted) {
             setState(() {
-              _patientNamesCache[patientId] = name;
+              if (name.isNotEmpty) _patientNamesCache[patientId] = name;
+              if (norm.isNotEmpty) _patientNormCache[patientId] = norm;
             });
           }
         }
@@ -503,6 +506,9 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                     autoSave: false,
                     source: 'history',
                     isReadOnly: true,
+                    patientNorm: item.patientId != null
+                        ? (_patientNormCache[item.patientId!] ?? '')
+                        : '',
                   ),
                 ),
               );

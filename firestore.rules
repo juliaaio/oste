@@ -31,21 +31,58 @@ service cloud.firestore {
     // 1. Koleksi Pengguna (users) & Subkoleksi Riwayat Skrining (riwayat_skrining)
     // -------------------------------------------------------------------------
     // - Pengguna hanya dapat membaca dan memperbarui data profil miliknya sendiri (berdasarkan UID).
-    // - Admin yang terverifikasi di koleksi admins memiliki akses baca untuk kebutuhan manajemen.
+    // - Admin yang terverifikasi di koleksi admins memiliki akses penuh untuk manajemen.
     // - Pengguna dilarang menetapkan atau menaikkan hak akses menjadi Admin (case-insensitive).
     // - Role yang sudah ada tidak dapat diubah secara sepihak oleh pengguna melalui aplikasi.
+    // - NORM yang sudah ditetapkan tidak dapat diubah atau dihapus oleh pengguna.
+    function isValidNormFormat(val) {
+      return val is string && val.matches('^RM-[0-9]{4}-[0-9]{5,}$');
+    }
+
     match /users/{userId} {
       allow read: if isOwner(userId) || isDoctor() || isAdmin() || (isAuthenticated() && resource.data.role == 'doctor' && resource.data.isActive == true);
-      allow write: if isAdmin() || (
+
+      allow create: if isAdmin() || (
+        isOwner(userId)
+        && (
+          !('role' in request.resource.data) ||
+          !request.resource.data.role.matches('(?i)^.*(admin|administrator).*$')
+        )
+        && (
+          !('norm' in request.resource.data) ||
+          request.resource.data.norm == '' ||
+          isValidNormFormat(request.resource.data.norm)
+        )
+      );
+
+      allow update: if isAdmin() || (
         isOwner(userId)
         && (
           !('role' in request.resource.data) ||
           (
             !request.resource.data.role.matches('(?i)^.*(admin|administrator).*$') &&
-            (resource == null || request.resource.data.role == resource.data.role)
+            (
+              !('role' in resource.data) ||
+              resource.data.role == '' ||
+              request.resource.data.role == resource.data.role
+            )
           )
         )
+        && (
+          (!('norm' in resource.data) || resource.data.norm == '')
+            ? (
+                !('norm' in request.resource.data) ||
+                request.resource.data.norm == '' ||
+                isValidNormFormat(request.resource.data.norm)
+              )
+            : (
+                'norm' in request.resource.data &&
+                request.resource.data.norm == resource.data.norm
+              )
+        )
       );
+
+      allow delete: if isAdmin() || isOwner(userId);
 
       // Subkoleksi ulasan dokter: users/{doctorUid}/reviews/{userId}
       match /reviews/{reviewId} {
@@ -198,6 +235,29 @@ service cloud.firestore {
     match /exercise_videos/{videoId} {
       allow read: if true;
       allow write: if isAuthenticated();
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. Koleksi Counter Atomik (counters) untuk NORM Otomatis Pasien
+    // -------------------------------------------------------------------------
+    // - Digunakan oleh transaksi Firestore saat registrasi/migrasi pasien baru.
+    // - Hanya dokumen counter tahunan `patient_norm_{year}` yang diizinkan.
+    // - lastSequence wajib berupa integer yang bertambah secara inkremental (+1).
+    match /counters/{counterId} {
+      allow read: if isAuthenticated() &&
+        counterId.matches('^patient_norm_[0-9]{4}$');
+      allow create: if isAuthenticated() &&
+        counterId.matches('^patient_norm_[0-9]{4}$') &&
+        request.resource.data.lastSequence is int &&
+        request.resource.data.lastSequence == 1 &&
+        request.resource.data.year is int;
+      allow update: if isAuthenticated() &&
+        counterId.matches('^patient_norm_[0-9]{4}$') &&
+        request.resource.data.lastSequence is int &&
+        resource.data.lastSequence is int &&
+        request.resource.data.lastSequence == resource.data.lastSequence + 1 &&
+        (!('year' in resource.data) || request.resource.data.year == resource.data.year);
+      allow delete: if false;
     }
   }
 }

@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:oste/features/consultation/chat_page.dart';
@@ -43,6 +44,9 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
   late final List<ChatMessage> _messages;
   late final bool _isFromExistingRecord;
 
+  /// NORM pasien — hanya diisi saat isDoctorPOV dan ada consultation.patientId
+  String _patientNorm = '';
+
   @override
   void initState() {
     super.initState();
@@ -60,6 +64,20 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
       _summary = c.summary;
       _messages = c.messages;
       _isFromExistingRecord = true;
+
+      // Ambil NORM pasien dari Firestore untuk tampilan POV dokter
+      if (widget.isDoctorPOV) {
+        final pid = c.patientId;
+        if (pid.isNotEmpty) {
+          FirebaseFirestore.instance.collection('users').doc(pid).get().then((doc) {
+            if (mounted) {
+              setState(() {
+                _patientNorm = doc.data()?['norm']?.toString() ?? '';
+              });
+            }
+          }).catchError((_) {});
+        }
+      }
     } else {
       _doctor = widget.doctor!;
       _messages = widget.messages ?? [];
@@ -294,6 +312,17 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
                                           color: Color(0xFF64748B),
                                         ),
                                       ),
+                                      if (_patientNorm.isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          'No. RM: $_patientNorm',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w500,
+                                            color: Color(0xFF94A3B8),
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),

@@ -65,6 +65,7 @@ class ProfilePage extends StatelessWidget {
           final birthDate = user?.birthDate.isNotEmpty == true ? user!.birthDate : '-';
           final weightStr = user?.weight != null ? '${user!.weight!.toStringAsFixed(0)} kg' : '-';
           final heightStr = user?.height != null ? '${user!.height!.toStringAsFixed(0)} cm' : '-';
+          final norm = (user?.norm.isNotEmpty == true) ? user!.norm : '-';
 
           // Ambil huruf pertama nama untuk avatar
           final String avatarLetter =
@@ -241,6 +242,10 @@ class ProfilePage extends StatelessWidget {
                           const SizedBox(height: 16),
 
                           // Baris data pribadi dengan icon
+                          if (!isDoctor) ...[
+                            _buildDataRow(Icons.badge_outlined, 'No. Rekam Medis', norm),
+                            _buildDivider(),
+                          ],
                           _buildDataRow(Icons.person_outline_rounded,    'Nama Lengkap', name),
                           _buildDivider(),
                           _buildDataRow(Icons.email_outlined,            'Email',        email),
