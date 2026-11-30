@@ -33,6 +33,7 @@ class HistoryModel {
   // Detail identitas pasien
   final String? patientName;
   final String? patientId;
+  final String? patientNorm;
 
   const HistoryModel({
     required this.id,
@@ -50,6 +51,7 @@ class HistoryModel {
     this.consultation,
     this.patientName,
     this.patientId,
+    this.patientNorm,
   });
 
   /// Factory untuk membuat HistoryModel dari hasil skrining mandiri
@@ -67,6 +69,7 @@ class HistoryModel {
     List<String>? recommendations,
     String? patientName,
     String? patientId,
+    String? patientNorm,
   }) {
     return HistoryModel(
       id: id,
@@ -83,6 +86,7 @@ class HistoryModel {
       recommendations: recommendations,
       patientName: patientName,
       patientId: patientId,
+      patientNorm: patientNorm,
     );
   }
 
@@ -103,6 +107,7 @@ class HistoryModel {
       consultation: consultation,
       patientName: consultation.patientName,
       patientId: consultation.patientId,
+      patientNorm: null,
     );
   }
 
@@ -123,6 +128,7 @@ class HistoryModel {
     ConsultationHistory? consultation,
     String? patientName,
     String? patientId,
+    String? patientNorm,
   }) {
     return HistoryModel(
       id: id ?? this.id,
@@ -140,6 +146,7 @@ class HistoryModel {
       consultation: consultation ?? this.consultation,
       patientName: patientName ?? this.patientName,
       patientId: patientId ?? this.patientId,
+      patientNorm: patientNorm ?? this.patientNorm,
     );
   }
 
@@ -166,6 +173,8 @@ class HistoryModel {
       'userName': patientName,
       'patientId': patientId,
       'userId': patientId,
+      'patientNorm': patientNorm,
+      'norm': patientNorm,
     };
   }
 
@@ -225,6 +234,10 @@ class HistoryModel {
           map['namaPasien'] as String?,
       patientId: map['patientId'] as String? ??
           map['userId'] as String?,
+      patientNorm: map['patientNorm'] as String? ??
+          map['norm'] as String? ??
+          map['noRm'] as String? ??
+          map['patient_norm'] as String?,
     );
   }
 

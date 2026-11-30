@@ -665,6 +665,16 @@ class AdminDoctorDetailPage extends StatelessWidget {
   }
 
   Widget _buildDoctorAvatarImage(String imageUrl) {
+    if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+      return Image.network(
+        imageUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Image.asset(
+          'assets/images/doctors/dr1.jpg',
+          fit: BoxFit.cover,
+        ),
+      );
+    }
     final path = (imageUrl.isNotEmpty && imageUrl.startsWith('assets/'))
         ? imageUrl
         : 'assets/images/doctors/dr1.jpg';

@@ -103,7 +103,16 @@ class HistoryService extends ChangeNotifier {
             .collection('riwayat_skrining')
             .doc(screening.id);
 
-        await docRef.set(screening.toMap(), SetOptions(merge: true));
+        final mapData = screening.toMap();
+        final currentNorm = UserService().currentUser?.norm ?? '';
+        if ((mapData['patientNorm'] == null ||
+                (mapData['patientNorm'] as String).isEmpty) &&
+            currentNorm.isNotEmpty) {
+          mapData['patientNorm'] = currentNorm;
+          mapData['norm'] = currentNorm;
+        }
+
+        await docRef.set(mapData, SetOptions(merge: true));
         debugPrint('[HistoryService] Berhasil menyimpan skrining ke Firestore: ${screening.id}');
       }
     } catch (e) {

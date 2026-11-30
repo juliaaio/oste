@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:oste/features/history/models/history_model.dart';
 import 'package:oste/models/consultation_history_model.dart';
 import 'package:oste/services/user_service.dart';
+import 'package:oste/services/doctor_repository.dart';
 
 /// Layanan untuk mengelola penyimpanan & riwayat konsultasi medis via Firebase Firestore
 class ConsultationHistoryService extends ChangeNotifier {
@@ -13,6 +14,7 @@ class ConsultationHistoryService extends ChangeNotifier {
   factory ConsultationHistoryService() => _instance;
 
   ConsultationHistoryService._internal();
+
 
   FirebaseFirestore? get _firestore {
     try {
@@ -141,6 +143,15 @@ class ConsultationHistoryService extends ChangeNotifier {
             SetOptions(merge: true),
           );
 
+      // Simpan juga ke koleksi root 'consultations' agar dokter dapat membaca riwayat secara terpusat
+      final fs = _firestore;
+      if (fs != null) {
+        await fs.collection('consultations').doc(consultation.id).set(
+              data,
+              SetOptions(merge: true),
+            );
+      }
+
       debugPrint(
           '[ConsultationHistoryService] Berhasil menyimpan riwayat konsultasi: ${consultation.id} untuk user: $uid');
     } catch (e, stack) {
@@ -200,7 +211,14 @@ class ConsultationHistoryService extends ChangeNotifier {
 
     final targetPatientId = patientId?.trim() ?? '';
     final filtered = consultations.where((item) {
-      if (!normalizedDoctorIds.contains(item.doctorId.trim())) return false;
+      final docId = item.doctorId.trim();
+      final docMatch = DoctorRepository().getDoctorById(docId);
+      final isDoctorMatch = normalizedDoctorIds.contains(docId) ||
+          (docMatch != null &&
+              (normalizedDoctorIds.contains(docMatch.uid.trim()) ||
+                  normalizedDoctorIds.contains(docMatch.id.trim())));
+
+      if (!isDoctorMatch) return false;
       final status = item.consultationStatus.toLowerCase().trim();
       if (status != 'completed' && status != 'closed') return false;
       final pid = item.patientId.trim();

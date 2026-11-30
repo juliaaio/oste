@@ -94,22 +94,33 @@ class DoctorCard extends StatelessWidget {
                             ),
                           ),
                           child: ClipOval(
-                            child: Image.asset(
-                              (doctor.imageUrl.isNotEmpty &&
-                                      doctor.imageUrl.startsWith('assets/'))
-                                  ? doctor.imageUrl
-                                  : 'assets/images/doctors/dr1.jpg',
-                              width: 60,
-                              height: 60,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  Image.asset(
-                                'assets/images/doctors/dr1.jpg',
+                          child: doctor.imageUrl.startsWith('http')
+                            ? Image.network(
+                                doctor.imageUrl,
                                 width: 60,
                                 height: 60,
                                 fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Image.asset(
+                                  'assets/images/doctors/dr1.jpg',
+                                  width: 60,
+                                  height: 60,
+                                  fit: BoxFit.cover,
+                                ),
+                              )
+                            : Image.asset(
+                                doctor.imageUrl.isNotEmpty
+                                    ? doctor.imageUrl
+                                    : 'assets/images/doctors/dr1.jpg',
+                                width: 60,
+                                height: 60,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Image.asset(
+                                  'assets/images/doctors/dr1.jpg',
+                                  width: 60,
+                                  height: 60,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
-                            ),
                           ),
                         ),
                         if (unreadCount > 0)

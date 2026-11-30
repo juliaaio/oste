@@ -133,6 +133,7 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
           UserService().currentUser?.uid ??
           '';
       final currentUserName = UserService().currentUser?.name ?? '';
+      final currentNorm = UserService().currentUser?.norm ?? '';
       final now = DateTime.now();
 
       final newHistory = ConsultationHistory(
@@ -149,6 +150,7 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
         messages: _messages,
         patientId: currentUid,
         patientName: currentUserName,
+        patientNorm: currentNorm,
         createdAt: now,
         completedAt: now,
       );

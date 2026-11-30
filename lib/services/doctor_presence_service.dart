@@ -32,29 +32,32 @@ class DoctorPresenceService extends ChangeNotifier {
   /// Set status dokter menjadi Online di Firestore (`status = "online"`, `lastSeen = serverTimestamp()`).
   /// Dipanggil otomatis saat dokter login atau app lifecycle `resumed`.
   Future<void> setOnline(String doctorUid, {String doctorId = ''}) async {
-    if (doctorUid.isEmpty) return;
+    final cleanUid = doctorUid.trim();
+    if (cleanUid.isEmpty) return;
+    final cleanDocId = doctorId.trim();
     final now = DateTime.now();
-    _onlineStatus[doctorUid] = true;
-    _lastSeenMap[doctorUid] = now;
-    if (doctorId.isNotEmpty) {
-      _onlineStatus[doctorId] = true;
-      _lastSeenMap[doctorId] = now;
+
+    _onlineStatus[cleanUid] = true;
+    _lastSeenMap[cleanUid] = now;
+    if (cleanDocId.isNotEmpty) {
+      _onlineStatus[cleanDocId] = true;
+      _lastSeenMap[cleanDocId] = now;
     }
     notifyListeners();
 
     try {
       await FirebaseFirestore.instance
           .collection(_collection)
-          .doc(doctorUid)
+          .doc(cleanUid)
           .set({
-        'uid': doctorUid,
+        'uid': cleanUid,
         'status': 'online',
         'isOnline': true,
         'lastSeen': FieldValue.serverTimestamp(),
-        'doctorUid': doctorUid,
-        'doctorId': doctorId.isNotEmpty ? doctorId : doctorUid,
+        'doctorUid': cleanUid,
+        'doctorId': cleanDocId.isNotEmpty ? cleanDocId : cleanUid,
       }, SetOptions(merge: true));
-      debugPrint('[DoctorPresence] $doctorUid set ONLINE');
+      debugPrint('[DoctorPresence] $cleanUid set ONLINE');
     } catch (e) {
       debugPrint('[DoctorPresence] Gagal set online: $e');
     }
@@ -62,24 +65,33 @@ class DoctorPresenceService extends ChangeNotifier {
 
   /// Set status dokter menjadi Offline di Firestore (`status = "offline"`, `lastSeen = serverTimestamp()`).
   /// Dipanggil otomatis saat dokter logout atau app lifecycle `paused`/`inactive`/`detached`.
-  Future<void> setOffline(String doctorUid) async {
-    if (doctorUid.isEmpty) return;
-    _onlineStatus[doctorUid] = false;
-    _lastSeenMap[doctorUid] = DateTime.now();
+  Future<void> setOffline(String doctorUid, {String doctorId = ''}) async {
+    final cleanUid = doctorUid.trim();
+    if (cleanUid.isEmpty) return;
+    final cleanDocId = doctorId.trim();
+    final now = DateTime.now();
+
+    _onlineStatus[cleanUid] = false;
+    _lastSeenMap[cleanUid] = now;
+    if (cleanDocId.isNotEmpty) {
+      _onlineStatus[cleanDocId] = false;
+      _lastSeenMap[cleanDocId] = now;
+    }
     notifyListeners();
 
     try {
       await FirebaseFirestore.instance
           .collection(_collection)
-          .doc(doctorUid)
+          .doc(cleanUid)
           .set({
-        'uid': doctorUid,
+        'uid': cleanUid,
         'status': 'offline',
         'isOnline': false,
         'lastSeen': FieldValue.serverTimestamp(),
-        'doctorUid': doctorUid,
+        'doctorUid': cleanUid,
+        'doctorId': cleanDocId.isNotEmpty ? cleanDocId : cleanUid,
       }, SetOptions(merge: true));
-      debugPrint('[DoctorPresence] $doctorUid set OFFLINE');
+      debugPrint('[DoctorPresence] $cleanUid set OFFLINE');
     } catch (e) {
       debugPrint('[DoctorPresence] Gagal set offline: $e');
     }
@@ -98,8 +110,11 @@ class DoctorPresenceService extends ChangeNotifier {
           .listen((snapshot) {
         for (final doc in snapshot.docs) {
           final data = doc.data();
-          final doctorUid = doc.id;
-          final doctorId = data['doctorId']?.toString() ?? '';
+          final docId = doc.id.trim();
+          final doctorUidField = data['doctorUid']?.toString().trim() ?? '';
+          final doctorIdField = data['doctorId']?.toString().trim() ?? '';
+          final uidField = data['uid']?.toString().trim() ?? '';
+
           final statusStr = data['status']?.toString().toLowerCase().trim();
           final bool isOnline = statusStr != null && statusStr.isNotEmpty
               ? statusStr == 'online'
@@ -108,20 +123,24 @@ class DoctorPresenceService extends ChangeNotifier {
           final DateTime? lastSeenDate =
               PresenceFormatter.parseTimestamp(data['lastSeen']);
 
-          _onlineStatus[doctorUid] = isOnline;
-          if (doctorId.isNotEmpty) {
-            _onlineStatus[doctorId] = isOnline;
-          }
-          if (lastSeenDate != null) {
-            _lastSeenMap[doctorUid] = lastSeenDate;
-            if (doctorId.isNotEmpty) {
-              _lastSeenMap[doctorId] = lastSeenDate;
+          final keys = {
+            if (docId.isNotEmpty) docId,
+            if (doctorUidField.isNotEmpty) doctorUidField,
+            if (doctorIdField.isNotEmpty) doctorIdField,
+            if (uidField.isNotEmpty) uidField,
+          };
+
+          for (final key in keys) {
+            _onlineStatus[key] = isOnline;
+            if (lastSeenDate != null) {
+              _lastSeenMap[key] = lastSeenDate;
             }
           }
         }
         notifyListeners();
       }, onError: (e) {
         debugPrint('[DoctorPresence] Error stream: $e');
+        _subscriptions.remove('_all');
       });
 
       _subscriptions['_all'] = sub;
@@ -141,18 +160,20 @@ class DoctorPresenceService extends ChangeNotifier {
 
   /// Ambil status online dokter dari cache berdasarkan UID Firebase dokter.
   bool isOnline(String doctorUid) {
+    final cleanUid = doctorUid.trim();
     if (!_subscriptions.containsKey('_all')) {
       startListeningAllDoctors();
     }
-    return _onlineStatus[doctorUid] ?? false;
+    return _onlineStatus[cleanUid] ?? false;
   }
 
   /// Ambil waktu terakhir aktif (`lastSeen`) dokter berdasarkan UID Firebase.
   DateTime? getLastSeen(String doctorUid) {
+    final cleanUid = doctorUid.trim();
     if (!_subscriptions.containsKey('_all')) {
       startListeningAllDoctors();
     }
-    return _lastSeenMap[doctorUid];
+    return _lastSeenMap[cleanUid];
   }
 
   /// Mengembalikan detail tampilan Last Seen (teks & penanda marquee) bergaya WhatsApp.
@@ -180,9 +201,11 @@ class DoctorPresenceService extends ChangeNotifier {
 
   /// Stream status online untuk satu dokter tertentu (berdasarkan UID dokter).
   Stream<bool> onlineStream(String doctorUid) {
+    final cleanUid = doctorUid.trim();
+    if (cleanUid.isEmpty) return Stream.value(false);
     return FirebaseFirestore.instance
         .collection(_collection)
-        .doc(doctorUid)
+        .doc(cleanUid)
         .snapshots()
         .map((doc) {
       if (!doc.exists) return false;
@@ -192,6 +215,6 @@ class DoctorPresenceService extends ChangeNotifier {
         return statusStr == 'online';
       }
       return data?['isOnline'] as bool? ?? false;
-    });
+    }).handleError((_) => false);
   }
 }

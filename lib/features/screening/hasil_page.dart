@@ -263,6 +263,9 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
       recommendations: recs,
       patientName: patientName,
       patientId: currentUser?.uid,
+      patientNorm: (widget.patientNorm != null && widget.patientNorm!.isNotEmpty)
+          ? widget.patientNorm
+          : currentUser?.norm,
     );
 
     HistoryService().addScreening(history);

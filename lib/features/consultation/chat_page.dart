@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:oste/core/utils/presence_formatter.dart';
 import 'package:oste/core/widgets/presence_status_text.dart';
 import 'package:oste/features/consultation/chat_bubble.dart';
+import 'package:oste/features/consultation/patient_profile_page.dart';
 import 'package:oste/models/consultation_summary_model.dart';
 import 'package:oste/models/doctor_model.dart';
 import 'package:oste/services/chat_service.dart';
@@ -100,6 +101,30 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       return widget.patientName![0].toUpperCase();
     }
     return 'P';
+  }
+
+  void _navigateToPatientProfile() {
+    final pid = _effectivePatientId;
+    if (!widget.isDoctorPOV || pid.isEmpty) return;
+    final isPartnerAdmin =
+        (widget.patientName?.toLowerCase().contains('admin') == true) ||
+        (widget.patientId?.toLowerCase().contains('admin') == true);
+    if (isPartnerAdmin) return;
+    debugPrint('==============================');
+    debugPrint('PATIENT ID = $pid');
+    debugPrint('patientName = ${widget.patientName}');
+    debugPrint('patientNorm = $_patientNorm');
+    debugPrint('==============================');
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PatientProfilePage(
+          patientId: pid,
+          initialName: widget.patientName,
+          initialNorm: _patientNorm,
+        ),
+      ),
+    );
   }
 
   @override
@@ -692,7 +717,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               // ── AVATAR LAWAN BICARA ─────────────────────────────────────
               if (widget.isDoctorPOV)
                 // Avatar Pasien atau Admin
-                Stack(
+                GestureDetector(
+                  onTap: _navigateToPatientProfile,
+                  child: Stack(
                   clipBehavior: Clip.none,
                   children: [
                     Container(
@@ -740,6 +767,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                       ),
                     ),
                   ],
+                  ),
                 )
               else
                 // Avatar Dokter (foto profil dokter)
@@ -803,21 +831,37 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   children: [
                     Row(
                       children: [
-                        Flexible(
-                          child: Text(
-                            widget.isDoctorPOV
-                                ? (widget.patientName ?? 'Pasien')
-                                : widget.doctor.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF1E293B),
-                              letterSpacing: -0.2,
+                        if (widget.isDoctorPOV)
+                          Flexible(
+                            child: GestureDetector(
+                              onTap: _navigateToPatientProfile,
+                              child: Text(
+                                widget.patientName ?? 'Pasien',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF1E293B),
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          Flexible(
+                            child: Text(
+                              widget.doctor.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF1E293B),
+                                letterSpacing: -0.2,
+                              ),
                             ),
                           ),
-                        ),
                         if (isPartnerAdmin) ...[
                           const SizedBox(width: 6),
                           Container(

@@ -1483,8 +1483,9 @@ class ChatService extends ChangeNotifier {
       sessionId = generateSessionId();
     }
 
-    // Lengkapi foto pasien dari profil users/{patientId} bila belum tersedia
-    if (resolvedPatientPhoto.isEmpty && patientId.isNotEmpty) {
+    String patientNorm = '';
+    // Lengkapi foto pasien dan Nomor Rekam Medis (No RM) dari profil users/{patientId} bila belum tersedia
+    if (patientId.isNotEmpty) {
       try {
         final userDoc = await FirebaseFirestore.instance
             .collection('users')
@@ -1492,15 +1493,23 @@ class ChatService extends ChangeNotifier {
             .get();
         if (userDoc.exists && userDoc.data() != null) {
           final ud = userDoc.data()!;
-          resolvedPatientPhoto =
-              (ud['photoUrl'] ?? ud['imageUrl'] ?? ud['avatarUrl'])?.toString() ?? '';
+          if (resolvedPatientPhoto.isEmpty) {
+            resolvedPatientPhoto =
+                (ud['photoUrl'] ?? ud['imageUrl'] ?? ud['avatarUrl'])?.toString() ?? '';
+          }
+          if (patientName.isEmpty) {
+            patientName = ud['name']?.toString() ?? '';
+          }
+          patientNorm = (ud['norm'] ?? ud['patientNorm'] ?? '').toString();
         }
       } catch (_) {}
     }
 
     final docMatch = DoctorRepository().getDoctorById(doctorId);
     if (docMatch != null) {
-      if (doctorId.isEmpty) doctorId = docMatch.uid;
+      if (doctorId.isEmpty || doctorId == docMatch.id) {
+        if (docMatch.uid.isNotEmpty) doctorId = docMatch.uid;
+      }
       if (doctorName.isEmpty) doctorName = docMatch.name;
       if (doctorPhoto.isEmpty) doctorPhoto = docMatch.imageUrl;
       if (doctorSpecialist.isEmpty) doctorSpecialist = docMatch.specialist;
@@ -1538,6 +1547,7 @@ class ChatService extends ChangeNotifier {
       doctorHospital: docMatch?.hospital ?? '',
       patientId: patientId,
       patientName: patientName,
+      patientNorm: patientNorm,
       patientPhoto: resolvedPatientPhoto,
       date: dateStr,
       time: timeStr,
