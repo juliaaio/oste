@@ -55,15 +55,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   String _consultationStatus = 'unread';
   String _chatStatus = 'active'; // 'active' | 'closed'
   String _currentSessionId = '';
-<<<<<<< HEAD
   String _patientNorm = ''; // NORM pasien — diisi saat isDoctorPOV
-=======
   DateTime? _fallbackChatUpdatedAt;
->>>>>>> ebe36cc27c6d44150629011f4f5047b0c20bf5a9
-
   String get _effectiveDoctorId =>
       widget.doctor.uid.isNotEmpty ? widget.doctor.uid : widget.doctor.id;
-
   String get _effectiveChatId {
     if (widget.chatId != null && widget.chatId!.isNotEmpty) {
       return widget.chatId!;
