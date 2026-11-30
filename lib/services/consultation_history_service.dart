@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:oste/features/history/models/history_model.dart';
 import 'package:oste/models/consultation_history_model.dart';
 import 'package:oste/services/user_service.dart';
 
@@ -184,5 +185,84 @@ class ConsultationHistoryService extends ChangeNotifier {
   void clear() {
     _histories.clear();
     notifyListeners();
+  }
+
+  /// Menyaring riwayat konsultasi yang telah selesai milik dokter tertentu.
+  /// Jika [patientId] diberikan, hanya mengembalikan konsultasi pasien tersebut.
+  static List<ConsultationHistory> filterCompletedConsultationsForDoctor({
+    required Iterable<ConsultationHistory> consultations,
+    required Set<String> doctorIds,
+    String? patientId,
+  }) {
+    final normalizedDoctorIds =
+        doctorIds.map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
+    if (normalizedDoctorIds.isEmpty) return const [];
+
+    final targetPatientId = patientId?.trim() ?? '';
+    final filtered = consultations.where((item) {
+      if (!normalizedDoctorIds.contains(item.doctorId.trim())) return false;
+      final status = item.consultationStatus.toLowerCase().trim();
+      if (status != 'completed' && status != 'closed') return false;
+      final pid = item.patientId.trim();
+      if (pid.isEmpty) return false;
+      if (targetPatientId.isNotEmpty && pid != targetPatientId) return false;
+      return true;
+    }).toList();
+
+    filtered.sort((a, b) {
+      final aTime = a.completedAt ?? a.createdAt;
+      final bTime = b.completedAt ?? b.createdAt;
+      if (aTime != null && bTime != null) {
+        return bTime.compareTo(aTime);
+      }
+      return b.id.compareTo(a.id);
+    });
+
+    return filtered;
+  }
+
+  /// Membangun daftar unik patientId dari konsultasi yang telah selesai untuk dokter tertentu.
+  static Set<String> extractDoctorPatientIds({
+    required Iterable<ConsultationHistory> consultations,
+    required Set<String> doctorIds,
+  }) {
+    final completed = filterCompletedConsultationsForDoctor(
+      consultations: consultations,
+      doctorIds: doctorIds,
+    );
+    return {
+      for (final item in completed)
+        if (item.patientId.trim().isNotEmpty) item.patientId.trim(),
+    };
+  }
+
+  /// Menyaring riwayat skrining agar hanya menampilkan milik pasien yang sudah pernah
+  /// menyelesaikan minimal satu konsultasi dengan dokter tersebut.
+  static List<HistoryModel> filterScreeningsForDoctor({
+    required Iterable<HistoryModel> screenings,
+    required Set<String> allowedPatientIds,
+  }) {
+    if (allowedPatientIds.isEmpty) return const [];
+
+    final filtered = screenings.where((item) {
+      final pid = item.patientId?.trim() ?? '';
+      return pid.isNotEmpty && allowedPatientIds.contains(pid);
+    }).toList();
+
+    filtered.sort((a, b) => b.tanggal.compareTo(a.tanggal));
+    return filtered;
+  }
+
+  /// Menyaring daftar item berdasarkan nama pasien tanpa duplikasi logika pencarian.
+  static List<T> filterByPatientNameSearch<T>({
+    required Iterable<T> items,
+    required String query,
+    required String Function(T) resolvePatientName,
+  }) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return items.toList();
+    return items
+        .where((item) => resolvePatientName(item).toLowerCase().contains(q))
+        .toList();
   }
 }
