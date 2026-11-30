@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:oste/core/widgets/presence_status_text.dart';
 import 'package:oste/features/consultation/chat_page.dart';
 import 'package:oste/features/consultation/consultation_history_page.dart';
 import 'package:oste/features/consultation/doctor_review_page.dart';
@@ -61,8 +62,12 @@ class DoctorProfilePage extends StatelessWidget {
                     ListenableBuilder(
                       listenable: DoctorPresenceService(),
                       builder: (context, _) {
+                        final doctorKey =
+                            doctor.uid.isNotEmpty ? doctor.uid : doctor.id;
                         final isOnline =
-                            DoctorPresenceService().isOnline(doctor.id);
+                            DoctorPresenceService().isOnline(doctorKey);
+                        final lastSeen =
+                            DoctorPresenceService().getLastSeen(doctorKey);
 
                         return Column(
                           children: [
@@ -208,20 +213,27 @@ class DoctorProfilePage extends StatelessWidget {
                                           ),
                                         ),
                                         const SizedBox(width: 5),
-                                        Text(
-                                          isOnline
-                                              ? 'Online'
-                                              : DoctorPresenceService()
-                                                  .formatLastSeenText(
-                                                      doctor.uid),
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: isOnline
-                                                ? const Color(0xFF15803D)
-                                                : const Color(0xFF64748B),
+                                        if (isOnline)
+                                          const Text(
+                                            'Online',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF15803D),
+                                            ),
+                                          )
+                                        else
+                                          Flexible(
+                                            child: PresenceStatusText(
+                                              lastSeen: lastSeen,
+                                              expandToMaxWidth: false,
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: Color(0xFF64748B),
+                                              ),
+                                            ),
                                           ),
-                                        ),
                                       ],
                                     ),
                                   ),

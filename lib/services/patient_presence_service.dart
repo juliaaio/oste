@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:oste/core/utils/presence_formatter.dart';
 
 /// Layanan singleton untuk mengelola status online/offline pasien secara real-time
 /// menggunakan Cloud Firestore sebagai backend presence.
@@ -23,6 +24,9 @@ class PatientPresenceService extends ChangeNotifier {
   // Cache status online per patientUid (misal 'patient_123', 'user_abc', dst.)
   final Map<String, bool> _onlineStatus = {};
 
+  // Cache waktu terakhir dilihat per patientUid
+  final Map<String, DateTime> _lastSeenMap = {};
+
   // Subscription stream untuk koleksi penuh atau per dokumen
   StreamSubscription<QuerySnapshot>? _allSubscription;
   final Map<String, StreamSubscription<DocumentSnapshot>> _docSubscriptions = {};
@@ -35,6 +39,7 @@ class PatientPresenceService extends ChangeNotifier {
     if (patientUid.isEmpty) return;
 
     _onlineStatus[patientUid] = true;
+    _lastSeenMap[patientUid] = DateTime.now();
     notifyListeners();
 
     try {
@@ -59,6 +64,7 @@ class PatientPresenceService extends ChangeNotifier {
     if (patientUid.isEmpty) return;
 
     _onlineStatus[patientUid] = false;
+    _lastSeenMap[patientUid] = DateTime.now();
     notifyListeners();
 
     try {
@@ -90,8 +96,21 @@ class PatientPresenceService extends ChangeNotifier {
         for (final doc in snapshot.docs) {
           final data = doc.data();
           final patientUid = doc.id;
+          final fieldUid = data['patientUid']?.toString() ?? '';
           final isOnline = data['isOnline'] as bool? ?? false;
           _onlineStatus[patientUid] = isOnline;
+          if (fieldUid.isNotEmpty) {
+            _onlineStatus[fieldUid] = isOnline;
+          }
+
+          final lastSeenDate =
+              PresenceFormatter.parseTimestamp(data['lastSeen']);
+          if (lastSeenDate != null) {
+            _lastSeenMap[patientUid] = lastSeenDate;
+            if (fieldUid.isNotEmpty) {
+              _lastSeenMap[fieldUid] = lastSeenDate;
+            }
+          }
         }
         notifyListeners();
       }, onError: (e) {
@@ -117,6 +136,12 @@ class PatientPresenceService extends ChangeNotifier {
         if (doc.exists) {
           final data = doc.data();
           _onlineStatus[patientUid] = data?['isOnline'] as bool? ?? false;
+
+          final lastSeenDate =
+              PresenceFormatter.parseTimestamp(data?['lastSeen']);
+          if (lastSeenDate != null) {
+            _lastSeenMap[patientUid] = lastSeenDate;
+          }
         } else {
           _onlineStatus[patientUid] = _onlineStatus[patientUid] ?? false;
         }
@@ -183,17 +208,58 @@ class PatientPresenceService extends ChangeNotifier {
     });
   }
 
+  /// Ambil waktu terakhir aktif (`lastSeen`) pasien berdasarkan UID.
+  DateTime? getLastSeen(String patientUid) {
+    if (patientUid.isNotEmpty &&
+        _allSubscription == null &&
+        !_docSubscriptions.containsKey(patientUid)) {
+      startListeningPatient(patientUid);
+    }
+    return _lastSeenMap[patientUid];
+  }
+
+  /// Mengembalikan detail tampilan Last Seen (teks & penanda marquee) bergaya WhatsApp.
+  LastSeenDisplay formatLastSeenDisplay(
+    String patientUid, {
+    DateTime? fallbackLastSeen,
+    DateTime? now,
+  }) {
+    final lastSeen = getLastSeen(patientUid) ?? fallbackLastSeen;
+    return PresenceFormatter.formatLastSeen(lastSeen, now: now);
+  }
+
+  /// Format teks status offline bergaya WhatsApp (tanpa teks "Offline").
+  String formatLastSeenText(
+    String patientUid, {
+    DateTime? fallbackLastSeen,
+    DateTime? now,
+  }) {
+    return formatLastSeenDisplay(
+      patientUid,
+      fallbackLastSeen: fallbackLastSeen,
+      now: now,
+    ).text;
+  }
+
   // ── UNTUK TESTING / MOCK ────────────────────────────────────────────────────
 
   @visibleForTesting
-  void setMockStatus(String patientUid, bool isOnline) {
+  void setMockStatus(
+    String patientUid,
+    bool isOnline, {
+    DateTime? lastSeen,
+  }) {
     _onlineStatus[patientUid] = isOnline;
+    if (lastSeen != null) {
+      _lastSeenMap[patientUid] = lastSeen;
+    }
     notifyListeners();
   }
 
   @visibleForTesting
   void clearForTesting() {
     _onlineStatus.clear();
+    _lastSeenMap.clear();
     stopListeningAllPatients();
   }
 }

@@ -27,7 +27,7 @@ void main() {
       UserService().setCurrentUserForTesting(null);
     });
 
-    test('setOnline sets status online and setOffline sets status offline with lastSeen HH:mm', () async {
+    test('setOnline sets status online and setOffline sets status offline with lastSeen WhatsApp format', () async {
       final presence = DoctorPresenceService();
 
       await presence.setOnline(testDoctorUid, doctorId: testDoctorUid);
@@ -38,11 +38,14 @@ void main() {
       expect(presence.getLastSeen(testDoctorUid), isNotNull);
 
       final text = presence.formatLastSeenText(testDoctorUid);
-      expect(text, startsWith('Terakhir aktif '));
-      expect(RegExp(r'^Terakhir aktif \d{2}:\d{2}$').hasMatch(text), isTrue);
+      expect(text, startsWith('Terakhir dilihat hari ini pukul '));
+      expect(
+        RegExp(r'^Terakhir dilihat hari ini pukul \d{2}\.\d{2}$').hasMatch(text),
+        isTrue,
+      );
     });
 
-    testWidgets('DoctorCard displays Online when online and Terakhir aktif HH:mm when offline',
+    testWidgets('DoctorCard displays Online when online and Terakhir dilihat hari ini pukul HH.mm when offline',
         (tester) async {
       final presence = DoctorPresenceService();
       const doctor = DoctorModel(
@@ -71,6 +74,7 @@ void main() {
       final expectedText = presence.formatLastSeenText(testDoctorUid);
       expect(find.text(expectedText), findsOneWidget);
       expect(find.text('Online'), findsNothing);
+      expect(find.text('Offline'), findsNothing);
     });
 
     testWidgets('DoctorDashboardPage lifecycle transitions presence automatically',
