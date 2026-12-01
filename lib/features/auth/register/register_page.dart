@@ -344,19 +344,12 @@ class _RegisterPageState extends State<RegisterPage> {
                   _buildRegisterButton(),
                   const SizedBox(height: 20),
 
-                  // 9. Divider "atau"
-                  _buildDivider(),
-                  const SizedBox(height: 20),
 
-                  // 10. Tombol "Daftar dengan Google"
-                  _buildGoogleSignUpButton(),
-                  const SizedBox(height: 22),
-
-                  // 11. Tulisan "Sudah punya akun? Masuk"
+                  // 9. Tulisan "Sudah punya akun? Masuk"
                   _buildLoginPrompt(),
                   const SizedBox(height: 26),
 
-                  // 12. Footer: Garis Hati & Motto
+                  // 10. Footer: Garis Hati & Motto
                   const SizedBox(
                     width: 150,
                     height: 18,
@@ -673,92 +666,7 @@ class _RegisterPageState extends State<RegisterPage> {
       ),
     );
   }
-
-  /// Pembatas "atau"
-  Widget _buildDivider() {
-    return const Row(
-      children: [
-        Expanded(
-          child: Divider(
-            color: Color(0xFFECEFF1),
-            thickness: 1.2,
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: 14),
-          child: Text(
-            'atau',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w400,
-              color: _RegisterColors.textLight,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Divider(
-            color: Color(0xFFECEFF1),
-            thickness: 1.2,
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Tombol "Daftar dengan Google" dengan border radius 30
-  Widget _buildGoogleSignUpButton() {
-    return Container(
-      width: double.infinity,
-      height: 52,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(
-          color: _RegisterColors.inputBorder,
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(30),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(30),
-          onTap: () {
-            // Aksi Google SignUp belum perlu diimplementasikan
-          },
-          child: const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: 20,
-                height: 20,
-                child: CustomPaint(
-                  painter: _GoogleLogoPainter(),
-                ),
-              ),
-              SizedBox(width: 12),
-              Text(
-                'Daftar dengan Google',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: _RegisterColors.textDark,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
+  
   /// Teks "Sudah punya akun? Masuk"
   Widget _buildLoginPrompt() {
     return Row(

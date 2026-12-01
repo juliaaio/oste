@@ -159,7 +159,7 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
               TabBar(
                 controller: _tabController,
                 isScrollable: true,
-                tabAlignment: TabAlignment.start,
+                tabAlignment: TabAlignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                 indicatorColor: Colors.transparent,

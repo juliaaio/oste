@@ -244,44 +244,48 @@ class DoctorHomeTab extends StatelessWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Row(
+                                      Row(
                                       children: [
-                                        RichText(
-                                          text: const TextSpan(
-                                            style: TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: -0.3,
+                                        Expanded(
+                                          child: RichText(
+                                            overflow: TextOverflow.ellipsis,
+                                            text: const TextSpan(
+                                              style: TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w800,
+                                                letterSpacing: -0.3,
+                                              ),
+                                              children: [
+                                                TextSpan(
+                                                  text: 'Osteo',
+                                                  style: TextStyle(
+                                                    color: Color(0xFF1E293B),
+                                                  ),
+                                                ),
+                                                TextSpan(
+                                                  text: 'Care',
+                                                  style: TextStyle(
+                                                    color: Color(0xFFF59E0B),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                            children: [
-                                              TextSpan(
-                                                text: 'Osteo',
-                                                style: TextStyle(
-                                                    color: Color(0xFF1E293B)),
-                                              ),
-                                              TextSpan(
-                                                text: 'Care',
-                                                style: TextStyle(
-                                                    color: Color(0xFFF59E0B)),
-                                              ),
-                                            ],
                                           ),
                                         ),
-                                        const Spacer(),
-                                        // Badge status Online/Offline otomatis (tanpa toggle manual)
+
+                                        const SizedBox(width: 6),
+
                                         AnimatedContainer(
-                                          duration: const Duration(
-                                              milliseconds: 200),
+                                          duration: const Duration(milliseconds: 200),
                                           padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
+                                            horizontal: 6,
                                             vertical: 3,
                                           ),
                                           decoration: BoxDecoration(
                                             color: isOnline
                                                 ? const Color(0xFFDCFCE7)
                                                 : const Color(0xFFF1F5F9),
-                                            borderRadius:
-                                                BorderRadius.circular(12),
+                                            borderRadius: BorderRadius.circular(12),
                                             border: Border.all(
                                               color: isOnline
                                                   ? const Color(0xFF86EFAC)
@@ -324,7 +328,7 @@ class DoctorHomeTab extends StatelessWidget {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        fontSize: 12.5,
+                                        fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
                                         color: Color(0xFF1E293B),
                                       ),
@@ -334,7 +338,7 @@ class DoctorHomeTab extends StatelessWidget {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        fontSize: 10,
+                                        fontSize: 9,
                                         color: Color(0xFF64748B),
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -405,8 +409,8 @@ class DoctorHomeTab extends StatelessWidget {
 
                         // Ilustrasi 3D Dokter
                         Image.asset(
-                          'assets/images/doctor_header_illustration.png',
-                          height: 155,
+                          'assets/images/doctor_dashboard2.png',
+                          height: 100,
                           fit: BoxFit.contain,
                           errorBuilder: (ctx, err, st) => const Icon(
                             Icons.medical_services_rounded,
