@@ -812,7 +812,7 @@ class CustomTextField extends StatelessWidget {
       children: [
         Expanded(
           child: Container(
-            height: 48,
+            constraints: const BoxConstraints(minHeight: 48),
             decoration: BoxDecoration(
               color: _ScreeningColors.inputBg,
               borderRadius: BorderRadius.circular(12),
@@ -821,7 +821,7 @@ class CustomTextField extends StatelessWidget {
                 width: 1.2,
               ),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             alignment: Alignment.centerLeft,
             child: TextField(
               controller: controller,
@@ -846,8 +846,8 @@ class CustomTextField extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 14),
-        SizedBox(
-          width: 44,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44),
           child: Text(
             unitText,
             style: const TextStyle(
@@ -970,9 +970,11 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 54,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: double.infinity,
+        minHeight: 54,
+      ),
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
@@ -980,6 +982,7 @@ class PrimaryButton extends StatelessWidget {
           foregroundColor: _ScreeningColors.textDark,
           elevation: 0,
           shadowColor: Colors.transparent,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           disabledBackgroundColor: _ScreeningColors.primaryYellow.withValues(alpha: 0.6),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(27),
@@ -997,13 +1000,17 @@ class PrimaryButton extends StatelessWidget {
             : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    text,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: _ScreeningColors.textDark,
-                      letterSpacing: -0.2,
+                  Flexible(
+                    child: Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: _ScreeningColors.textDark,
+                        letterSpacing: -0.2,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),

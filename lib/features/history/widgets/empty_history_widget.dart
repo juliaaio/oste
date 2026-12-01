@@ -76,9 +76,11 @@ class EmptyHistoryWidget extends StatelessWidget {
               const SizedBox(height: 24),
 
               // ── Tombol Aksi ──────────────────────────────────────────
-              SizedBox(
-                width: 180,
-                height: 48,
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: 180,
+                  minHeight: 48,
+                ),
                 child: ElevatedButton(
                   onPressed: onStartScreening,
                   style: ElevatedButton.styleFrom(
@@ -86,12 +88,17 @@ class EmptyHistoryWidget extends StatelessWidget {
                     foregroundColor: _EmptyHistoryColors.textDark,
                     elevation: 0,
                     shadowColor: Colors.transparent,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(30),
                     ),
                   ),
                   child: Text(
                     buttonText,
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,

@@ -399,46 +399,62 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
                             thickness: 1,
                           ),
                           const SizedBox(height: 10),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.calendar_today_rounded,
-                                    size: 14,
-                                    color: Color(0xFFF59E0B),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    _date,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF475569),
+                          SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 12,
+                              runSpacing: 6,
+                              children: [
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.calendar_today_rounded,
+                                      size: 14,
+                                      color: Color(0xFFF59E0B),
                                     ),
-                                  ),
-                                ],
-                              ),
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.access_time_rounded,
-                                    size: 14,
-                                    color: Color(0xFF94A3B8),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    _time,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        _date,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF475569),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.access_time_rounded,
+                                      size: 14,
                                       color: Color(0xFF94A3B8),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        _time,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                          color: Color(0xFF94A3B8),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                           if (widget.consultation != null &&
                               (widget.consultation!.soap != null ||
@@ -452,12 +468,14 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
                                   color: Color(0xFF64748B),
                                 ),
                                 const SizedBox(width: 6),
-                                Text(
-                                  'Durasi: ${widget.consultation!.durationLabel}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: Color(0xFF64748B),
+                                Expanded(
+                                  child: Text(
+                                    'Durasi: ${widget.consultation!.durationLabel}',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: Color(0xFF64748B),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -648,7 +666,7 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
               child: Container(
                 width: double.infinity,
-                height: 48,
+                constraints: const BoxConstraints(minHeight: 48),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF7C948),
                   borderRadius: BorderRadius.circular(24),
@@ -688,17 +706,24 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
                             );
                           }
                         : _handleBackToDashboard,
-                    child: Center(
-                      child: Text(
-                        (widget.consultation != null &&
-                                widget.consultation!.chatId.isNotEmpty)
-                            ? 'Lihat Riwayat Chat'
-                            : 'Kembali Ke Beranda',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF1E293B),
-                          letterSpacing: -0.2,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      child: Center(
+                        child: Text(
+                          (widget.consultation != null &&
+                                  widget.consultation!.chatId.isNotEmpty)
+                              ? 'Lihat Riwayat Chat'
+                              : 'Kembali Ke Beranda',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1E293B),
+                            letterSpacing: -0.2,
+                          ),
                         ),
                       ),
                     ),

@@ -45,13 +45,15 @@ class HistorySummaryCard extends StatelessWidget {
                 size: 22,
               ),
               SizedBox(width: 8),
-              Text(
-                'Ringkasan Riwayat',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF1E293B),
-                  letterSpacing: -0.2,
+              Expanded(
+                child: Text(
+                  'Ringkasan Riwayat',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1E293B),
+                    letterSpacing: -0.2,
+                  ),
                 ),
               ),
             ],
@@ -129,16 +131,19 @@ class _MetricItem extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          value,
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: isDate ? 13.5 : 20,
-            fontWeight: FontWeight.w800,
-            color: const Color(0xFF1E293B),
-            letterSpacing: -0.2,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: isDate ? 13.5 : 20,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF1E293B),
+              letterSpacing: -0.2,
+            ),
           ),
         ),
         const SizedBox(height: 4),

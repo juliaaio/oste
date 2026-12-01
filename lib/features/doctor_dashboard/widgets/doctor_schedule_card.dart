@@ -102,6 +102,7 @@ class _DoctorScheduleCardState extends State<DoctorScheduleCard> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
+                      flex: 5,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: const [
@@ -126,47 +127,55 @@ class _DoctorScheduleCardState extends State<DoctorScheduleCard> {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 8),
                     // Status Badge: 🟢 Sedang Praktik / 🔴 Tidak Praktik
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: isPracticing
-                            ? const Color(0xFFECFDF5)
-                            : const Color(0xFFFEF2F2),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
+                    Flexible(
+                      flex: 4,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
                           color: isPracticing
-                              ? const Color(0xFF10B981).withValues(alpha: 0.5)
-                              : const Color(0xFFEF4444).withValues(alpha: 0.5),
-                          width: 1,
+                              ? const Color(0xFFECFDF5)
+                              : const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: isPracticing
+                                ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                                : const Color(0xFFEF4444).withValues(alpha: 0.5),
+                            width: 1,
+                          ),
                         ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: isPracticing
-                                  ? const Color(0xFF10B981)
-                                  : const Color(0xFFEF4444),
-                              shape: BoxShape.circle,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: isPracticing
+                                    ? const Color(0xFF10B981)
+                                    : const Color(0xFFEF4444),
+                                shape: BoxShape.circle,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            isPracticing ? 'Sedang Praktik' : 'Tidak Praktik',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: isPracticing
-                                  ? const Color(0xFF047857)
-                                  : const Color(0xFFB91C1C),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                isPracticing ? 'Sedang Praktik' : 'Tidak Praktik',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isPracticing
+                                      ? const Color(0xFF047857)
+                                      : const Color(0xFFB91C1C),
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -193,12 +202,16 @@ class _DoctorScheduleCardState extends State<DoctorScheduleCard> {
                                 color: Color(0xFF94A3B8),
                               ),
                               SizedBox(width: 6),
-                              Text(
-                                'Tanggal Praktik',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: Color(0xFF64748B),
+                              Flexible(
+                                child: Text(
+                                  'Tanggal Praktik',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: Color(0xFF64748B),
+                                  ),
                                 ),
                               ),
                             ],
@@ -229,12 +242,16 @@ class _DoctorScheduleCardState extends State<DoctorScheduleCard> {
                                 color: Color(0xFF94A3B8),
                               ),
                               SizedBox(width: 6),
-                              Text(
-                                'Jam Praktik',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: Color(0xFF64748B),
+                              Flexible(
+                                child: Text(
+                                  'Jam Praktik',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: Color(0xFF64748B),
+                                  ),
                                 ),
                               ),
                             ],
@@ -354,7 +371,11 @@ class _DoctorScheduleCardState extends State<DoctorScheduleCard> {
                   borderRadius: BorderRadius.circular(14),
                   child: Container(
                     width: double.infinity,
-                    height: 44,
+                    constraints: const BoxConstraints(minHeight: 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFFFBEB),
                       borderRadius: BorderRadius.circular(14),
@@ -371,13 +392,17 @@ class _DoctorScheduleCardState extends State<DoctorScheduleCard> {
                           style: TextStyle(fontSize: 14),
                         ),
                         SizedBox(width: 8),
-                        Text(
-                          'Edit Jadwal',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF92400E),
-                            letterSpacing: -0.2,
+                        Flexible(
+                          child: Text(
+                            'Edit Jadwal',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF92400E),
+                              letterSpacing: -0.2,
+                            ),
                           ),
                         ),
                       ],

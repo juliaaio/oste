@@ -165,54 +165,64 @@ class _AdminDoctorListPageState extends State<AdminDoctorListPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 4,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              color: _AdminDoctorColors.primaryYellow,
-                              borderRadius: BorderRadius.circular(2),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 4,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                color: _AdminDoctorColors.primaryYellow,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Kelola Dokter',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              color: _AdminDoctorColors.textMain,
-                              letterSpacing: -0.4,
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                'Kelola Dokter',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  color: _AdminDoctorColors.textMain,
+                                  letterSpacing: -0.4,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      AnimatedBuilder(
-                        animation: repo,
-                        builder: (context, _) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: _AdminDoctorColors.cardBorder,
-                                width: 1.2,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        flex: 0,
+                        child: AnimatedBuilder(
+                          animation: repo,
+                          builder: (context, _) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
                               ),
-                            ),
-                            child: Text(
-                              '${repo.activeCount} Dokter',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: _AdminDoctorColors.textSecondary,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: _AdminDoctorColors.cardBorder,
+                                  width: 1.2,
+                                ),
                               ),
-                            ),
-                          );
-                        },
+                              child: Text(
+                                '${repo.activeCount} Dokter',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _AdminDoctorColors.textSecondary,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ),
                     ],
                   ),
@@ -228,7 +238,7 @@ class _AdminDoctorListPageState extends State<AdminDoctorListPage> {
 
                   // Search Bar Input
                   Container(
-                    height: 48,
+                    constraints: const BoxConstraints(minHeight: 48),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(16),
@@ -288,9 +298,11 @@ class _AdminDoctorListPageState extends State<AdminDoctorListPage> {
                   const SizedBox(height: 12),
 
                   // Tombol Tambah Dokter (Butter Yellow Pill)
-                  SizedBox(
-                    width: double.infinity,
-                    height: 46,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: double.infinity,
+                      minHeight: 46,
+                    ),
                     child: ElevatedButton(
                       onPressed: () {
                         Navigator.push(
@@ -304,6 +316,10 @@ class _AdminDoctorListPageState extends State<AdminDoctorListPage> {
                         backgroundColor: _AdminDoctorColors.primaryYellow,
                         foregroundColor: _AdminDoctorColors.textMain,
                         elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -313,11 +329,15 @@ class _AdminDoctorListPageState extends State<AdminDoctorListPage> {
                         children: [
                           Icon(Icons.add_rounded, size: 20),
                           SizedBox(width: 6),
-                          Text(
-                            'Tambah Dokter Baru',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
+                          Flexible(
+                            child: Text(
+                              'Tambah Dokter Baru',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ],
@@ -347,42 +367,50 @@ class _AdminDoctorListPageState extends State<AdminDoctorListPage> {
 
                   if (filtered.isEmpty) {
                     return Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 68,
-                            height: 68,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Center(
-                              child: Icon(
-                                Icons.person_search_rounded,
-                                size: 36,
-                                color: _AdminDoctorColors.textMuted,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 16,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 68,
+                              height: 68,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.person_search_rounded,
+                                  size: 36,
+                                  color: _AdminDoctorColors.textMuted,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 14),
-                          const Text(
-                            'Tidak ada data dokter ditemukan',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: _AdminDoctorColors.textMain,
+                            const SizedBox(height: 14),
+                            const Text(
+                              'Tidak ada data dokter ditemukan',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: _AdminDoctorColors.textMain,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Coba kata kunci lain atau tambahkan dokter baru',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: _AdminDoctorColors.textSecondary,
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Coba kata kunci lain atau tambahkan dokter baru',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: _AdminDoctorColors.textSecondary,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     );
                   }

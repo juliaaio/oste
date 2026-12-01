@@ -152,54 +152,64 @@ class _AdminArticlesPageState extends State<AdminArticlesPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 4,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              color: _AdminArticleColors.primaryYellow,
-                              borderRadius: BorderRadius.circular(2),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 4,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                color: _AdminArticleColors.primaryYellow,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Kelola Artikel',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              color: _AdminArticleColors.textMain,
-                              letterSpacing: -0.4,
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                'Kelola Artikel',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  color: _AdminArticleColors.textMain,
+                                  letterSpacing: -0.4,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      AnimatedBuilder(
-                        animation: repo,
-                        builder: (context, _) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: _AdminArticleColors.cardBorder,
-                                width: 1.2,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        flex: 0,
+                        child: AnimatedBuilder(
+                          animation: repo,
+                          builder: (context, _) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
                               ),
-                            ),
-                            child: Text(
-                              '${repo.totalCount} Artikel',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: _AdminArticleColors.textSecondary,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: _AdminArticleColors.cardBorder,
+                                  width: 1.2,
+                                ),
                               ),
-                            ),
-                          );
-                        },
+                              child: Text(
+                                '${repo.totalCount} Artikel',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _AdminArticleColors.textSecondary,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ),
                     ],
                   ),
@@ -215,7 +225,7 @@ class _AdminArticlesPageState extends State<AdminArticlesPage> {
 
                   // Search Bar Input
                   Container(
-                    height: 48,
+                    constraints: const BoxConstraints(minHeight: 48),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(16),
@@ -275,9 +285,11 @@ class _AdminArticlesPageState extends State<AdminArticlesPage> {
                   const SizedBox(height: 12),
 
                   // Tombol Tambah Artikel (Butter Yellow Pill)
-                  SizedBox(
-                    width: double.infinity,
-                    height: 46,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: double.infinity,
+                      minHeight: 46,
+                    ),
                     child: ElevatedButton(
                       onPressed: () {
                         Navigator.push(
@@ -291,6 +303,10 @@ class _AdminArticlesPageState extends State<AdminArticlesPage> {
                         backgroundColor: _AdminArticleColors.primaryYellow,
                         foregroundColor: _AdminArticleColors.textMain,
                         elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -300,11 +316,15 @@ class _AdminArticlesPageState extends State<AdminArticlesPage> {
                         children: [
                           Icon(Icons.add_rounded, size: 20),
                           SizedBox(width: 6),
-                          Text(
-                            'Tambah Artikel Baru',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
+                          Flexible(
+                            child: Text(
+                              'Tambah Artikel Baru',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ],
@@ -333,42 +353,50 @@ class _AdminArticlesPageState extends State<AdminArticlesPage> {
 
                   if (filtered.isEmpty) {
                     return Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 68,
-                            height: 68,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Center(
-                              child: Icon(
-                                Icons.article_outlined,
-                                size: 36,
-                                color: _AdminArticleColors.textMuted,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 16,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 68,
+                              height: 68,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.article_outlined,
+                                  size: 36,
+                                  color: _AdminArticleColors.textMuted,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 14),
-                          const Text(
-                            'Tidak ada artikel ditemukan',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: _AdminArticleColors.textMain,
+                            const SizedBox(height: 14),
+                            const Text(
+                              'Tidak ada artikel ditemukan',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: _AdminArticleColors.textMain,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Coba kata kunci lain atau tambahkan artikel baru',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: _AdminArticleColors.textSecondary,
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Coba kata kunci lain atau tambahkan artikel baru',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: _AdminArticleColors.textSecondary,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     );
                   }
@@ -478,25 +506,30 @@ class _AdminArticlesPageState extends State<AdminArticlesPage> {
                       // Status Badge & Sumber
                       Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: item.isPublished
-                                  ? _AdminArticleColors.badgeGreenBg
-                                  : _AdminArticleColors.badgeDraftBg,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              item.isPublished ? 'Dipublikasikan' : 'Draft',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
+                          Flexible(
+                            flex: 0,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2.5,
+                              ),
+                              decoration: BoxDecoration(
                                 color: item.isPublished
-                                    ? _AdminArticleColors.badgeGreen
-                                    : _AdminArticleColors.badgeDraft,
+                                    ? _AdminArticleColors.badgeGreenBg
+                                    : _AdminArticleColors.badgeDraftBg,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                item.isPublished ? 'Dipublikasikan' : 'Draft',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: item.isPublished
+                                      ? _AdminArticleColors.badgeGreen
+                                      : _AdminArticleColors.badgeDraft,
+                                ),
                               ),
                             ),
                           ),

@@ -219,15 +219,20 @@ class ProfilePage extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text(
-                                'Data Pribadi',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: _ProfileColors.textDark,
-                                  letterSpacing: -0.2,
+                              const Expanded(
+                                child: Text(
+                                  'Data Pribadi',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: _ProfileColors.textDark,
+                                    letterSpacing: -0.2,
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               InkWell(
                                 onTap: () async {
                                   final result = await Navigator.push(
@@ -422,6 +427,7 @@ class ProfilePage extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
+            flex: 2,
             child: Text(
               label,
               style: const TextStyle(
@@ -431,12 +437,17 @@ class ProfilePage extends StatelessWidget {
               ),
             ),
           ),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: _ProfileColors.textDark,
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 3,
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: _ProfileColors.textDark,
+              ),
             ),
           ),
         ],
@@ -523,6 +534,7 @@ class ProfilePage extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         backgroundColor: _ProfileColors.cardWhite,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: const Text(
@@ -640,6 +652,7 @@ class ProfilePage extends StatelessWidget {
         showDialog(
           context: context,
           builder: (reauthCtx) => AlertDialog(
+            scrollable: true,
             backgroundColor: _ProfileColors.cardWhite,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
             title: const Text(
@@ -735,6 +748,7 @@ class ProfilePage extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         backgroundColor: _ProfileColors.cardWhite,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: const Text(

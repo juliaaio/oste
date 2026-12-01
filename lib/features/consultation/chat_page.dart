@@ -614,8 +614,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                         ),
                         if (!widget.isDoctorPOV && !widget.isReadOnly) ...[
                           const SizedBox(height: 10),
-                          SizedBox(
-                            height: 40,
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 40),
                             child: ElevatedButton.icon(
                               onPressed: () async {
                                 final newSessionId = await ChatService()
@@ -634,6 +634,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                               ),
                               label: const Text(
                                 'Mulai Konsultasi Baru',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
@@ -643,6 +645,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                                 backgroundColor: const Color(0xFFF7C948),
                                 foregroundColor: const Color(0xFF1E293B),
                                 elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 8,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),
@@ -685,8 +691,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
   /// AppBar yang menampilkan identitas lawan bicara (Pasien di POV Dokter, atau Dokter di POV Pasien)
   PreferredSizeWidget _buildAppBar() {
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0);
+    final actionMaxWidth = MediaQuery.sizeOf(context).width * 0.42;
     return AppBar(
-      toolbarHeight: 64,
+      toolbarHeight: textScale > 1.0 ? 68.0 * textScale : 64,
       backgroundColor: Colors.white,
       elevation: 0,
       leading: IconButton(
@@ -954,6 +962,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 onTap: _showCompleteConsultationDialog,
                 borderRadius: BorderRadius.circular(20),
                 child: Container(
+                  constraints: BoxConstraints(maxWidth: actionMaxWidth),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
                   decoration: BoxDecoration(
@@ -964,21 +973,25 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                       width: 1.1,
                     ),
                   ),
-                  child: Row(
+                  child: const Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: const [
+                    children: [
                       Icon(
                         Icons.check_circle_outline_rounded,
                         size: 15,
                         color: Color(0xFFB45309),
                       ),
                       SizedBox(width: 4),
-                      Text(
-                        'Selesaikan Konsultasi',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF92400E),
+                      Flexible(
+                        child: Text(
+                          'Selesaikan Konsultasi',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF92400E),
+                          ),
                         ),
                       ),
                     ],
@@ -1154,14 +1167,20 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                           maxLines: 3,
                         ),
                         const SizedBox(height: 20),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 48,
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: double.infinity,
+                            minHeight: 48,
+                          ),
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFFF7C948),
                               foregroundColor: const Color(0xFF1E293B),
                               elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(24),
                               ),

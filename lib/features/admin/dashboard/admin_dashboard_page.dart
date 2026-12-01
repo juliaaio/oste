@@ -202,12 +202,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       color: _AdminColors.amberDark,
                     ),
                     const SizedBox(width: 5),
-                    Text(
-                      dateString,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: _AdminColors.textMain,
+                    Flexible(
+                      child: Text(
+                        dateString,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: _AdminColors.textMain,
+                        ),
                       ),
                     ),
                   ],
@@ -276,62 +280,68 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             const SizedBox(height: 12),
 
             // Grid 2x2 Summary Cards
-            Row(
-              children: [
-                Expanded(
-                  child: _buildMetricCard(
-                    title: 'Total Dokter',
-                    value: '$totalDoctors',
-                    subtitle: '$activeDoctors Aktif',
-                    icon: Icons.medical_services_rounded,
-                    iconBg: _AdminColors.badgeBlueBg,
-                    iconColor: _AdminColors.badgeBlue,
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _buildMetricCard(
+                      title: 'Total Dokter',
+                      value: '$totalDoctors',
+                      subtitle: '$activeDoctors Aktif',
+                      icon: Icons.medical_services_rounded,
+                      iconBg: _AdminColors.badgeBlueBg,
+                      iconColor: _AdminColors.badgeBlue,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildMetricCard(
-                    title: 'Artikel Medis',
-                    value: '$totalArticles',
-                    subtitle: 'Terpublikasi',
-                    icon: Icons.menu_book_rounded,
-                    iconBg: _AdminColors.badgeOrangeBg,
-                    iconColor: _AdminColors.badgeOrange,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _buildMetricCard(
+                      title: 'Artikel Medis',
+                      value: '$totalArticles',
+                      subtitle: 'Terpublikasi',
+                      icon: Icons.menu_book_rounded,
+                      iconBg: _AdminColors.badgeOrangeBg,
+                      iconColor: _AdminColors.badgeOrange,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildMetricCard(
-                    title: 'Video Olahraga',
-                    value: '$totalVideos',
-                    subtitle: 'Panduan Aktif',
-                    icon: Icons.smart_display_rounded,
-                    iconBg: _AdminColors.badgePurpleBg,
-                    iconColor: _AdminColors.badgePurple,
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _buildMetricCard(
+                      title: 'Video Olahraga',
+                      value: '$totalVideos',
+                      subtitle: 'Panduan Aktif',
+                      icon: Icons.smart_display_rounded,
+                      iconBg: _AdminColors.badgePurpleBg,
+                      iconColor: _AdminColors.badgePurple,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: StreamBuilder<int>(
-                    stream: _patientCountStream,
-                    builder: (context, snapshot) {
-                      final patientCount = snapshot.data ?? 0;
-                      return _buildMetricCard(
-                        title: 'Total Pasien',
-                        value: '$patientCount',
-                        subtitle: 'Terdaftar',
-                        icon: Icons.people_alt_rounded,
-                        iconBg: _AdminColors.badgeGreenBg,
-                        iconColor: _AdminColors.badgeGreen,
-                      );
-                    },
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: StreamBuilder<int>(
+                      stream: _patientCountStream,
+                      builder: (context, snapshot) {
+                        final patientCount = snapshot.data ?? 0;
+                        return _buildMetricCard(
+                          title: 'Total Pasien',
+                          value: '$patientCount',
+                          subtitle: 'Terdaftar',
+                          icon: Icons.people_alt_rounded,
+                          iconBg: _AdminColors.badgeGreenBg,
+                          iconColor: _AdminColors.badgeGreen,
+                        );
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         );
@@ -385,12 +395,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   ),
                 ),
               ),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: _AdminColors.textSecondary,
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: _AdminColors.textSecondary,
+                  ),
                 ),
               ),
             ],
@@ -579,21 +595,27 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                               ),
                             ),
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              badgeText,
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: _AdminColors.textSecondary,
+                          const SizedBox(width: 8),
+                          Flexible(
+                            flex: 0,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                badgeText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: _AdminColors.textSecondary,
+                                ),
                               ),
                             ),
                           ),

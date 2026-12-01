@@ -258,7 +258,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
               // Tombol "Simpan Password"
               Container(
                 width: double.infinity,
-                height: 52,
+                constraints: const BoxConstraints(minHeight: 52),
                 decoration: BoxDecoration(
                   color: _ResetPasswordColors.primaryButterYellow,
                   borderRadius: BorderRadius.circular(14),
@@ -277,12 +277,17 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                     foregroundColor: _ResetPasswordColors.textDark,
                     elevation: 0,
                     shadowColor: Colors.transparent,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                   child: const Text(
                     'Simpan Password',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -405,14 +410,16 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
               : null,
         ),
         const SizedBox(width: 10),
-        Text(
-          text,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: isMet ? FontWeight.w600 : FontWeight.w400,
-            color: isMet
-                ? _ResetPasswordColors.textDark
-                : _ResetPasswordColors.textMuted,
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: isMet ? FontWeight.w600 : FontWeight.w400,
+              color: isMet
+                  ? _ResetPasswordColors.textDark
+                  : _ResetPasswordColors.textMuted,
+            ),
           ),
         ),
       ],

@@ -24,7 +24,13 @@ class AdminBottomNavigationBar extends StatelessWidget {
           top: BorderSide(color: Color(0xFFE2E8F0), width: 0.8),
         ),
       ),
-      child: BottomNavigationBar(
+      child: MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(
+            MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.25),
+          ),
+        ),
+        child: BottomNavigationBar(
         currentIndex: currentIndex,
         onTap: (index) {
           if (index == currentIndex) return;
@@ -108,6 +114,7 @@ class AdminBottomNavigationBar extends StatelessWidget {
             label: 'Profil',
           ),
         ],
+      ),
       ),
     );
   }

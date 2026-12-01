@@ -99,7 +99,7 @@ class RegisterSuccessPage extends StatelessWidget {
                             // Tombol Utama "Mulai Sekarang →"
                             Container(
                               width: double.infinity,
-                              height: 54,
+                              constraints: const BoxConstraints(minHeight: 54),
                               decoration: BoxDecoration(
                                 color: _RegisterSuccessColors.primaryButterYellow,
                                 borderRadius: BorderRadius.circular(28),
@@ -119,6 +119,10 @@ class RegisterSuccessPage extends StatelessWidget {
                                   foregroundColor: _RegisterSuccessColors.textDark,
                                   elevation: 0,
                                   shadowColor: Colors.transparent,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(28),
                                   ),
@@ -126,12 +130,16 @@ class RegisterSuccessPage extends StatelessWidget {
                                 child: const Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Text(
-                                      'Mulai Sekarang',
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                        color: _RegisterSuccessColors.textDark,
+                                    Flexible(
+                                      child: Text(
+                                        'Mulai Sekarang',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                          color: _RegisterSuccessColors.textDark,
+                                        ),
                                       ),
                                     ),
                                     SizedBox(width: 8),

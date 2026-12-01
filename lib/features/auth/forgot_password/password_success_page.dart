@@ -37,85 +37,100 @@ class PasswordSuccessPage extends StatelessWidget {
       child: Scaffold(
         backgroundColor: Colors.white,
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const Spacer(flex: 2),
-
-                // Ilustrasi Centang Hijau
-                const _SuccessCheckIllustration(size: 165),
-                const SizedBox(height: 36),
-
-                // Judul "Password Berhasil Diubah"
-                const Text(
-                  'Password Berhasil\nDiubah',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: _PasswordSuccessColors.textDark,
-                    letterSpacing: -0.4,
-                    height: 1.3,
-                  ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 28,
+                  vertical: 20,
                 ),
-                const SizedBox(height: 14),
-
-                // Deskripsi
-                const Text(
-                  'Password Anda telah berhasil diperbarui.\nSekarang Anda bisa masuk dengan\npassword baru.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w400,
-                    color: _PasswordSuccessColors.textMuted,
-                    height: 1.5,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (constraints.maxHeight - 40)
+                        .clamp(0.0, double.infinity),
                   ),
-                ),
-                const SizedBox(height: 36),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // Ilustrasi Centang Hijau
+                      const _SuccessCheckIllustration(size: 165),
+                      const SizedBox(height: 36),
 
-                // Tombol Utama "Masuk Sekarang"
-                Container(
-                  width: double.infinity,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: _PasswordSuccessColors.primaryButterYellow,
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: _PasswordSuccessColors.primaryButterYellow.withValues(alpha: 0.4),
-                        blurRadius: 14,
-                        offset: const Offset(0, 5),
+                      // Judul "Password Berhasil Diubah"
+                      const Text(
+                        'Password Berhasil\nDiubah',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: _PasswordSuccessColors.textDark,
+                          letterSpacing: -0.4,
+                          height: 1.3,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Deskripsi
+                      const Text(
+                        'Password Anda telah berhasil diperbarui.\nSekarang Anda bisa masuk dengan\npassword baru.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                          color: _PasswordSuccessColors.textMuted,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 36),
+
+                      // Tombol Utama "Masuk Sekarang"
+                      Container(
+                        width: double.infinity,
+                        constraints: const BoxConstraints(minHeight: 52),
+                        decoration: BoxDecoration(
+                          color: _PasswordSuccessColors.primaryButterYellow,
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: [
+                            BoxShadow(
+                              color: _PasswordSuccessColors.primaryButterYellow
+                                  .withValues(alpha: 0.4),
+                              blurRadius: 14,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
+                        ),
+                        child: ElevatedButton(
+                          onPressed: () => _handleGoToLogin(context),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            foregroundColor: _PasswordSuccessColors.textDark,
+                            elevation: 0,
+                            shadowColor: Colors.transparent,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text(
+                            'Masuk Sekarang',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: _PasswordSuccessColors.textDark,
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  child: ElevatedButton(
-                    onPressed: () => _handleGoToLogin(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      foregroundColor: _PasswordSuccessColors.textDark,
-                      elevation: 0,
-                      shadowColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text(
-                      'Masuk Sekarang',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: _PasswordSuccessColors.textDark,
-                      ),
-                    ),
-                  ),
                 ),
-
-                const Spacer(flex: 3),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ),

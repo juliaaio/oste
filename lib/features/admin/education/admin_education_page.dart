@@ -165,54 +165,64 @@ class _AdminEducationPageState extends State<AdminEducationPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 4,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              color: _AdminVideoColors.primaryYellow,
-                              borderRadius: BorderRadius.circular(2),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 4,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                color: _AdminVideoColors.primaryYellow,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Kelola Video Olahraga',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              color: _AdminVideoColors.textMain,
-                              letterSpacing: -0.4,
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                'Kelola Video Olahraga',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  color: _AdminVideoColors.textMain,
+                                  letterSpacing: -0.4,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      AnimatedBuilder(
-                        animation: repo,
-                        builder: (context, _) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: _AdminVideoColors.cardBorder,
-                                width: 1.2,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        flex: 0,
+                        child: AnimatedBuilder(
+                          animation: repo,
+                          builder: (context, _) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
                               ),
-                            ),
-                            child: Text(
-                              '${repo.totalCount} Video',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: _AdminVideoColors.textSecondary,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: _AdminVideoColors.cardBorder,
+                                  width: 1.2,
+                                ),
                               ),
-                            ),
-                          );
-                        },
+                              child: Text(
+                                '${repo.totalCount} Video',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _AdminVideoColors.textSecondary,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ),
                     ],
                   ),
@@ -228,7 +238,7 @@ class _AdminEducationPageState extends State<AdminEducationPage> {
 
                   // Search Bar Input
                   Container(
-                    height: 48,
+                    constraints: const BoxConstraints(minHeight: 48),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(16),
@@ -288,9 +298,11 @@ class _AdminEducationPageState extends State<AdminEducationPage> {
                   const SizedBox(height: 12),
 
                   // Tombol Tambah Video (Butter Yellow Pill)
-                  SizedBox(
-                    width: double.infinity,
-                    height: 46,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: double.infinity,
+                      minHeight: 46,
+                    ),
                     child: ElevatedButton(
                       onPressed: () {
                         Navigator.push(
@@ -304,6 +316,10 @@ class _AdminEducationPageState extends State<AdminEducationPage> {
                         backgroundColor: _AdminVideoColors.primaryYellow,
                         foregroundColor: _AdminVideoColors.textMain,
                         elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -313,11 +329,15 @@ class _AdminEducationPageState extends State<AdminEducationPage> {
                         children: [
                           Icon(Icons.add_rounded, size: 20),
                           SizedBox(width: 6),
-                          Text(
-                            'Tambah Video Baru',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
+                          Flexible(
+                            child: Text(
+                              'Tambah Video Baru',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ],
@@ -344,42 +364,50 @@ class _AdminEducationPageState extends State<AdminEducationPage> {
 
                   if (filtered.isEmpty) {
                     return Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 68,
-                            height: 68,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Center(
-                              child: Icon(
-                                Icons.video_library_outlined,
-                                size: 36,
-                                color: _AdminVideoColors.textMuted,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 16,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 68,
+                              height: 68,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.video_library_outlined,
+                                  size: 36,
+                                  color: _AdminVideoColors.textMuted,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 14),
-                          const Text(
-                            'Tidak ada video olahraga ditemukan',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: _AdminVideoColors.textMain,
+                            const SizedBox(height: 14),
+                            const Text(
+                              'Tidak ada video olahraga ditemukan',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: _AdminVideoColors.textMain,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Coba kata kunci lain atau tambahkan video baru',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: _AdminVideoColors.textSecondary,
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Coba kata kunci lain atau tambahkan video baru',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: _AdminVideoColors.textSecondary,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     );
                   }

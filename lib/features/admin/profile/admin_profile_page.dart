@@ -447,6 +447,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
         ),
@@ -458,12 +459,14 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
               size: 24,
             ),
             SizedBox(width: 8),
-            Text(
-              'Tentang Aplikasi',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: _ProfileColors.textHeading,
+            Expanded(
+              child: Text(
+                'Tentang Aplikasi',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: _ProfileColors.textHeading,
+                ),
               ),
             ),
           ],
@@ -517,6 +520,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
+        scrollable: true,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
         ),
@@ -528,12 +532,14 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
               size: 24,
             ),
             SizedBox(width: 8),
-            Text(
-              'Keluar Akun?',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: _ProfileColors.textHeading,
+            Expanded(
+              child: Text(
+                'Keluar Akun?',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: _ProfileColors.textHeading,
+                ),
               ),
             ),
           ],

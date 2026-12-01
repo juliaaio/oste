@@ -52,7 +52,14 @@ class PresenceStatusRow extends StatelessWidget {
             ),
           ),
           SizedBox(width: dotSpacing),
-          Text('Online', style: onlineStyle),
+          Flexible(
+            child: Text(
+              'Online',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: onlineStyle,
+            ),
+          ),
         ],
       );
     }

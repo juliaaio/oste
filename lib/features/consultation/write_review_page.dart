@@ -321,19 +321,21 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
                       children: List.generate(5, (index) {
                         final starVal = (index + 1).toDouble();
                         final isFilled = starVal <= _selectedRating;
-                        return IconButton(
-                          iconSize: 38,
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          onPressed: () {
-                            setState(() {
-                              _selectedRating = starVal;
-                            });
-                          },
-                          icon: Icon(
-                            isFilled
-                                ? Icons.star_rounded
-                                : Icons.star_outline_rounded,
-                            color: const Color(0xFFF59E0B),
+                        return Flexible(
+                          child: IconButton(
+                            iconSize: 38,
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            onPressed: () {
+                              setState(() {
+                                _selectedRating = starVal;
+                              });
+                            },
+                            icon: Icon(
+                              isFilled
+                                  ? Icons.star_rounded
+                                  : Icons.star_outline_rounded,
+                              color: const Color(0xFFF59E0B),
+                            ),
                           ),
                         );
                       }),
@@ -399,7 +401,7 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
                       opacity: _isSubmitting ? 0.7 : 1.0,
                       child: Container(
                         width: double.infinity,
-                        height: 50,
+                        constraints: const BoxConstraints(minHeight: 50),
                         decoration: BoxDecoration(
                           color: _butterYellow,
                           borderRadius: BorderRadius.circular(24),
@@ -416,25 +418,36 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
                           child: InkWell(
                             borderRadius: BorderRadius.circular(24),
                             onTap: _isSubmitting ? null : _submitReview,
-                            child: Center(
-                              child: _isSubmitting
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.5,
-                                        valueColor: AlwaysStoppedAnimation<Color>(_textDark),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              child: Center(
+                                child: _isSubmitting
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                                  _textDark),
+                                        ),
+                                      )
+                                    : Text(
+                                        _isEditing
+                                            ? 'Perbarui Ulasan'
+                                            : 'Simpan',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: _textDark,
+                                          letterSpacing: -0.2,
+                                        ),
                                       ),
-                                    )
-                                  : Text(
-                                      _isEditing ? 'Perbarui Ulasan' : 'Simpan',
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: _textDark,
-                                        letterSpacing: -0.2,
-                                      ),
-                                    ),
+                              ),
                             ),
                           ),
                         ),

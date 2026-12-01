@@ -503,7 +503,7 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Container(
-              height: 44,
+              constraints: const BoxConstraints(minHeight: 44),
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: const Color(0xFFF1F5F9),
@@ -536,7 +536,7 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Container(
-              height: 48,
+              constraints: const BoxConstraints(minHeight: 48),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(24),
@@ -621,6 +621,7 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected ? Colors.white : Colors.transparent,
           borderRadius: BorderRadius.circular(18),
@@ -637,6 +638,9 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
         child: Center(
           child: Text(
             title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13,
               fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
@@ -715,17 +719,57 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
 
     if (isSearching) {
       return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: const [
+              Icon(
+                Icons.search_off,
+                size: 48,
+                color: Color(0xFFCBD5E1),
+              ),
+              SizedBox(height: 10),
+              Text(
+                'Tidak ada pasien ditemukan',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Color(0xFF64748B),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              SizedBox(height: 4),
+              Text(
+                'Coba gunakan nama pasien yang lain.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF94A3B8),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Tampilkan empty state jika belum ada data riwayat skrining
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: const [
             Icon(
-              Icons.search_off,
+              Icons.assignment_outlined,
               size: 48,
               color: Color(0xFFCBD5E1),
             ),
             SizedBox(height: 10),
             Text(
-              'Tidak ada pasien ditemukan',
+              'Belum ada riwayat skrining pasien',
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
                 color: Color(0xFF64748B),
@@ -734,7 +778,8 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
             ),
             SizedBox(height: 4),
             Text(
-              'Coba gunakan nama pasien yang lain.',
+              'Hasil skrining pasien akan otomatis tercatat di sini',
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12,
                 color: Color(0xFF94A3B8),
@@ -742,37 +787,6 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
             ),
           ],
         ),
-      );
-    }
-
-    // Tampilkan empty state jika belum ada data riwayat skrining
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: const [
-          Icon(
-            Icons.assignment_outlined,
-            size: 48,
-            color: Color(0xFFCBD5E1),
-          ),
-          SizedBox(height: 10),
-          Text(
-            'Belum ada riwayat skrining pasien',
-            style: TextStyle(
-              fontSize: 14,
-              color: Color(0xFF64748B),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          SizedBox(height: 4),
-          Text(
-            'Hasil skrining pasien akan otomatis tercatat di sini',
-            style: TextStyle(
-              fontSize: 12,
-              color: Color(0xFF94A3B8),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -823,39 +837,56 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                     color: Color(0xFF64748B),
                   ),
                   const SizedBox(width: 5),
-                  const Text(
-                    'Nama Pasien: ',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: DoctorThemeColors.textMuted,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
                   Expanded(
-                    child: Text(
-                      patientName.isNotEmpty ? patientName : 'Pasien',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: DoctorThemeColors.textDark,
+                    flex: 3,
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          const TextSpan(
+                            text: 'Nama Pasien: ',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: DoctorThemeColors.textMuted,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          TextSpan(
+                            text: patientName.isNotEmpty
+                                ? patientName
+                                : 'Pasien',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: DoctorThemeColors.textDark,
+                            ),
+                          ),
+                        ],
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      patientNorm.isNotEmpty ? 'No. RM: $patientNorm' : 'No. RM: -',
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF475569),
+                  Flexible(
+                    flex: 2,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        patientNorm.isNotEmpty
+                            ? 'No. RM: $patientNorm'
+                            : 'No. RM: -',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF475569),
+                        ),
                       ),
                     ),
                   ),
@@ -875,48 +906,74 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                       ),
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: categoryColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      category,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: categoryColor,
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: categoryColor.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        category,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: categoryColor,
+                        ),
                       ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 6),
-              Row(
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Icon(Icons.calendar_today_outlined,
-                      size: 13, color: Color(0xFF94A3B8)),
-                  const SizedBox(width: 4),
-                  Text(
-                    date,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: Color(0xFF94A3B8),
-                      fontWeight: FontWeight.w400,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.calendar_today_outlined,
+                          size: 13, color: Color(0xFF94A3B8)),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          date,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: Color(0xFF94A3B8),
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  const Icon(Icons.analytics_outlined,
-                      size: 13, color: Color(0xFFF59E0B)),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Probabilitas: $probability',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: Color(0xFF475569),
-                      fontWeight: FontWeight.w600,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.analytics_outlined,
+                          size: 13, color: Color(0xFFF59E0B)),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          'Probabilitas: $probability',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: Color(0xFF475569),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -944,52 +1001,61 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
     if (consultations == null || consultations.isEmpty) {
       if (isSearching) {
         return Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: const [
-              Icon(
-                Icons.search_off,
-                size: 48,
-                color: Color(0xFFCBD5E1),
-              ),
-              SizedBox(height: 10),
-              Text(
-                'Tidak ada pasien ditemukan',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Color(0xFF64748B),
-                  fontWeight: FontWeight.w600,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: const [
+                Icon(
+                  Icons.search_off,
+                  size: 48,
+                  color: Color(0xFFCBD5E1),
                 ),
-              ),
-              SizedBox(height: 4),
-              Text(
-                'Coba gunakan nama pasien yang lain.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF94A3B8),
+                SizedBox(height: 10),
+                Text(
+                  'Tidak ada pasien ditemukan',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Color(0xFF64748B),
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-            ],
+                SizedBox(height: 4),
+                Text(
+                  'Coba gunakan nama pasien yang lain.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF94A3B8),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       }
 
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
-            Icon(Icons.history_toggle_off_rounded,
-                size: 48, color: Color(0xFFCBD5E1)),
-            SizedBox(height: 8),
-            Text(
-              'Belum ada riwayat konsultasi',
-              style: TextStyle(
-                fontSize: 13,
-                color: Color(0xFF94A3B8),
-                fontWeight: FontWeight.w500,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: const [
+              Icon(Icons.history_toggle_off_rounded,
+                  size: 48, color: Color(0xFFCBD5E1)),
+              SizedBox(height: 8),
+              Text(
+                'Belum ada riwayat konsultasi',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFF94A3B8),
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -1111,6 +1177,8 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                             const SizedBox(height: 2),
                             Text(
                               patientNorm.isNotEmpty ? 'No. RM: $patientNorm' : 'No. RM: -',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w500,
@@ -1143,19 +1211,23 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3.5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Text(
-                          'Completed',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF10B981),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3.5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFECFDF5),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Text(
+                            'Completed',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF10B981),
+                            ),
                           ),
                         ),
                       ),

@@ -445,6 +445,7 @@ class _EditPageState extends State<EditPage> {
                           _buildFieldLabel('Jenis Kelamin'),
                           DropdownButtonFormField<String>(
                             initialValue: _selectedGender,
+                            isExpanded: true,
                             style: const TextStyle(
                               fontSize: 14,
                               color: _textDark,
@@ -639,7 +640,7 @@ class _EditPageState extends State<EditPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Container(
                       width: double.infinity,
-                      height: 54,
+                      constraints: const BoxConstraints(minHeight: 54),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(28),
                         boxShadow: [
@@ -657,6 +658,10 @@ class _EditPageState extends State<EditPage> {
                           foregroundColor: _textDark,
                           elevation: 0,
                           shadowColor: Colors.transparent,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(28),
                           ),

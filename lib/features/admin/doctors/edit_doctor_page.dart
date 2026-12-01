@@ -1048,15 +1048,21 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
                 const SizedBox(height: 28),
 
                 // 11. Tombol Simpan Full Width Sesuai Screenshot
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: double.infinity,
+                    minHeight: 52,
+                  ),
                   child: ElevatedButton(
                     onPressed: _isLoading ? null : _saveDoctor,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _EditDoctorColors.primaryYellow,
                       foregroundColor: _EditDoctorColors.textMain,
                       elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -1075,11 +1081,14 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
                             children: [
                               Icon(Icons.check_circle_outline_rounded, size: 20),
                               SizedBox(width: 8),
-                              Text(
-                                'Simpan Perubahan',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
+                              Flexible(
+                                child: Text(
+                                  'Simpan Perubahan',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
                             ],

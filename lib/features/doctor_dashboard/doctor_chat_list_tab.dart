@@ -111,7 +111,7 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Container(
-                  height: 48,
+                  constraints: const BoxConstraints(minHeight: 48),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(24),
@@ -198,71 +198,74 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
 
   /// Tombol Tab kategori bergaya WhatsApp dengan badge hitungan dinamis
   Widget _buildTabItem(String title, int count, bool isSelected) {
-    return Tab(
-      height: 38,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFFEF3C7) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected
-                ? const Color(0xFFF59E0B)
-                : const Color(0xFFE2E8F0),
-            width: isSelected ? 1.4 : 1.2,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: const Color(0xFFF59E0B).withValues(alpha: 0.18),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.02),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected
-                    ? const Color(0xFF92400E)
-                    : const Color(0xFF64748B),
-              ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 38),
+      child: Center(
+        heightFactor: 1,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: isSelected ? const Color(0xFFFEF3C7) : Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isSelected
+                  ? const Color(0xFFF59E0B)
+                  : const Color(0xFFE2E8F0),
+              width: isSelected ? 1.4 : 1.2,
             ),
-            if (count > 0) ...[
-              const SizedBox(width: 6),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                decoration: BoxDecoration(
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFFF59E0B).withValues(alpha: 0.18),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.02),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   color: isSelected
-                      ? const Color(0xFFF59E0B)
-                      : const Color(0xFFE2E8F0),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                    color: isSelected ? Colors.white : const Color(0xFF475569),
-                  ),
+                      ? const Color(0xFF92400E)
+                      : const Color(0xFF64748B),
                 ),
               ),
+              if (count > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? const Color(0xFFF59E0B)
+                        : const Color(0xFFE2E8F0),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      color: isSelected ? Colors.white : const Color(0xFF475569),
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -341,8 +344,8 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
     }
 
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -589,6 +592,8 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
               children: [
                 Text(
                   item.latestTimestamp,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
@@ -616,22 +621,19 @@ class _DoctorChatListTabState extends State<DoctorChatListTab>
     final bool isSingleDigit = unreadCount <= 9;
 
     return Container(
-      width: isSingleDigit ? 20 : null,
-      height: 20,
-      constraints: isSingleDigit
-          ? null
-          : const BoxConstraints(minWidth: 20, minHeight: 20),
-      padding: isSingleDigit
-          ? EdgeInsets.zero
-          : const EdgeInsets.symmetric(horizontal: 6),
+      constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+      padding: EdgeInsets.symmetric(
+        horizontal: isSingleDigit ? 5 : 6,
+        vertical: 3,
+      ),
       decoration: BoxDecoration(
         color: const Color(0xFF16A34A),
         shape: isSingleDigit ? BoxShape.circle : BoxShape.rectangle,
         borderRadius: isSingleDigit ? null : BorderRadius.circular(10),
       ),
       child: Center(
-        widthFactor: isSingleDigit ? null : 1,
-        heightFactor: isSingleDigit ? null : 1,
+        widthFactor: 1,
+        heightFactor: 1,
         child: Text(
           label,
           style: const TextStyle(

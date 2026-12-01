@@ -174,32 +174,39 @@ class DailyTargetHistoryPage extends StatelessWidget {
                         ),
                       ),
 
+                      const SizedBox(width: 8),
+
                       // Badge Persentase
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: record.progressPercentage == 100
-                              ? const Color(0xFFECFDF5)
-                              : const Color(0xFFFFFBEB),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: record.progressPercentage == 100
-                                ? const Color(0xFF86EFAC)
-                                : const Color(0xFFFDE68A),
-                            width: 1,
+                      Flexible(
+                        flex: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
                           ),
-                        ),
-                        child: Text(
-                          '${record.progressPercentage}%',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
+                          decoration: BoxDecoration(
                             color: record.progressPercentage == 100
-                                ? const Color(0xFF047857)
-                                : const Color(0xFFD97706),
+                                ? const Color(0xFFECFDF5)
+                                : const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: record.progressPercentage == 100
+                                  ? const Color(0xFF86EFAC)
+                                  : const Color(0xFFFDE68A),
+                              width: 1,
+                            ),
+                          ),
+                          child: Text(
+                            '${record.progressPercentage}%',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: record.progressPercentage == 100
+                                  ? const Color(0xFF047857)
+                                  : const Color(0xFFD97706),
+                            ),
                           ),
                         ),
                       ),

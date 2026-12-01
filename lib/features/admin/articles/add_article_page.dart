@@ -788,7 +788,8 @@ class _AddArticlePageState extends State<AddArticlePage> {
     if (_isLoading) {
       return Container(
         width: double.infinity,
-        height: 52,
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: _AddArticleColors.softButterYellow,
           borderRadius: BorderRadius.circular(16),
@@ -809,12 +810,15 @@ class _AddArticlePageState extends State<AddArticlePage> {
               ),
             ),
             const SizedBox(width: 12),
-            Text(
-              _loadingStatusText,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: _AddArticleColors.amberDark,
+            Flexible(
+              child: Text(
+                _loadingStatusText,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: _AddArticleColors.amberDark,
+                ),
               ),
             ),
           ],
@@ -822,68 +826,87 @@ class _AddArticlePageState extends State<AddArticlePage> {
       );
     }
 
-    return Row(
-      children: [
-        Expanded(
-          flex: 2,
-          child: SizedBox(
-            height: 50,
-            child: OutlinedButton(
-              onPressed: () => Navigator.pop(context),
-              style: OutlinedButton.styleFrom(
-                backgroundColor: Colors.white,
-                side: const BorderSide(
-                  color: _AddArticleColors.inputBorder,
-                  width: 1.2,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              child: const Text(
-                'Batal',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: _AddArticleColors.textMuted,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          flex: 3,
-          child: SizedBox(
-            height: 50,
-            child: ElevatedButton(
-              onPressed: _handleSaveArticle,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _AddArticleColors.primaryYellow,
-                foregroundColor: _AddArticleColors.textDark,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.check_circle_outline_rounded, size: 18),
-                  SizedBox(width: 6),
-                  Text(
-                    'Simpan Artikel',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                    ),
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 2,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 50),
+              child: OutlinedButton(
+                onPressed: () => Navigator.pop(context),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
                   ),
-                ],
+                  side: const BorderSide(
+                    color: _AddArticleColors.inputBorder,
+                    width: 1.2,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: const Text(
+                  'Batal',
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: _AddArticleColors.textMuted,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 3,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 50),
+              child: ElevatedButton(
+                onPressed: _handleSaveArticle,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _AddArticleColors.primaryYellow,
+                  foregroundColor: _AddArticleColors.textDark,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.check_circle_outline_rounded, size: 18),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Simpan Artikel',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

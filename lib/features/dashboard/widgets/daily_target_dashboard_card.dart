@@ -95,7 +95,10 @@ class DailyTargetDashboardCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           const Text(
                             'Daily Target',
@@ -106,7 +109,6 @@ class DailyTargetDashboardCard extends StatelessWidget {
                               letterSpacing: -0.3,
                             ),
                           ),
-                          const SizedBox(width: 8),
                           // Badge Streak Aktif
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -126,12 +128,16 @@ class DailyTargetDashboardCard extends StatelessWidget {
                                   color: service.activeFlameColor,
                                 ),
                                 const SizedBox(width: 2),
-                                Text(
-                                  '$streak Streak',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: service.activeFlameColor,
+                                Flexible(
+                                  child: Text(
+                                    '$streak Streak',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: service.activeFlameColor,
+                                    ),
                                   ),
                                 ),
                               ],

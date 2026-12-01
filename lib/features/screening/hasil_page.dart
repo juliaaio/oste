@@ -367,98 +367,119 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
                   ),
                 ],
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: OutlinedButton(
-                        onPressed: () {
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const ScreeningPage(),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: OutlinedButton(
+                          onPressed: () {
+                            Navigator.pushReplacement(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const ScreeningPage(),
+                              ),
+                            );
+                          },
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 10,
                             ),
-                          );
-                        },
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          side: const BorderSide(
-                            color: _HasilColors.amberAccent,
-                            width: 1.5,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 0,
-                        ),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.refresh_rounded,
-                              size: 18,
-                              color: _HasilColors.amberDark,
+                            side: const BorderSide(
+                              color: _HasilColors.amberAccent,
+                              width: 1.5,
                             ),
-                            SizedBox(width: 8),
-                            Text(
-                              'Skrining Ulang',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            elevation: 0,
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.refresh_rounded,
+                                size: 18,
                                 color: _HasilColors.amberDark,
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const DoctorListPage(),
-                            ),
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _HasilColors.primaryButterYellow,
-                          foregroundColor: _HasilColors.textDark,
-                          elevation: 0,
-                          shadowColor: Colors.transparent,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                              SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Skrining Ulang',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _HasilColors.amberDark,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.person_rounded,
-                              size: 18,
-                              color: _HasilColors.textDark,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: ElevatedButton(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const DoctorListPage(),
+                              ),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _HasilColors.primaryButterYellow,
+                            foregroundColor: _HasilColors.textDark,
+                            elevation: 0,
+                            shadowColor: Colors.transparent,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 10,
                             ),
-                            SizedBox(width: 8),
-                            Text(
-                              'Konsultasi Dokter',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.person_rounded,
+                                size: 18,
                                 color: _HasilColors.textDark,
                               ),
-                            ),
-                          ],
+                              SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Konsultasi Dokter',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _HasilColors.textDark,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
       body: SafeArea(
@@ -601,12 +622,16 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
                     color: _HasilColors.textLight,
                   ),
                   const SizedBox(width: 5),
-                  Text(
-                    'No. RM: $norm',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                      color: _HasilColors.textLight,
+                  Expanded(
+                    child: Text(
+                      'No. RM: $norm',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: _HasilColors.textLight,
+                      ),
                     ),
                   ),
                 ],
@@ -615,91 +640,102 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
           }),
 
           // Gauge Melingkar & Maskot Tulang
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Donut Gauge
-              SizedBox(
-                width: 155,
-                height: 155,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    CustomPaint(
-                      size: const Size(155, 155),
-                      painter: _CircularGaugePainter(
-                        percentage: (widget.scorePercentage / 100.0).clamp(0.0, 1.0),
-                      ),
-                    ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
+          Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // Donut Gauge
+                  SizedBox(
+                    width: 155,
+                    height: 155,
+                    child: Stack(
+                      alignment: Alignment.center,
                       children: [
-                        Text(
-                          _formatPercentage(widget.scorePercentage),
-                          style: const TextStyle(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w800,
-                            color: _HasilColors.textDark,
-                            letterSpacing: -0.5,
+                        CustomPaint(
+                          size: const Size(155, 155),
+                          painter: _CircularGaugePainter(
+                            percentage: (widget.scorePercentage / 100.0).clamp(0.0, 1.0),
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Probabilitas\nOsteoporosis',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: _HasilColors.textDark,
-                            height: 1.25,
+                        Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _formatPercentage(widget.scorePercentage),
+                                  style: const TextStyle(
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.w800,
+                                    color: _HasilColors.textDark,
+                                    letterSpacing: -0.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                const Text(
+                                  'Probabilitas\nOsteoporosis',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: _HasilColors.textDark,
+                                    height: 1.25,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 16),
+                  // Maskot Tulang Menggemaskan dengan Efek Sparkle
+                  SizedBox(
+                    width: 95,
+                    height: 135,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        // Sparkles dekoratif
+                        const Positioned(
+                          top: 4,
+                          left: 2,
+                          child: Icon(
+                            Icons.auto_awesome,
+                            size: 15,
+                            color: _HasilColors.amberAccent,
+                          ),
+                        ),
+                        const Positioned(
+                          bottom: 8,
+                          right: 2,
+                          child: Icon(
+                            Icons.auto_awesome,
+                            size: 13,
+                            color: _HasilColors.amberAccent,
+                          ),
+                        ),
+                        // Karakter Tulang
+                        Transform.rotate(
+                          angle: 0.12,
+                          child: Image.asset(
+                            'assets/images/bone_character.png',
+                            fit: BoxFit.contain,
+                            height: 115,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 16),
-              // Maskot Tulang Menggemaskan dengan Efek Sparkle
-              SizedBox(
-                width: 95,
-                height: 135,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Sparkles dekoratif
-                    const Positioned(
-                      top: 4,
-                      left: 2,
-                      child: Icon(
-                        Icons.auto_awesome,
-                        size: 15,
-                        color: _HasilColors.amberAccent,
-                      ),
-                    ),
-                    const Positioned(
-                      bottom: 8,
-                      right: 2,
-                      child: Icon(
-                        Icons.auto_awesome,
-                        size: 13,
-                        color: _HasilColors.amberAccent,
-                      ),
-                    ),
-                    // Karakter Tulang
-                    Transform.rotate(
-                      angle: 0.12,
-                      child: Image.asset(
-                        'assets/images/bone_character.png',
-                        fit: BoxFit.contain,
-                        height: 115,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 20),
 
@@ -803,12 +839,14 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
                 ],
               ),
               const SizedBox(width: 10),
-              const Text(
-                'Tingkat Keyakinan Model',
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: _HasilColors.textDark,
+              const Flexible(
+                child: Text(
+                  'Tingkat Keyakinan Model',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: _HasilColors.textDark,
+                  ),
                 ),
               ),
               const SizedBox(width: 6),
@@ -901,13 +939,15 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
               ),
             ),
             const SizedBox(width: 8),
-            const Text(
-              'Penjelasan Hasil',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: _HasilColors.textDark,
-                letterSpacing: -0.2,
+            const Expanded(
+              child: Text(
+                'Penjelasan Hasil',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: _HasilColors.textDark,
+                  letterSpacing: -0.2,
+                ),
               ),
             ),
           ],
@@ -1017,16 +1057,18 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
                 ),
               ),
               const SizedBox(width: 8),
-              const Text(
-                'Data yang Digunakan untuk Prediksi',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: _HasilColors.textDark,
-                  letterSpacing: -0.2,
+              const Expanded(
+                child: Text(
+                  'Data yang Digunakan untuk Prediksi',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: _HasilColors.textDark,
+                    letterSpacing: -0.2,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 6),
               const Icon(
                 Icons.chevron_right_rounded,
                 color: _HasilColors.textMuted,
@@ -1056,14 +1098,18 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      _isPredictionDataExpanded
-                          ? 'Sembunyikan'
-                          : 'Lihat selengkapnya',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: _HasilColors.textMuted,
+                    Flexible(
+                      child: Text(
+                        _isPredictionDataExpanded
+                            ? 'Sembunyikan'
+                            : 'Lihat selengkapnya',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: _HasilColors.textMuted,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -1241,12 +1287,16 @@ class _HasilScreeningPageState extends State<HasilScreeningPage> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: const [
-                        Text(
-                          'Pelajari Selengkapnya',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: _HasilColors.amberDark,
+                        Flexible(
+                          child: Text(
+                            'Pelajari Selengkapnya',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: _HasilColors.amberDark,
+                            ),
                           ),
                         ),
                         SizedBox(width: 4),
@@ -1297,12 +1347,16 @@ class _PredictionRowWidget extends StatelessWidget {
             ),
           ),
         ),
-        Text(
-          item.value,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: _HasilColors.textDark,
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            item.value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: _HasilColors.textDark,
+            ),
           ),
         ),
       ],

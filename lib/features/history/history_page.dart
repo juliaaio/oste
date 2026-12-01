@@ -342,7 +342,13 @@ class _HistoryPageState extends State<HistoryPage> {
           top: BorderSide(color: _HistoryPageColors.border, width: 1),
         ),
       ),
-      child: BottomNavigationBar(
+      child: MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(
+            MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.3),
+          ),
+        ),
+        child: BottomNavigationBar(
         currentIndex: 1, // Riwayat aktif
         onTap: (index) {
           if (index == 1) return; // sudah di halaman ini
@@ -406,6 +412,7 @@ class _HistoryPageState extends State<HistoryPage> {
             label: 'Profil',
           ),
         ],
+      ),
       ),
     );
   }

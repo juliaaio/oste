@@ -167,7 +167,7 @@ class _CheckEmailPageState extends State<CheckEmailPage> {
               // Tombol Utama "Buka Email"
               Container(
                 width: double.infinity,
-                height: 52,
+                constraints: const BoxConstraints(minHeight: 52),
                 decoration: BoxDecoration(
                   color: _CheckEmailColors.primaryButterYellow,
                   borderRadius: BorderRadius.circular(14),
@@ -194,12 +194,17 @@ class _CheckEmailPageState extends State<CheckEmailPage> {
                     foregroundColor: _CheckEmailColors.textDark,
                     elevation: 0,
                     shadowColor: Colors.transparent,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                   child: const Text(
                     'Buka Email',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,

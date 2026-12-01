@@ -193,15 +193,19 @@ class DoctorReviewPage extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // Sisi Kiri: Bintang Besar, Angka Rating, dan Jumlah Ulasan
-          Column(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+          final useCompactColumn =
+              constraints.maxWidth < 260 ||
+              (textScale > 1.4 && constraints.maxWidth < 310);
+
+          final leftSummary = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
               Row(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   const Icon(
@@ -210,15 +214,22 @@ class DoctorReviewPage extends StatelessWidget {
                     color: _starAmber,
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    avgRating == 0.0 && reviewCount == 0
-                        ? '—'
-                        : avgRating.toStringAsFixed(1),
-                    style: TextStyle(
-                      fontSize: avgRating == 0.0 && reviewCount == 0 ? 32 : 34,
-                      fontWeight: FontWeight.w800,
-                      color: _textDark,
-                      letterSpacing: -0.5,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        avgRating == 0.0 && reviewCount == 0
+                            ? '—'
+                            : avgRating.toStringAsFixed(1),
+                        style: TextStyle(
+                          fontSize:
+                              avgRating == 0.0 && reviewCount == 0 ? 32 : 34,
+                          fontWeight: FontWeight.w800,
+                          color: _textDark,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -236,25 +247,41 @@ class DoctorReviewPage extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-          const SizedBox(width: 22),
+          );
 
-          // Sisi Kanan: Distribusi Bintang 5 sampai 1
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (int star = 5; star >= 1; star--) ...[
-                  _buildDistributionRow(
-                    star: star,
-                    percentage: distribution[star] ?? 0.0,
-                  ),
-                  if (star > 1) const SizedBox(height: 5),
-                ],
+          final rightBars = Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (int star = 5; star >= 1; star--) ...[
+                _buildDistributionRow(
+                  star: star,
+                  percentage: distribution[star] ?? 0.0,
+                ),
+                if (star > 1) const SizedBox(height: 5),
               ],
-            ),
-          ),
-        ],
+            ],
+          );
+
+          if (useCompactColumn) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                leftSummary,
+                const SizedBox(height: 16),
+                rightBars,
+              ],
+            );
+          }
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              leftSummary,
+              const SizedBox(width: 18),
+              Expanded(child: rightBars),
+            ],
+          );
+        },
       ),
     );
   }
@@ -303,8 +330,8 @@ class DoctorReviewPage extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        SizedBox(
-          width: 30,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 30),
           child: Text(
             '${percentage.round()}%',
             textAlign: TextAlign.right,
@@ -333,7 +360,7 @@ class DoctorReviewPage extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      height: 48,
+      constraints: const BoxConstraints(minHeight: 48),
       decoration: BoxDecoration(
         color: _butterYellow,
         borderRadius: BorderRadius.circular(24),
@@ -360,26 +387,33 @@ class DoctorReviewPage extends StatelessWidget {
               ),
             );
           },
-          child: Center(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  icon,
-                  size: 20,
-                  color: _textDark,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Center(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 20,
                     color: _textDark,
-                    letterSpacing: -0.2,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -513,12 +547,16 @@ class DoctorReviewPage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      review.timeAgo,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xFF94A3B8),
+                    Flexible(
+                      child: Text(
+                        review.timeAgo,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF94A3B8),
+                        ),
                       ),
                     ),
                   ],

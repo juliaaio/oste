@@ -324,16 +324,20 @@ class _EditDoctorSchedulePageState extends State<EditDoctorSchedulePage> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              'Aktif',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: _isActive
-                                    ? FontWeight.w700
-                                    : FontWeight.w600,
-                                color: _isActive
-                                    ? const Color(0xFF047857)
-                                    : const Color(0xFF64748B),
+                            Flexible(
+                              child: Text(
+                                'Aktif',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: _isActive
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                  color: _isActive
+                                      ? const Color(0xFF047857)
+                                      : const Color(0xFF64748B),
+                                ),
                               ),
                             ),
                           ],
@@ -374,16 +378,20 @@ class _EditDoctorSchedulePageState extends State<EditDoctorSchedulePage> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              'Tidak Aktif',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: !_isActive
-                                    ? FontWeight.w700
-                                    : FontWeight.w600,
-                                color: !_isActive
-                                    ? const Color(0xFFB91C1C)
-                                    : const Color(0xFF64748B),
+                            Flexible(
+                              child: Text(
+                                'Tidak Aktif',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: !_isActive
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                  color: !_isActive
+                                      ? const Color(0xFFB91C1C)
+                                      : const Color(0xFF64748B),
+                                ),
                               ),
                             ),
                           ],
@@ -491,12 +499,16 @@ class _EditDoctorSchedulePageState extends State<EditDoctorSchedulePage> {
                                   color: DoctorThemeColors.orange,
                                 ),
                                 const SizedBox(width: 8),
-                                Text(
-                                  _formatTimeOfDay(_startTime),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: DoctorThemeColors.textDark,
+                                Flexible(
+                                  child: Text(
+                                    _formatTimeOfDay(_startTime),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: DoctorThemeColors.textDark,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -541,12 +553,16 @@ class _EditDoctorSchedulePageState extends State<EditDoctorSchedulePage> {
                                   color: Color(0xFF7C3AED),
                                 ),
                                 const SizedBox(width: 8),
-                                Text(
-                                  _formatTimeOfDay(_endTime),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: DoctorThemeColors.textDark,
+                                Flexible(
+                                  child: Text(
+                                    _formatTimeOfDay(_endTime),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: DoctorThemeColors.textDark,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -562,63 +578,70 @@ class _EditDoctorSchedulePageState extends State<EditDoctorSchedulePage> {
               const SizedBox(height: 22),
 
               // ── 4. Pilihan Hari Berulang (Senin–Minggu) Checkbox ────────────
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Pilihan Hari Berulang',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: DoctorThemeColors.textDark,
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    const Text(
+                      'Pilihan Hari Berulang',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: DoctorThemeColors.textDark,
+                      ),
                     ),
-                  ),
-                  Row(
-                    children: [
-                      TextButton(
-                        onPressed: () {
-                          setState(() {
-                            _selectedDays = {1, 2, 3, 4, 5};
-                          });
-                        },
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: const Text(
-                          'Senin–Jumat',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: DoctorThemeColors.orange,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _selectedDays = {1, 2, 3, 4, 5};
+                            });
+                          },
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text(
+                            'Senin–Jumat',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: DoctorThemeColors.orange,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
-                      TextButton(
-                        onPressed: () {
-                          setState(() {
-                            _selectedDays = {1, 2, 3, 4, 5, 6, 7};
-                          });
-                        },
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: const Text(
-                          'Semua',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF7C3AED),
+                        const SizedBox(width: 4),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _selectedDays = {1, 2, 3, 4, 5, 6, 7};
+                            });
+                          },
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text(
+                            'Semua',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF7C3AED),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 8),
               Container(
@@ -679,33 +702,39 @@ class _EditDoctorSchedulePageState extends State<EditDoctorSchedulePage> {
                               },
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              dayName,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: isChecked
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: isChecked
-                                    ? DoctorThemeColors.textDark
-                                    : const Color(0xFF64748B),
+                            Expanded(
+                              child: Text(
+                                dayName,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: isChecked
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isChecked
+                                      ? DoctorThemeColors.textDark
+                                      : const Color(0xFF64748B),
+                                ),
                               ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: 8),
                             if (isChecked)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFEF3C7),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Text(
-                                  'Praktik',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF92400E),
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF3C7),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Text(
+                                    'Praktik',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF92400E),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -765,15 +794,21 @@ class _EditDoctorSchedulePageState extends State<EditDoctorSchedulePage> {
               const SizedBox(height: 28),
 
               // ── 6. Tombol Simpan ───────────────────────────────────────────
-              SizedBox(
-                width: double.infinity,
-                height: 52,
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: double.infinity,
+                  minHeight: 52,
+                ),
                 child: ElevatedButton(
                   onPressed: _isLoading ? null : _saveSchedule,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFF7C948), // Butter Yellow
                     foregroundColor: DoctorThemeColors.textDark,
                     elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -796,12 +831,15 @@ class _EditDoctorSchedulePageState extends State<EditDoctorSchedulePage> {
                               color: DoctorThemeColors.textDark,
                             ),
                             SizedBox(width: 8),
-                            Text(
-                              'Simpan Jadwal Praktik',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.2,
+                            Flexible(
+                              child: Text(
+                                'Simpan Jadwal Praktik',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.2,
+                                ),
                               ),
                             ),
                           ],

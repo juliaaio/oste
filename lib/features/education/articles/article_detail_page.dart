@@ -77,7 +77,10 @@ class ArticleDetailPage extends StatelessWidget {
               const SizedBox(height: 10),
 
               // 3. Sumber & Tanggal
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -95,8 +98,7 @@ class ArticleDetailPage extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (article.date.isNotEmpty) ...[
-                    const SizedBox(width: 8),
+                  if (article.date.isNotEmpty)
                     Text(
                       article.date,
                       style: const TextStyle(
@@ -105,7 +107,6 @@ class ArticleDetailPage extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                  ],
                 ],
               ),
               const SizedBox(height: 20),
@@ -956,12 +957,14 @@ class ArticleDetailPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                'Sumber Resmi: ${article.source}',
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF1E293B),
+              Expanded(
+                child: Text(
+                  'Sumber Resmi: ${article.source}',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1E293B),
+                  ),
                 ),
               ),
             ],

@@ -112,7 +112,8 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               padding: const EdgeInsets.symmetric(horizontal: 28),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - 20,
+                  minHeight:
+                      (constraints.maxHeight - 20).clamp(0.0, double.infinity),
                 ),
                 child: IntrinsicHeight(
                   child: Column(
@@ -299,7 +300,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   Widget _buildSubmitButton() {
     return Container(
       width: double.infinity,
-      height: 52,
+      constraints: const BoxConstraints(minHeight: 52),
       decoration: BoxDecoration(
         color: _ForgotPasswordColors.primaryButterYellow,
         borderRadius: BorderRadius.circular(14),
@@ -318,12 +319,14 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           foregroundColor: _ForgotPasswordColors.textDark,
           elevation: 0,
           shadowColor: Colors.transparent,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
         ),
         child: const Text(
           'Kirim Link Reset',
+          textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,

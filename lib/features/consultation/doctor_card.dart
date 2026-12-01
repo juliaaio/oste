@@ -41,6 +41,7 @@ class DoctorCard extends StatelessWidget {
           doctor.id,
           fallbackDoctorName: doctor.name,
         );
+        // ignore: unused_local_variable
         final isPracticing = schedule.isActive; // Gunakan isActive (pilihan manual dokter)
 
         return Container(
@@ -190,16 +191,20 @@ class DoctorCard extends StatelessWidget {
                                 ),
                                 if (conversation.latestTimestamp.isNotEmpty) ...[
                                   const SizedBox(width: 6),
-                                  Text(
-                                    conversation.latestTimestamp,
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: unreadCount > 0
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                      color: unreadCount > 0
-                                          ? const Color(0xFFD97706)
-                                          : const Color(0xFF94A3B8),
+                                  Flexible(
+                                    child: Text(
+                                      conversation.latestTimestamp,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: unreadCount > 0
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: unreadCount > 0
+                                            ? const Color(0xFFD97706)
+                                            : const Color(0xFF94A3B8),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -211,59 +216,72 @@ class DoctorCard extends StatelessWidget {
                           // Rating & Status Online
                           Row(
                             children: [
-                              ListenableBuilder(
-                                listenable: DoctorReviewService(),
-                                builder: (context, _) {
-                                  final reviewService = DoctorReviewService();
-                                  final count = reviewService.getReviewCount(doctor.id);
-                                  final avg = reviewService.getAverageRating(doctor.id);
-                                  final bool hasReviews = count > 0;
-                                  final ratingText = hasReviews ? avg.toStringAsFixed(1) : '—';
-                                  return Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.star_rounded,
-                                        size: 16,
-                                        color: hasReviews
-                                            ? const Color(0xFFFFB703)
-                                            : const Color(0xFF94A3B8),
-                                      ),
-                                      const SizedBox(width: 3),
-                                      Text(
-                                        ratingText,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
+                              Flexible(
+                                child: ListenableBuilder(
+                                  listenable: DoctorReviewService(),
+                                  builder: (context, _) {
+                                    final reviewService = DoctorReviewService();
+                                    final count =
+                                        reviewService.getReviewCount(doctor.id);
+                                    final avg = reviewService
+                                        .getAverageRating(doctor.id);
+                                    final bool hasReviews = count > 0;
+                                    final ratingText =
+                                        hasReviews ? avg.toStringAsFixed(1) : '—';
+                                    return Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.star_rounded,
+                                          size: 16,
                                           color: hasReviews
                                               ? const Color(0xFFFFB703)
-                                              : const Color(0xFF64748B),
+                                              : const Color(0xFF94A3B8),
                                         ),
-                                      ),
-                                      if (!hasReviews) ...[
-                                        const SizedBox(width: 4),
-                                        const Text(
-                                          '(Belum ada ulasan)',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w500,
-                                            color: Color(0xFF94A3B8),
-                                          ),
-                                        ),
-                                      ] else ...[
                                         const SizedBox(width: 3),
                                         Text(
-                                          '($count)',
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFF8A9AB5),
+                                          ratingText,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: hasReviews
+                                                ? const Color(0xFFFFB703)
+                                                : const Color(0xFF64748B),
                                           ),
                                         ),
+                                        if (!hasReviews) ...[
+                                          const SizedBox(width: 4),
+                                          const Flexible(
+                                            child: Text(
+                                              '(Belum ada ulasan)',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w500,
+                                                color: Color(0xFF94A3B8),
+                                              ),
+                                            ),
+                                          ),
+                                        ] else ...[
+                                          const SizedBox(width: 3),
+                                          Flexible(
+                                            child: Text(
+                                              '($count)',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: Color(0xFF8A9AB5),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ],
-                                    ],
-                                  );
-                                },
+                                    );
+                                  },
+                                ),
                               ),
                               const SizedBox(width: 6),
                               const Text(
@@ -276,36 +294,42 @@ class DoctorCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 6),
                               if (isOnline) ...[
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFE5F9EC),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 6,
-                                        height: 6,
-                                        decoration: const BoxDecoration(
-                                          color: Color(0xFF16B86A),
-                                          shape: BoxShape.circle,
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFE5F9EC),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: 6,
+                                          height: 6,
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFF16B86A),
+                                            shape: BoxShape.circle,
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      const Text(
-                                        'Online',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF16B86A),
+                                        const SizedBox(width: 4),
+                                        const Flexible(
+                                          child: Text(
+                                            'Online',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF16B86A),
+                                            ),
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ] else ...[
@@ -349,54 +373,6 @@ class DoctorCard extends StatelessWidget {
                               ],
                             ],
                           ),
-                          const SizedBox(height: 5),
-                          // Badge Status Praktik Dokter Realtime
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isPracticing
-                                  ? const Color(0xFFDCFCE7)
-                                  : const Color(0xFFFEE2E2),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: isPracticing
-                                    ? const Color(0xFF86EFAC)
-                                    : const Color(0xFFFCA5A5),
-                                width: 0.8,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 5,
-                                  height: 5,
-                                  decoration: BoxDecoration(
-                                    color: isPracticing
-                                        ? const Color(0xFF16A34A)
-                                        : const Color(0xFFDC2626),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  isPracticing
-                                      ? 'Sedang Praktik'
-                                      : 'Tidak Praktik',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: isPracticing
-                                        ? const Color(0xFF15803D)
-                                        : const Color(0xFFB91C1C),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
                         ],
                       ),
                     ),
@@ -404,6 +380,7 @@ class DoctorCard extends StatelessWidget {
 
                     // Tombol "Lihat Profil" kapsul pastel yellow
                     Container(
+                      constraints: const BoxConstraints(maxWidth: 135),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 7,
@@ -417,12 +394,18 @@ class DoctorCard extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            unreadCount > 0 ? 'Balasan ($unreadCount)' : 'Lihat Profil',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF14213D),
+                          Flexible(
+                            child: Text(
+                              unreadCount > 0
+                                  ? 'Balasan ($unreadCount)'
+                                  : 'Lihat Profil',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF14213D),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 2),

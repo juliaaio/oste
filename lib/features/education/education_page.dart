@@ -264,13 +264,17 @@ class _EducationPageState extends State<EducationPage> {
                         color: Color(0xFFB45309),
                       ),
                       SizedBox(width: 5),
-                      Text(
-                        'PANDUAN KESEHATAN TULANG',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFFB45309),
-                          letterSpacing: 0.4,
+                      Flexible(
+                        child: Text(
+                          'PANDUAN KESEHATAN TULANG',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFB45309),
+                            letterSpacing: 0.4,
+                          ),
                         ),
                       ),
                     ],
@@ -344,28 +348,35 @@ class _EducationPageState extends State<EducationPage> {
           ),
         ),
         const SizedBox(width: 8),
-        const Text(
-          'Artikel Kesehatan',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF1E293B),
-            letterSpacing: -0.2,
+        const Expanded(
+          child: Text(
+            'Artikel Kesehatan',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1E293B),
+              letterSpacing: -0.2,
+            ),
           ),
         ),
-        const Spacer(),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            '$count Artikel',
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF64748B),
+        const SizedBox(width: 8),
+        Flexible(
+          flex: 0,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              '$count Artikel',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF64748B),
+              ),
             ),
           ),
         ),
@@ -385,28 +396,35 @@ class _EducationPageState extends State<EducationPage> {
           ),
         ),
         const SizedBox(width: 8),
-        const Text(
-          'Olahraga',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF1E293B),
-            letterSpacing: -0.2,
+        const Expanded(
+          child: Text(
+            'Olahraga',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1E293B),
+              letterSpacing: -0.2,
+            ),
           ),
         ),
-        const Spacer(),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            '$count Video',
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF64748B),
+        const SizedBox(width: 8),
+        Flexible(
+          flex: 0,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              '$count Video',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF64748B),
+              ),
             ),
           ),
         ),
@@ -425,7 +443,13 @@ class _EducationPageState extends State<EducationPage> {
           ),
         ),
       ),
-      child: BottomNavigationBar(
+      child: MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(
+            MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.3),
+          ),
+        ),
+        child: BottomNavigationBar(
         currentIndex: 2,
         onTap: (index) {
           if (index == 2) return;
@@ -495,6 +519,7 @@ class _EducationPageState extends State<EducationPage> {
             label: 'Profil',
           ),
         ],
+      ),
       ),
     );
   }
@@ -891,12 +916,16 @@ class _ExerciseVideoCard extends StatelessWidget {
                             color: Color(0xFF94A3B8),
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            video.duration,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFF94A3B8),
-                              fontWeight: FontWeight.w500,
+                          Expanded(
+                            child: Text(
+                              video.duration,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFF94A3B8),
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
                         ],

@@ -152,7 +152,10 @@ class _ProgressChartState extends State<ProgressChart>
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 38,
+                        reservedSize: 38 *
+                            MediaQuery.textScalerOf(context)
+                                .scale(1.0)
+                                .clamp(1.0, 2.0),
                         interval: 20,
                         getTitlesWidget: (value, meta) {
                           if (value < 0 || value > 100) {
@@ -174,7 +177,10 @@ class _ProgressChartState extends State<ProgressChart>
                     bottomTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: hasSameDay ? 38 : 28,
+                        reservedSize: (hasSameDay ? 38 : 28) *
+                            MediaQuery.textScalerOf(context)
+                                .scale(1.0)
+                                .clamp(1.0, 2.0),
                         interval: 1,
                         getTitlesWidget: (value, meta) {
                           final index = value.toInt();

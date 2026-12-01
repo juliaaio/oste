@@ -148,6 +148,8 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
         titleSpacing: 0,
         title: const Text(
           'Change Password',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
@@ -242,9 +244,11 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                   const SizedBox(height: 32),
 
                   // ── Save button ─────────────────────────────────────────
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: double.infinity,
+                      minHeight: 52,
+                    ),
                     child: ElevatedButton(
                       onPressed: _isLoading ? null : _savePassword,
                       style: ElevatedButton.styleFrom(
@@ -252,6 +256,10 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                         foregroundColor: _textDark,
                         disabledBackgroundColor: _butterYellow.withValues(alpha: 0.5),
                         elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),

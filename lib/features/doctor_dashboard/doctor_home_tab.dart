@@ -70,36 +70,40 @@ class DoctorHomeTab extends StatelessWidget {
                 const SizedBox(height: 16),
 
                 // ── 2 Kartu Menu Utama: Chat Pasien & Riwayat ────────────
-                Row(
-                  children: [
-                    // Kartu 1: Chat Pasien
-                    Expanded(
-                      child: _buildMenuCard(
-                        title: 'Chat Pasien',
-                        subtitle: 'Kelola dan balas pesan dari pasien Anda',
-                        icon: Icons.chat_bubble_rounded,
-                        iconColor: DoctorThemeColors.orange,
-                        iconBgColor: const Color(0xFFFFF6D8),
-                        borderColor: const Color(0xFFFDE68A),
-                        decorColor: const Color(0xFFFFFBEA),
-                        onTap: () => onNavigateToTab(2), // Buka Tab Chat Pasien
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Kartu 1: Chat Pasien
+                      Expanded(
+                        child: _buildMenuCard(
+                          title: 'Chat Pasien',
+                          subtitle: 'Kelola dan balas pesan dari pasien Anda',
+                          icon: Icons.chat_bubble_rounded,
+                          iconColor: DoctorThemeColors.orange,
+                          iconBgColor: const Color(0xFFFFF6D8),
+                          borderColor: const Color(0xFFFDE68A),
+                          decorColor: const Color(0xFFFFFBEA),
+                          onTap: () => onNavigateToTab(2), // Buka Tab Chat Pasien
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    // Kartu 2: Riwayat
-                    Expanded(
-                      child: _buildMenuCard(
-                        title: 'Riwayat',
-                        subtitle: 'Lihat riwayat konsultasi dan aktivitas pasien',
-                        icon: Icons.access_time_filled_rounded,
-                        iconColor: const Color(0xFF7C3AED),
-                        iconBgColor: const Color(0xFFEDE9FE),
-                        borderColor: const Color(0xFFE2E8F0),
-                        decorColor: const Color(0xFFF5F3FF),
-                        onTap: () => onNavigateToTab(1), // Buka Tab Riwayat
+                      const SizedBox(width: 14),
+                      // Kartu 2: Riwayat
+                      Expanded(
+                        child: _buildMenuCard(
+                          title: 'Riwayat',
+                          subtitle:
+                              'Lihat riwayat konsultasi dan aktivitas pasien',
+                          icon: Icons.access_time_filled_rounded,
+                          iconColor: const Color(0xFF7C3AED),
+                          iconBgColor: const Color(0xFFEDE9FE),
+                          borderColor: const Color(0xFFE2E8F0),
+                          decorColor: const Color(0xFFF5F3FF),
+                          onTap: () => onNavigateToTab(1), // Buka Tab Riwayat
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
 
                 const SizedBox(height: 20),
@@ -240,37 +244,37 @@ class DoctorHomeTab extends StatelessWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                      Row(
+                                    Wrap(
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      spacing: 6,
+                                      runSpacing: 4,
                                       children: [
-                                        Expanded(
-                                          child: RichText(
-                                            overflow: TextOverflow.ellipsis,
-                                            text: const TextSpan(
-                                              style: TextStyle(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w800,
-                                                letterSpacing: -0.3,
-                                              ),
-                                              children: [
-                                                TextSpan(
-                                                  text: 'Osteo',
-                                                  style: TextStyle(
-                                                    color: Color(0xFF1E293B),
-                                                  ),
-                                                ),
-                                                TextSpan(
-                                                  text: 'Care',
-                                                  style: TextStyle(
-                                                    color: Color(0xFFF59E0B),
-                                                  ),
-                                                ),
-                                              ],
+                                        const Text.rich(
+                                          TextSpan(
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: -0.3,
                                             ),
+                                            children: [
+                                              TextSpan(
+                                                text: 'Osteo',
+                                                style: TextStyle(
+                                                  color: Color(0xFF1E293B),
+                                                ),
+                                              ),
+                                              TextSpan(
+                                                text: 'Care',
+                                                style: TextStyle(
+                                                  color: Color(0xFFF59E0B),
+                                                ),
+                                              ),
+                                            ],
                                           ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
-
-                                        const SizedBox(width: 6),
-
                                         AnimatedContainer(
                                           duration: const Duration(milliseconds: 200),
                                           padding: const EdgeInsets.symmetric(
@@ -303,14 +307,18 @@ class DoctorHomeTab extends StatelessWidget {
                                                 ),
                                               ),
                                               const SizedBox(width: 4),
-                                              Text(
-                                                isOnline ? 'Online' : 'Offline',
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: isOnline
-                                                      ? const Color(0xFF15803D)
-                                                      : const Color(0xFF64748B),
+                                              Flexible(
+                                                child: Text(
+                                                  isOnline ? 'Online' : 'Offline',
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: isOnline
+                                                        ? const Color(0xFF15803D)
+                                                        : const Color(0xFF64748B),
+                                                  ),
                                                 ),
                                               ),
                                             ],
@@ -441,7 +449,7 @@ class DoctorHomeTab extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(22),
       child: Container(
-        height: 172,
+        constraints: const BoxConstraints(minHeight: 172),
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -486,6 +494,8 @@ class DoctorHomeTab extends StatelessWidget {
               children: [
                 Text(
                   title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,

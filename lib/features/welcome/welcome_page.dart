@@ -185,9 +185,11 @@ class WelcomePage extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 // Tombol Besar "Mulai →"
-                                SizedBox(
-                                  width: double.infinity,
-                                  height: 56,
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: double.infinity,
+                                    minHeight: 56,
+                                  ),
                                   child: ElevatedButton(
                                     onPressed: () {
                                       Navigator.pushReplacement(
@@ -202,6 +204,10 @@ class WelcomePage extends StatelessWidget {
                                       foregroundColor: _WelcomeColors.textDark,
                                       elevation: 0,
                                       shadowColor: Colors.transparent,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 12,
+                                      ),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(28),
                                       ),
@@ -209,12 +215,16 @@ class WelcomePage extends StatelessWidget {
                                     child: const Row(
                                       mainAxisAlignment: MainAxisAlignment.center,
                                       children: [
-                                        Text(
-                                          'Mulai',
-                                          style: TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w700,
-                                            color: _WelcomeColors.textDark,
+                                        Flexible(
+                                          child: Text(
+                                            'Mulai',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w700,
+                                              color: _WelcomeColors.textDark,
+                                            ),
                                           ),
                                         ),
                                         SizedBox(width: 8),

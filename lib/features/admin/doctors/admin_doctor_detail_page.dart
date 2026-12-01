@@ -333,25 +333,27 @@ class AdminDoctorDetailPage extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  doc.hospital,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: _DetailDoctorColors.textMain,
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    doc.hospital,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _DetailDoctorColors.textMain,
+                    ),
                   ),
-                ),
-                const Text(
-                  'Poli Ortopedi & Kesehatan Tulang',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: _DetailDoctorColors.textMuted,
+                  const Text(
+                    'Poli Ortopedi & Kesehatan Tulang',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: _DetailDoctorColors.textMuted,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -363,37 +365,40 @@ class AdminDoctorDetailPage extends StatelessWidget {
   // 2. TIGA KARTU METRIK: Pengalaman, Rating, & Jadwal Praktik
   // ===========================================================================
   Widget _buildMetricCardsRow(DoctorModel doc) {
-    return Row(
-      children: [
-        // 1. Pengalaman
-        Expanded(
-          child: _buildMetricItem(
-            icon: Icons.work_outline_rounded,
-            title: '${doc.experienceYears} Tahun',
-            subtitle: 'Pengalaman',
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 1. Pengalaman
+          Expanded(
+            child: _buildMetricItem(
+              icon: Icons.work_outline_rounded,
+              title: '${doc.experienceYears} Tahun',
+              subtitle: 'Pengalaman',
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
+          const SizedBox(width: 10),
 
-        // 2. Rating & Ulasan
-        Expanded(
-          child: _buildMetricItem(
-            icon: Icons.star_outline_rounded,
-            title: '${doc.rating}'.replaceAll('.', ','),
-            subtitle: '(${doc.reviewCount} Ulasan)',
+          // 2. Rating & Ulasan
+          Expanded(
+            child: _buildMetricItem(
+              icon: Icons.star_outline_rounded,
+              title: '${doc.rating}'.replaceAll('.', ','),
+              subtitle: '(${doc.reviewCount} Ulasan)',
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
+          const SizedBox(width: 10),
 
-        // 3. Jadwal Praktik
-        Expanded(
-          child: _buildMetricItem(
-            icon: Icons.calendar_today_outlined,
-            title: doc.hariPraktikFormatted,
-            subtitle: doc.jamPraktikFormatted,
+          // 3. Jadwal Praktik
+          Expanded(
+            child: _buildMetricItem(
+              icon: Icons.calendar_today_outlined,
+              title: doc.hariPraktikFormatted,
+              subtitle: doc.jamPraktikFormatted,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -490,21 +495,30 @@ class AdminDoctorDetailPage extends StatelessWidget {
                   color: _DetailDoctorColors.textMain,
                 ),
                 const SizedBox(width: 12),
-                const Text(
-                  'Nomor STR',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: _DetailDoctorColors.textMain,
+                const Expanded(
+                  flex: 2,
+                  child: Text(
+                    'Nomor STR',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _DetailDoctorColors.textMain,
+                    ),
                   ),
                 ),
-                const Spacer(),
-                Text(
-                  doc.nomorStr.isNotEmpty ? doc.nomorStr : 'STR/001234/2020',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: _DetailDoctorColors.textSecondary,
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    doc.nomorStr.isNotEmpty
+                        ? doc.nomorStr
+                        : 'STR/001234/2020',
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: _DetailDoctorColors.textSecondary,
+                    ),
                   ),
                 ),
               ],
@@ -523,21 +537,28 @@ class AdminDoctorDetailPage extends StatelessWidget {
                   color: _DetailDoctorColors.textMain,
                 ),
                 const SizedBox(width: 12),
-                const Text(
-                  'Nomor SIP',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: _DetailDoctorColors.textMain,
+                const Expanded(
+                  flex: 2,
+                  child: Text(
+                    'Nomor SIP',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _DetailDoctorColors.textMain,
+                    ),
                   ),
                 ),
-                const Spacer(),
-                Text(
-                  doc.nomorSip.isNotEmpty ? doc.nomorSip : 'SIP/445/2020',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: _DetailDoctorColors.textSecondary,
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    doc.nomorSip.isNotEmpty ? doc.nomorSip : 'SIP/445/2020',
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: _DetailDoctorColors.textSecondary,
+                    ),
                   ),
                 ),
               ],
@@ -587,80 +608,113 @@ class AdminDoctorDetailPage extends StatelessWidget {
   // 4. TOMBOL AKSI: Edit Dokter (Outlined) & Hapus Dokter (Kuning/Merah Sesuai Desain)
   // ===========================================================================
   Widget _buildActionButtons(BuildContext context, DoctorModel doc) {
-    return Row(
-      children: [
-        // Tombol Edit Dokter
-        Expanded(
-          child: SizedBox(
-            height: 48,
-            child: OutlinedButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => EditDoctorPage(doctor: doc),
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Tombol Edit Dokter
+          Expanded(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: OutlinedButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => EditDoctorPage(doctor: doc),
+                    ),
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 10,
                   ),
-                );
-              },
-              icon: const Icon(
-                Icons.edit_outlined,
-                size: 18,
-                color: _DetailDoctorColors.amberDark,
-              ),
-              label: const Text(
-                'Edit Dokter',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                  color: _DetailDoctorColors.textMain,
+                  side: const BorderSide(
+                    color: _DetailDoctorColors.primaryYellow,
+                    width: 1.4,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                 ),
-              ),
-              style: OutlinedButton.styleFrom(
-                backgroundColor: Colors.white,
-                side: const BorderSide(
-                  color: _DetailDoctorColors.primaryYellow,
-                  width: 1.4,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.edit_outlined,
+                      size: 18,
+                      color: _DetailDoctorColors.amberDark,
+                    ),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Edit Dokter',
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: _DetailDoctorColors.textMain,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-        ),
-        const SizedBox(width: 12),
+          const SizedBox(width: 12),
 
-        // Tombol Hapus Dokter (Kuning Butter sesuai screenshot)
-        Expanded(
-          child: SizedBox(
-            height: 48,
-            child: ElevatedButton.icon(
-              onPressed: () => _confirmDelete(context, doc),
-              icon: const Icon(
-                Icons.delete_outline_rounded,
-                size: 18,
-                color: _DetailDoctorColors.textMain,
-              ),
-              label: const Text(
-                'Hapus Dokter',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                  color: _DetailDoctorColors.textMain,
+          // Tombol Hapus Dokter (Kuning Butter sesuai screenshot)
+          Expanded(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: ElevatedButton(
+                onPressed: () => _confirmDelete(context, doc),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _DetailDoctorColors.primaryYellow,
+                  foregroundColor: _DetailDoctorColors.textMain,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                 ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _DetailDoctorColors.primaryYellow,
-                foregroundColor: _DetailDoctorColors.textMain,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.delete_outline_rounded,
+                      size: 18,
+                      color: _DetailDoctorColors.textMain,
+                    ),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Hapus Dokter',
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: _DetailDoctorColors.textMain,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

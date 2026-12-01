@@ -254,28 +254,30 @@ class HistoryDetailPage extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 14),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                tanggal,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: _DetailColors.textDark,
-                  letterSpacing: -0.2,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tanggal,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: _DetailColors.textDark,
+                    letterSpacing: -0.2,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                waktu,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w400,
-                  color: _DetailColors.textMuted,
+                const SizedBox(height: 3),
+                Text(
+                  waktu,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w400,
+                    color: _DetailColors.textMuted,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -310,36 +312,42 @@ class HistoryDetailPage extends StatelessWidget {
                     percentage: probabilitas / 100.0,
                   ),
                 ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '%',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: _DetailColors.orange,
-                        letterSpacing: -0.5,
-                      ),
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '%',
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: _DetailColors.orange,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        const Text(
+                          'Probabilitas\nOsteoporosis',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w600,
+                            color: _DetailColors.textMuted,
+                            height: 1.15,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Icon(
+                          Icons.speed_outlined,
+                          size: 13,
+                          color: _DetailColors.textLight,
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 1),
-                    const Text(
-                      'Probabilitas\nOsteoporosis',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                        color: _DetailColors.textMuted,
-                        height: 1.15,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Icon(
-                      Icons.speed_outlined,
-                      size: 13,
-                      color: _DetailColors.textLight,
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -361,13 +369,17 @@ class HistoryDetailPage extends StatelessWidget {
                       color: _DetailColors.redResult,
                     ),
                     SizedBox(width: 5),
-                    Text(
-                      'HASIL SKRINING',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: _DetailColors.textMuted,
-                        letterSpacing: 0.6,
+                    Flexible(
+                      child: Text(
+                        'HASIL SKRINING',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: _DetailColors.textMuted,
+                          letterSpacing: 0.6,
+                        ),
                       ),
                     ),
                   ],
@@ -471,12 +483,16 @@ class HistoryDetailPage extends StatelessWidget {
             ),
           ),
         ),
-        Text(
-          item.value,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: _DetailColors.textDark,
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            item.value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: _DetailColors.textDark,
+            ),
           ),
         ),
       ],
@@ -622,12 +638,14 @@ class HistoryDetailPage extends StatelessWidget {
                               color: _DetailColors.textMuted,
                             ),
                             const SizedBox(width: 5),
-                            Text(
-                              tanggalKonsultasi,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w400,
-                                color: _DetailColors.textMuted,
+                            Expanded(
+                              child: Text(
+                                tanggalKonsultasi,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w400,
+                                  color: _DetailColors.textMuted,
+                                ),
                               ),
                             ),
                           ],
@@ -648,15 +666,21 @@ class HistoryDetailPage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 44,
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: double.infinity,
+                  minHeight: 44,
+                ),
                 child: OutlinedButton(
                   onPressed: onRingkasanKonsultasiTap ?? () {},
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(
                       color: _DetailColors.orange,
                       width: 1.2,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -673,12 +697,16 @@ class HistoryDetailPage extends StatelessWidget {
                         color: _DetailColors.orange,
                       ),
                       SizedBox(width: 8),
-                      Text(
-                        'Ringkasan Konsultasi',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: _DetailColors.orange,
+                      Flexible(
+                        child: Text(
+                          'Ringkasan Konsultasi',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: _DetailColors.orange,
+                          ),
                         ),
                       ),
                     ],

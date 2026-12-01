@@ -164,12 +164,17 @@ class DoctorProfilePage extends StatelessWidget {
                                         color: Color(0xFF94A3B8),
                                       ),
                                       const SizedBox(width: 4),
-                                      Text(
-                                        doctor.hospital,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w400,
-                                          color: Color(0xFF94A3B8),
+                                      Flexible(
+                                        child: Text(
+                                          doctor.hospital,
+                                          maxLines: 2,
+                                          textAlign: TextAlign.center,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w400,
+                                            color: Color(0xFF94A3B8),
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -208,12 +213,16 @@ class DoctorProfilePage extends StatelessWidget {
                                         ),
                                         const SizedBox(width: 5),
                                         if (isOnline)
-                                          const Text(
-                                            'Online',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
-                                              color: Color(0xFF15803D),
+                                          const Flexible(
+                                            child: Text(
+                                              'Online',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: Color(0xFF15803D),
+                                              ),
                                             ),
                                           )
                                         else
@@ -325,64 +334,21 @@ class DoctorProfilePage extends StatelessWidget {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Header: Judul & Label Status Praktik Saat Ini
+                            // Header: Judul Jadwal Praktik
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
-                                  'Jadwal Praktik',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF1E293B),
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                                // Label Status: Hijau (Sedang Praktik) atau Merah (Tidak Praktik)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isPracticing
-                                        ? const Color(0xFFDCFCE7)
-                                        : const Color(0xFFFEE2E8),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: isPracticing
-                                          ? const Color(0xFF86EFAC)
-                                          : const Color(0xFFFCA5A5),
-                                      width: 1,
+                                const Expanded(
+                                  child: Text(
+                                    'Jadwal Praktik',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF1E293B),
+                                      letterSpacing: -0.2,
                                     ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 7,
-                                        height: 7,
-                                        decoration: BoxDecoration(
-                                          color: isPracticing
-                                              ? const Color(0xFF16A34A)
-                                              : const Color(0xFFDC2626),
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        isPracticing
-                                            ? 'Sedang Praktik'
-                                            : 'Tidak Praktik',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: isPracticing
-                                              ? const Color(0xFF15803D)
-                                              : const Color(0xFFB91C1C),
-                                        ),
-                                      ),
-                                    ],
                                   ),
                                 ),
                               ],
@@ -580,7 +546,7 @@ class DoctorProfilePage extends StatelessWidget {
 
                       return Container(
                         width: double.infinity,
-                        height: 48,
+                        constraints: const BoxConstraints(minHeight: 48),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF7C948),
                           borderRadius: BorderRadius.circular(24),
@@ -612,48 +578,58 @@ class DoctorProfilePage extends StatelessWidget {
                                 ),
                               );
                             },
-                            child: Center(
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(
-                                    Icons.chat_bubble_outline_rounded,
-                                    size: 18,
-                                    color: Color(0xFF1E293B),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  const Text(
-                                    'Chat Sekarang',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
+                              child: Center(
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(
+                                      Icons.chat_bubble_outline_rounded,
+                                      size: 18,
                                       color: Color(0xFF1E293B),
-                                      letterSpacing: -0.2,
                                     ),
-                                  ),
-                                  if (unreadCount > 0) ...[
                                     const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFE11D48),
-                                        borderRadius:
-                                            BorderRadius.circular(10),
-                                      ),
+                                    const Flexible(
                                       child: Text(
-                                        '$unreadCount',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 11,
+                                        'Chat Sekarang',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 15,
                                           fontWeight: FontWeight.w700,
+                                          color: Color(0xFF1E293B),
+                                          letterSpacing: -0.2,
                                         ),
                                       ),
                                     ),
+                                    if (unreadCount > 0) ...[
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFE11D48),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Text(
+                                          '$unreadCount',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ],
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -666,7 +642,7 @@ class DoctorProfilePage extends StatelessWidget {
                   // Tombol Riwayat Konsultasi (Khusus dokter ini)
                   Container(
                     width: double.infinity,
-                    height: 46,
+                    constraints: const BoxConstraints(minHeight: 46),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(24),
@@ -688,25 +664,35 @@ class DoctorProfilePage extends StatelessWidget {
                             ),
                           );
                         },
-                        child: const Center(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.history_rounded,
-                                size: 18,
-                                color: Color(0xFF475569),
-                              ),
-                              SizedBox(width: 8),
-                              Text(
-                                'Riwayat Konsultasi',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          child: Center(
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.history_rounded,
+                                  size: 18,
                                   color: Color(0xFF475569),
                                 ),
-                              ),
-                            ],
+                                SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    'Riwayat Konsultasi',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF475569),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -734,12 +720,16 @@ class DoctorProfilePage extends StatelessWidget {
           children: [
             Icon(icon, size: 15, color: iconColor),
             const SizedBox(width: 4),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF1E293B),
+            Flexible(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1E293B),
+                ),
               ),
             ),
           ],

@@ -498,7 +498,13 @@ class _DashboardPageState extends State<DashboardPage>
           ),
         ),
       ),
-      child: BottomNavigationBar(
+      child: MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(
+            MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.3),
+          ),
+        ),
+        child: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) {
           if (index == _currentIndex) return;
@@ -584,6 +590,7 @@ class _DashboardPageState extends State<DashboardPage>
             label: 'Profil',
           ),
         ],
+      ),
       ),
     );
   }
@@ -752,28 +759,32 @@ class _HeaderSection extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          const Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: 'Osteo',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF1E293B),
-                                    letterSpacing: -0.5,
+                          const Flexible(
+                            child: Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: 'Osteo',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF1E293B),
+                                      letterSpacing: -0.5,
+                                    ),
                                   ),
-                                ),
-                                TextSpan(
-                                  text: 'Care',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFFF59E0B),
-                                    letterSpacing: -0.5,
+                                  TextSpan(
+                                    text: 'Care',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFFF59E0B),
+                                      letterSpacing: -0.5,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
@@ -1039,20 +1050,16 @@ class _LatestScreeningSection extends StatelessWidget {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            'Mulai',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: _DashboardColors.textDark,
-                            ),
-                          ),
-                          Text(
-                            ' Skrining',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: _DashboardColors.textDark,
+                          Flexible(
+                            child: Text(
+                              'Mulai Skrining',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: _DashboardColors.textDark,
+                              ),
                             ),
                           ),
                           SizedBox(width: 3),
@@ -1164,29 +1171,35 @@ class _LatestScreeningSection extends StatelessWidget {
                   percentage: (probabilitas / 100.0).clamp(0.0, 1.0),
                 ),
                 child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '$probabilitas%',
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                          color: _DashboardColors.orange,
-                          letterSpacing: -0.5,
-                        ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '$probabilitas%',
+                            style: const TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              color: _DashboardColors.orange,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                          const Text(
+                            'Probabilitas\nOsteoporosis',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 7.5,
+                              fontWeight: FontWeight.w500,
+                              color: _DashboardColors.textMuted,
+                              height: 1.15,
+                            ),
+                          ),
+                        ],
                       ),
-                      const Text(
-                        'Probabilitas\nOsteoporosis',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 7.5,
-                          fontWeight: FontWeight.w500,
-                          color: _DashboardColors.textMuted,
-                          height: 1.15,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -1409,78 +1422,93 @@ class _MainMenuSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.20,
-          children: [
-            _MenuItemCard(
-              title: 'Skrining',
-              subtitle: 'Cek risiko osteoporosis',
-              icon: Icons.assignment_outlined,
-              iconColor: const Color(0xFFD97706),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const ScreeningPage(),
-                  ),
-                );
-              },
-            ),
-            ListenableBuilder(
-              listenable: ChatService(),
-              builder: (context, _) {
-                final unread = ChatService().totalPatientUnreadCount;
-                return _MenuItemCard(
-                  title: 'Konsultasi Dokter',
-                  subtitle: 'Tanya langsung dengan dokter ahli',
-                  icon: Icons.person_outline_rounded,
-                  iconColor: const Color(0xFF2563EB),
-                  badgeCount: unread,
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _MenuItemCard(
+                  title: 'Skrining',
+                  subtitle: 'Cek risiko osteoporosis',
+                  icon: Icons.assignment_outlined,
+                  iconColor: const Color(0xFFD97706),
                   onTap: () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const ConsultationPage(),
+                        builder: (_) => const ScreeningPage(),
                       ),
                     );
                   },
-                );
-              },
-            ),
-            _MenuItemCard(
-              title: 'Edukasi',
-              subtitle: 'Pelajari lebih banyak tentang kesehatan tulang',
-              icon: Icons.menu_book_rounded,
-              iconColor: const Color(0xFFF43F5E),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const EducationPage(),
-                  ),
-                );
-              },
-            ),
-            _MenuItemCard(
-              title: 'Riwayat',
-              subtitle: 'Lihat hasil skrining dan aktivitasmu',
-              icon: Icons.access_time_filled_rounded,
-              iconColor: const Color(0xFF8B5CF6),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const HistoryPage(),
-                  ),
-                );
-              },
-            ),
-          ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ListenableBuilder(
+                  listenable: ChatService(),
+                  builder: (context, _) {
+                    final unread = ChatService().totalPatientUnreadCount;
+                    return _MenuItemCard(
+                      title: 'Konsultasi Dokter',
+                      subtitle: 'Tanya langsung dengan dokter ahli',
+                      icon: Icons.person_outline_rounded,
+                      iconColor: const Color(0xFF2563EB),
+                      badgeCount: unread,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const ConsultationPage(),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _MenuItemCard(
+                  title: 'Edukasi',
+                  subtitle: 'Pelajari lebih banyak tentang kesehatan tulang',
+                  icon: Icons.menu_book_rounded,
+                  iconColor: const Color(0xFFF43F5E),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const EducationPage(),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _MenuItemCard(
+                  title: 'Riwayat',
+                  subtitle: 'Lihat hasil skrining dan aktivitasmu',
+                  icon: Icons.access_time_filled_rounded,
+                  iconColor: const Color(0xFF8B5CF6),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const HistoryPage(),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -1540,6 +1568,7 @@ class _MenuItemCardState extends State<_MenuItemCard> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
+          constraints: const BoxConstraints(minHeight: 118),
           decoration: BoxDecoration(
             color: _isPressed
                 ? butterYellowPressed.withValues(alpha: 0.90)
@@ -1575,33 +1604,39 @@ class _MenuItemCardState extends State<_MenuItemCard> {
                       size: 26,
                       color: widget.iconColor,
                     ),
-                    if (widget.badgeCount > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE11D48),
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFE11D48)
-                                  .withValues(alpha: 0.35),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
+                    if (widget.badgeCount > 0) ...[
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE11D48),
+                            borderRadius: BorderRadius.circular(10),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFFE11D48)
+                                    .withValues(alpha: 0.35),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Text(
+                            '${widget.badgeCount} baru',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
                             ),
-                          ],
-                        ),
-                        child: Text(
-                          '${widget.badgeCount} baru',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -1680,6 +1715,8 @@ class _ArticleCarouselSectionState extends State<_ArticleCarouselSection> {
           _currentPage = 0;
         }
 
+        final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.2);
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1688,45 +1725,52 @@ class _ArticleCarouselSectionState extends State<_ArticleCarouselSection> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                const Text(
-                  'Artikel Terkait Osteoporosis',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: _DashboardColors.textDark,
-                    letterSpacing: -0.2,
+                const Expanded(
+                  child: Text(
+                    'Artikel Terkait Osteoporosis',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: _DashboardColors.textDark,
+                      letterSpacing: -0.2,
+                    ),
                   ),
                 ),
-                InkWell(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const EducationPage(scrollToArticles: true),
-                      ),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Lihat Semua',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
+                const SizedBox(width: 8),
+                Flexible(
+                  flex: 0,
+                  child: InkWell(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              const EducationPage(scrollToArticles: true),
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Lihat Semua',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: _DashboardColors.orange,
+                            ),
+                          ),
+                          SizedBox(width: 3),
+                          Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 11,
                             color: _DashboardColors.orange,
                           ),
-                        ),
-                        SizedBox(width: 3),
-                        Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 11,
-                          color: _DashboardColors.orange,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1736,7 +1780,7 @@ class _ArticleCarouselSectionState extends State<_ArticleCarouselSection> {
 
             // Carousel horizontal
             SizedBox(
-              height: 132,
+              height: 132 + (textScale - 1.0) * 52,
               child: PageView.builder(
                 controller: _pageController,
                 itemCount: articles.length,
@@ -1941,12 +1985,16 @@ class _ArticleCard extends StatelessWidget {
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              'Baca Artikel',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: _DashboardColors.textDark,
+                            Flexible(
+                              child: Text(
+                                'Baca Artikel',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _DashboardColors.textDark,
+                                ),
                               ),
                             ),
                             SizedBox(width: 4),
@@ -2066,13 +2114,15 @@ class _EducationBannerSection extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 6),
-                            const Text(
-                              'Tahukah Anda?',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: _DashboardColors.textDark,
-                                letterSpacing: -0.2,
+                            const Expanded(
+                              child: Text(
+                                'Tahukah Anda?',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _DashboardColors.textDark,
+                                  letterSpacing: -0.2,
+                                ),
                               ),
                             ),
                           ],
@@ -2121,12 +2171,16 @@ class _EducationBannerSection extends StatelessWidget {
                             child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  'Baca Selengkapnya',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: _DashboardColors.textDark,
+                                Flexible(
+                                  child: Text(
+                                    'Baca Selengkapnya',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: _DashboardColors.textDark,
+                                    ),
                                   ),
                                 ),
                                 SizedBox(width: 3),

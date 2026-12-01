@@ -752,7 +752,8 @@ class _EditArticlePageState extends State<EditArticlePage> {
     if (_isLoading) {
       return Container(
         width: double.infinity,
-        height: 52,
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: _EditArticleColors.softButterYellow,
           borderRadius: BorderRadius.circular(16),
@@ -773,12 +774,15 @@ class _EditArticlePageState extends State<EditArticlePage> {
               ),
             ),
             const SizedBox(width: 12),
-            Text(
-              _loadingStatusText,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: _EditArticleColors.amberDark,
+            Flexible(
+              child: Text(
+                _loadingStatusText,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: _EditArticleColors.amberDark,
+                ),
               ),
             ),
           ],
@@ -786,21 +790,25 @@ class _EditArticlePageState extends State<EditArticlePage> {
       );
     }
 
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: double.infinity,
+        minHeight: 52,
+      ),
       child: ElevatedButton(
         onPressed: _handleSaveArticle,
         style: ElevatedButton.styleFrom(
           backgroundColor: _EditArticleColors.primaryYellow,
           foregroundColor: _EditArticleColors.textHeading,
           elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
         ),
         child: const Text(
           'Simpan Perubahan Artikel',
+          textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w800,

@@ -733,49 +733,61 @@ class SessionEndedSeparator extends StatelessWidget {
         : 'Konsultasi Selesai';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Divider(
-              color: Color(0xFFFDE68A),
-              thickness: 1,
-            ),
-          ),
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFEF3C7),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFFDE68A)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.check_circle_rounded,
-                  size: 13,
-                  color: Color(0xFFB45309),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final maxPillWidth =
+              (constraints.maxWidth - 40).clamp(0.0, double.infinity);
+          return Row(
+            children: [
+              const Expanded(
+                child: Divider(
+                  color: Color(0xFFFDE68A),
+                  thickness: 1,
                 ),
-                const SizedBox(width: 5),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF92400E),
-                  ),
+              ),
+              Container(
+                constraints: BoxConstraints(maxWidth: maxPillWidth),
+                margin: const EdgeInsets.symmetric(horizontal: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
                 ),
-              ],
-            ),
-          ),
-          const Expanded(
-            child: Divider(
-              color: Color(0xFFFDE68A),
-              thickness: 1,
-            ),
-          ),
-        ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      size: 13,
+                      color: Color(0xFFB45309),
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF92400E),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Expanded(
+                child: Divider(
+                  color: Color(0xFFFDE68A),
+                  thickness: 1,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -794,49 +806,61 @@ class SessionStartedSeparator extends StatelessWidget {
         : 'Konsultasi Baru';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Divider(
-              color: Color(0xFFA7F3D0),
-              thickness: 1,
-            ),
-          ),
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-              color: const Color(0xFFECFDF5),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFA7F3D0)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.play_circle_fill_rounded,
-                  size: 13,
-                  color: Color(0xFF059669),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final maxPillWidth =
+              (constraints.maxWidth - 40).clamp(0.0, double.infinity);
+          return Row(
+            children: [
+              const Expanded(
+                child: Divider(
+                  color: Color(0xFFA7F3D0),
+                  thickness: 1,
                 ),
-                const SizedBox(width: 5),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF065F46),
-                  ),
+              ),
+              Container(
+                constraints: BoxConstraints(maxWidth: maxPillWidth),
+                margin: const EdgeInsets.symmetric(horizontal: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFA7F3D0)),
                 ),
-              ],
-            ),
-          ),
-          const Expanded(
-            child: Divider(
-              color: Color(0xFFA7F3D0),
-              thickness: 1,
-            ),
-          ),
-        ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.play_circle_fill_rounded,
+                      size: 13,
+                      color: Color(0xFF059669),
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF065F46),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Expanded(
+                child: Divider(
+                  color: Color(0xFFA7F3D0),
+                  thickness: 1,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -850,32 +874,42 @@ class ChatDividerNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Divider(
-              color: Color(0xFFE2E8F0),
-              thickness: 1,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(
-              'Scroll ke atas untuk melihat pesan sebelumnya',
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w400,
-                color: const Color(0xFF94A3B8).withValues(alpha: 0.9),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final maxNoticeWidth =
+              (constraints.maxWidth - 40).clamp(0.0, double.infinity);
+          return Row(
+            children: [
+              const Expanded(
+                child: Divider(
+                  color: Color(0xFFE2E8F0),
+                  thickness: 1,
+                ),
               ),
-            ),
-          ),
-          const Expanded(
-            child: Divider(
-              color: Color(0xFFE2E8F0),
-              thickness: 1,
-            ),
-          ),
-        ],
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxNoticeWidth),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    'Scroll ke atas untuk melihat pesan sebelumnya',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w400,
+                      color: const Color(0xFF94A3B8).withValues(alpha: 0.9),
+                    ),
+                  ),
+                ),
+              ),
+              const Expanded(
+                child: Divider(
+                  color: Color(0xFFE2E8F0),
+                  thickness: 1,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

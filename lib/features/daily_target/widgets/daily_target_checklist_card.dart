@@ -253,7 +253,7 @@ class DailyTargetChecklistCard extends StatelessWidget {
             const SizedBox(height: 20),
             Container(
               width: double.infinity,
-              height: 54,
+              constraints: const BoxConstraints(minHeight: 54),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(27),
                 gradient: const LinearGradient(
@@ -278,14 +278,20 @@ class DailyTargetChecklistCard extends StatelessWidget {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(27),
                   onTap: onFinishPressed,
-                  child: const Center(
-                    child: Text(
-                      'Simpan',
-                      style: TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF1E293B),
-                        letterSpacing: -0.2,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: Center(
+                      child: Text(
+                        'Simpan',
+                        style: TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1E293B),
+                          letterSpacing: -0.2,
+                        ),
                       ),
                     ),
                   ),

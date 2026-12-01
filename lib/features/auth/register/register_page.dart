@@ -610,7 +610,7 @@ class _RegisterPageState extends State<RegisterPage> {
   Widget _buildRegisterButton() {
     return Container(
       width: double.infinity,
-      height: 54,
+      constraints: const BoxConstraints(minHeight: 54),
       decoration: BoxDecoration(
         color: _RegisterColors.primaryButterYellow,
         borderRadius: BorderRadius.circular(30),
@@ -629,6 +629,7 @@ class _RegisterPageState extends State<RegisterPage> {
           foregroundColor: _RegisterColors.textDark,
           elevation: 0,
           shadowColor: Colors.transparent,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(30),
           ),
@@ -647,12 +648,16 @@ class _RegisterPageState extends State<RegisterPage> {
             : const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'Daftar',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: _RegisterColors.textDark,
+                  Flexible(
+                    child: Text(
+                      'Daftar',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: _RegisterColors.textDark,
+                      ),
                     ),
                   ),
                   SizedBox(width: 8),
@@ -669,8 +674,11 @@ class _RegisterPageState extends State<RegisterPage> {
   
   /// Teks "Sudah punya akun? Masuk"
   Widget _buildLoginPrompt() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 2,
+      runSpacing: 4,
       children: [
         const Text(
           'Sudah punya akun? ',

@@ -352,7 +352,7 @@ class _LoginPageState extends State<LoginPage> {
   Widget _buildLoginButton() {
     return Container(
       width: double.infinity,
-      height: 54,
+      constraints: const BoxConstraints(minHeight: 54),
       decoration: BoxDecoration(
         color: _LoginColors.primaryButterYellow,
         borderRadius: BorderRadius.circular(28),
@@ -494,12 +494,16 @@ class _LoginPageState extends State<LoginPage> {
             : const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'Masuk',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: _LoginColors.textDark,
+                  Flexible(
+                    child: Text(
+                      'Masuk',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: _LoginColors.textDark,
+                      ),
                     ),
                   ),
                   SizedBox(width: 8),
@@ -516,8 +520,11 @@ class _LoginPageState extends State<LoginPage> {
 
   /// Widget "Belum punya akun? Daftar"
   Widget _buildRegisterPrompt() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 2,
+      runSpacing: 4,
       children: [
         const Text(
           'Belum punya akun? ',

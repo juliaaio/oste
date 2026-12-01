@@ -309,15 +309,21 @@ class _EditEducationPageState extends State<EditEducationPage> {
                           const SizedBox(height: 28),
 
                           // Tombol Simpan Perubahan
-                          SizedBox(
-                            width: double.infinity,
-                            height: 52,
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: double.infinity,
+                              minHeight: 52,
+                            ),
                             child: ElevatedButton(
                               onPressed: _isLoading ? null : _handleSave,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: _EditVideoColors.primaryYellow,
                                 foregroundColor: _EditVideoColors.textMain,
                                 elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(16),
                                 ),
@@ -338,12 +344,15 @@ class _EditEducationPageState extends State<EditEducationPage> {
                                         Icon(Icons.check_circle_outline_rounded,
                                             size: 20),
                                         SizedBox(width: 8),
-                                        Text(
-                                          'Simpan Perubahan Video',
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: -0.2,
+                                        Flexible(
+                                          child: Text(
+                                            'Simpan Perubahan Video',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: -0.2,
+                                            ),
                                           ),
                                         ),
                                       ],
