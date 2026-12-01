@@ -475,17 +475,19 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
 
                     if (widget.consultation?.soap != null) ...[
                       // Seksi SOAP 1: Subjective
-                      _buildSectionCard(
+                      _buildSoapSectionCard(
                         icon: Icons.chat_bubble_outline_rounded,
                         iconColor: const Color(0xFF3B82F6),
                         iconBgColor: const Color(0xFFEFF6FF),
                         title: 'Subjective (S)',
+                        description:
+                            'Keterangan yang Anda sampaikan kepada dokter, seperti keluhan, gejala yang dirasakan, atau riwayat kesehatan.',
                         content: Text(
                           widget.consultation!.soap!.subjective,
                           style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w400,
-                            color: Color(0xFF475569),
+                            color: Color(0xFF1E293B),
                             height: 1.55,
                           ),
                         ),
@@ -493,17 +495,19 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
                       const SizedBox(height: 16),
 
                       // Seksi SOAP 2: Objective
-                      _buildSectionCard(
+                      _buildSoapSectionCard(
                         icon: Icons.visibility_outlined,
                         iconColor: const Color(0xFFD97706),
-                        iconBgColor: const Color(0xFFFEF3C7),
+                        iconBgColor: Colors.white,
                         title: 'Objective (O)',
+                        description:
+                            'Hasil pemeriksaan dokter atau data medis yang diperoleh saat konsultasi, seperti hasil pemeriksaan fisik atau pengukuran.',
                         content: Text(
                           widget.consultation!.soap!.objective,
                           style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w400,
-                            color: Color(0xFF475569),
+                            color: Color(0xFF1E293B),
                             height: 1.55,
                           ),
                         ),
@@ -511,15 +515,17 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
                       const SizedBox(height: 16),
 
                       // Seksi SOAP 3: Assessment
-                      _buildSectionCard(
+                      _buildSoapSectionCard(
                         icon: Icons.assignment_turned_in_outlined,
                         iconColor: const Color(0xFFE11D48),
                         iconBgColor: const Color(0xFFFFE4E6),
                         title: 'Assessment (A)',
+                        description:
+                            'Kesimpulan dokter mengenai kondisi atau kemungkinan diagnosis berdasarkan keluhan dan hasil pemeriksaan.',
                         content: Text(
                           widget.consultation!.soap!.assessment,
                           style: const TextStyle(
-                            fontSize: 13.5,
+                            fontSize: 14,
                             fontWeight: FontWeight.w700,
                             color: Color(0xFF1E293B),
                             height: 1.45,
@@ -529,17 +535,19 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
                       const SizedBox(height: 16),
 
                       // Seksi SOAP 4: Plan
-                      _buildSectionCard(
+                      _buildSoapSectionCard(
                         icon: Icons.medical_services_outlined,
                         iconColor: const Color(0xFF16A34A),
                         iconBgColor: const Color(0xFFDCFCE7),
                         title: 'Plan (P)',
+                        description:
+                            'Rencana penanganan yang diberikan dokter, seperti obat, pemeriksaan lanjutan, perubahan gaya hidup, atau jadwal kontrol berikutnya.',
                         content: Text(
                           widget.consultation!.soap!.plan,
                           style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w400,
-                            color: Color(0xFF475569),
+                            color: Color(0xFF1E293B),
                             height: 1.55,
                           ),
                         ),
@@ -709,21 +717,19 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
     );
   }
 
-  Widget _buildSectionCard({
-    required IconData icon,
-    required Color iconColor,
-    required Color iconBgColor,
-    required String title,
-    required Widget content,
+  Widget _buildOuterCardContainer({
+    required Widget child,
+    EdgeInsetsGeometry padding = const EdgeInsets.all(16),
+    Color borderColor = const Color(0xFFF1F5F9),
   }) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: padding,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: const Color(0xFFF1F5F9),
+          color: borderColor,
           width: 1.2,
         ),
         boxShadow: [
@@ -734,6 +740,131 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
           ),
         ],
       ),
+      child: child,
+    );
+  }
+
+  /// Card SOAP dengan pemisahan visual dua card:
+  /// 1. Card Penjelasan SOAP (Butter Yellow) untuk arti komponen SOAP
+  /// 2. Card Isi Dokter (Putih) untuk catatan hasil konsultasi dokter
+  Widget _buildSoapSectionCard({
+    required IconData icon,
+    required Color iconColor,
+    required Color iconBgColor,
+    required String title,
+    required String description,
+    required Widget content,
+  }) {
+    return _buildOuterCardContainer(
+      padding: const EdgeInsets.all(14),
+      borderColor: const Color(0xFFE2E8F0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1. Card Penjelasan SOAP (Butter Yellow)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF4CC),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: const Color(0xFFF7C948),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFF7C948).withValues(alpha: 0.14),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: iconBgColor,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      icon,
+                      size: 18,
+                      color: iconColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1E293B),
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        description,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w400,
+                          color: Color(0xFF475569),
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // 2. Card Isi Dokter (Putih)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: const Color(0xFFE2E8F0),
+                width: 1.1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: content,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionCard({
+    required IconData icon,
+    required Color iconColor,
+    required Color iconBgColor,
+    required String title,
+    required Widget content,
+  }) {
+    return _buildOuterCardContainer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -755,13 +886,15 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
                 ),
               ),
               const SizedBox(width: 10),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF1E293B),
-                  letterSpacing: -0.2,
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1E293B),
+                    letterSpacing: -0.2,
+                  ),
                 ),
               ),
             ],
