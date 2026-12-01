@@ -263,20 +263,215 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  /// Menentukan timestamp acuan FIFO dokter: waktu pertama pasien mengirim pesan
-  /// pada sesi konsultasi yang sedang berlangsung (`startedAt`), dengan fallback
-  /// aman `updatedAt` untuk data lama.
-  static DateTime resolveDoctorFifoDateTime(ConversationSummary conv) {
-    return conv.startedAt ??
-        conv.updatedAt ??
-        DateTime.fromMillisecondsSinceEpoch(0);
+  static List<ChatMessage> _resolveSessionMessages(ConversationSummary conv) {
+    final msgs = _instance._localMessages[conv.chatId];
+    if (msgs == null || msgs.isEmpty) return const [];
+    List<ChatMessage> sessionMsgs = msgs;
+    if (conv.sessionId.isNotEmpty &&
+        msgs.any((m) => m.sessionId != null && m.sessionId!.isNotEmpty)) {
+      sessionMsgs = msgs.where((m) => m.sessionId == conv.sessionId).toList();
+    }
+    if (sessionMsgs.length <= 1) return sessionMsgs;
+    return List<ChatMessage>.from(sessionMsgs)
+      ..sort((x, y) {
+        final cmp =
+            resolveMessageDateTime(x).compareTo(resolveMessageDateTime(y));
+        return cmp != 0 ? cmp : x.id.compareTo(y.id);
+      });
   }
 
-  /// Mengurutkan daftar chat dokter secara FIFO (First In First Out):
-  /// yang pertama kali memulai sesi konsultasi berada di posisi paling atas.
+  static bool _hasFreshLocalMessages(
+    ConversationSummary conv,
+    List<ChatMessage> sessionMsgs,
+  ) {
+    if (sessionMsgs.isEmpty) return false;
+    final lastMsg = sessionMsgs.last;
+    final localLastIsWaiting = !lastMsg.isFromDoctor &&
+        lastMsg.senderRole.toLowerCase().trim() != 'doctor';
+    return localLastIsWaiting == isDoctorWaitingForReply(conv);
+  }
+
+  /// Menentukan apakah chat sedang menunggu balasan dokter (`doctorWaitingForReply`).
+  /// - `true`: pesan terakhir berasal dari pasien (dokter belum membalas pesan tersebut).
+  /// - `false`: dokter sudah membalas pesan terakhir, atau konsultasi sudah selesai.
+  static bool isDoctorWaitingForReply(ConversationSummary conv) {
+    if (conv.consultationStatus == 'completed' || conv.status == 'closed') {
+      return false;
+    }
+    final role = conv.lastSenderRole.toLowerCase().trim();
+    if (role == 'doctor') {
+      return false;
+    }
+    if (role == 'patient' || role == 'admin') {
+      return true;
+    }
+    final sessionMsgs = _resolveSessionMessages(conv);
+    if (sessionMsgs.isNotEmpty) {
+      final lastMsg = sessionMsgs.last;
+      return !lastMsg.isFromDoctor &&
+          lastMsg.senderRole.toLowerCase().trim() != 'doctor';
+    }
+    if (conv.lastSenderId.isNotEmpty &&
+        conv.doctorId.isNotEmpty &&
+        conv.lastSenderId == conv.doctorId) {
+      return false;
+    }
+    return conv.consultationStatus == 'unread';
+  }
+
+  /// Menentukan waktu pertama kali pasien mulai menunggu balasan dokter (`waitingSince`):
+  /// - Sebelum dokter pernah membalas: timestamp pesan pertama pasien (`startedAt`).
+  /// - Jika pasien mengirim pesan lagi sebelum dokter membalas: `waitingSince` TIDAK berubah.
+  /// - Jika pasien mengirim pesan lagi setelah dokter sebelumnya membalas:
+  ///   timestamp pesan pasien pertama setelah balasan dokter terakhir tersebut.
+  /// Tidak pernah menggunakan `lastMessageTime` atau `updatedAt`.
+  static DateTime resolveDoctorWaitingSinceDateTime(ConversationSummary conv) {
+    final sessionMsgs = _resolveSessionMessages(conv);
+    if (_hasFreshLocalMessages(conv, sessionMsgs)) {
+      int lastDocIdx = -1;
+      for (int i = sessionMsgs.length - 1; i >= 0; i--) {
+        final m = sessionMsgs[i];
+        if (m.isFromDoctor || m.senderRole.toLowerCase().trim() == 'doctor') {
+          lastDocIdx = i;
+          break;
+        }
+      }
+      for (int i = lastDocIdx + 1; i < sessionMsgs.length; i++) {
+        final m = sessionMsgs[i];
+        if (!m.isFromDoctor && m.senderRole.toLowerCase().trim() != 'doctor') {
+          return resolveMessageDateTime(m);
+        }
+      }
+    }
+
+    final tracked = _instance._waitingSinceByChatId[conv.chatId];
+    if (tracked != null) {
+      return tracked;
+    }
+
+    return conv.startedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  Future<void> _hydrateWaitingSinceFromFirestore(
+      ConversationSummary conv) async {
+    final chatId = conv.chatId;
+    if (chatId.isEmpty) return;
+    if (_hydratedWaitingChatIds.contains(chatId) ||
+        _hydratingWaitingChatIds.contains(chatId)) {
+      return;
+    }
+    _hydratingWaitingChatIds.add(chatId);
+    try {
+      final msgsSnap = await FirebaseFirestore.instance
+          .collection('chats')
+          .doc(chatId)
+          .collection('messages')
+          .get();
+      if (msgsSnap.docs.isNotEmpty) {
+        final firestoreMessages = msgsSnap.docs
+            .map((doc) => ChatMessage.fromFirestore(doc))
+            .toList()
+          ..sort((a, b) {
+            final cmp =
+                resolveMessageDateTime(a).compareTo(resolveMessageDateTime(b));
+            return cmp != 0 ? cmp : a.id.compareTo(b.id);
+          });
+        _localMessages[chatId] = firestoreMessages;
+        _emitMessages(chatId);
+      }
+      _hydratedWaitingChatIds.add(chatId);
+
+      final idx = _conversations.indexWhere((c) => c.chatId == chatId);
+      final targetConv = idx >= 0 ? _conversations[idx] : conv;
+      if (isDoctorWaitingForReply(targetConv)) {
+        final sessionMsgs = _resolveSessionMessages(targetConv);
+        if (_hasFreshLocalMessages(targetConv, sessionMsgs)) {
+          _waitingSinceByChatId[chatId] =
+              resolveDoctorWaitingSinceDateTime(targetConv);
+        }
+      }
+      if (_conversations.isNotEmpty) {
+        sortDoctorConversationsFifoInPlace(_conversations);
+        notifyListeners();
+        for (final ctrl in _doctorStreamControllers.values) {
+          if (!ctrl.isClosed) {
+            ctrl.add(List.unmodifiable(_conversations));
+          }
+        }
+      }
+    } catch (_) {
+      _hydratedWaitingChatIds.add(chatId);
+    } finally {
+      _hydratingWaitingChatIds.remove(chatId);
+    }
+  }
+
+  static void _syncDoctorWaitingState(List<ConversationSummary> list) {
+    for (final conv in list) {
+      if (conv.chatId.isEmpty) continue;
+      if (!isDoctorWaitingForReply(conv)) {
+        _instance._waitingSinceByChatId.remove(conv.chatId);
+        _instance._hydratedWaitingChatIds.remove(conv.chatId);
+      } else {
+        final sessionMsgs = _resolveSessionMessages(conv);
+        if (_hasFreshLocalMessages(conv, sessionMsgs)) {
+          _instance._waitingSinceByChatId[conv.chatId] =
+              resolveDoctorWaitingSinceDateTime(conv);
+        } else {
+          final existing = _instance._waitingSinceByChatId[conv.chatId];
+          if (existing == null ||
+              (conv.startedAt != null && existing.isBefore(conv.startedAt!))) {
+            final DateTime candidate;
+            if (conv.consultationStatus == 'unread' && conv.startedAt != null) {
+              candidate = conv.startedAt!;
+            } else if (conv.consultationStatus == 'active') {
+              candidate = DateTime.now();
+            } else {
+              candidate = conv.startedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            }
+            if (candidate.millisecondsSinceEpoch > 0) {
+              _instance._waitingSinceByChatId[conv.chatId] = candidate;
+            }
+          }
+          if (conv.consultationStatus == 'active' || conv.startedAt == null) {
+            _instance._hydrateWaitingSinceFromFirestore(conv);
+          }
+        }
+      }
+    }
+  }
+
+  /// Menentukan waktu pertama kali pasien memulai percakapan pada sesi ini
+  /// (first patient message / `startedAt`), tanpa menggunakan `updatedAt` atau last message time.
+  static DateTime resolveDoctorFifoDateTime(ConversationSummary conv) {
+    final sessionMsgs = _resolveSessionMessages(conv);
+    if (sessionMsgs.isNotEmpty) {
+      for (final m in sessionMsgs) {
+        if (!m.isFromDoctor && m.senderRole.toLowerCase().trim() != 'doctor') {
+          return resolveMessageDateTime(m);
+        }
+      }
+      return resolveMessageDateTime(sessionMsgs.first);
+    }
+    return conv.startedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  /// Mengurutkan daftar chat dokter:
+  /// 1. Kelompok atas (`doctorWaitingForReply == true`): urut ascending berdasarkan `waitingSince`.
+  /// 2. Kelompok bawah (`doctorWaitingForReply == false`): urut ascending berdasarkan waktu pertama chat.
   static void sortDoctorConversationsFifoInPlace(
       List<ConversationSummary> list) {
+    _syncDoctorWaitingState(list);
     _stableSortInPlace(list, (a, b) {
+      final aWaiting = isDoctorWaitingForReply(a);
+      final bWaiting = isDoctorWaitingForReply(b);
+      if (aWaiting != bWaiting) {
+        return aWaiting ? -1 : 1;
+      }
+      if (aWaiting) {
+        return resolveDoctorWaitingSinceDateTime(a)
+            .compareTo(resolveDoctorWaitingSinceDateTime(b));
+      }
       return resolveDoctorFifoDateTime(a)
           .compareTo(resolveDoctorFifoDateTime(b));
     });
@@ -309,29 +504,66 @@ class ChatService extends ChangeNotifier {
 
   /// Stream daftar percakapan milik dokter langsung dari Firestore `chats` berdasarkan UID dokter
   Stream<List<ConversationSummary>> streamDoctorConversations(String doctorUid) {
-    if (doctorUid.trim().isEmpty) {
+    final uid = doctorUid.trim();
+    if (uid.isEmpty) {
       return Stream.value(const []);
     }
     try {
-      return FirebaseFirestore.instance
+      final query = FirebaseFirestore.instance
           .collection('chats')
-          .where('doctorId', isEqualTo: doctorUid.trim())
-          .snapshots(includeMetadataChanges: true)
-          .map((snapshot) {
-        final prevByChatId = {for (final c in _conversations) c.chatId: c};
-        final list = snapshot.docs.map((doc) {
-          final summary = ConversationSummary.fromFirestore(doc);
-          return _preservePendingConversationMetadata(
-            summary,
-            prevByChatId[summary.chatId],
+          .where('doctorId', isEqualTo: uid);
+
+      final existing = _doctorStreamControllers[uid];
+      if (existing != null && !existing.isClosed) {
+        return existing.stream;
+      }
+
+      StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? sub;
+      late final StreamController<List<ConversationSummary>> controller;
+      controller = StreamController<List<ConversationSummary>>.broadcast(
+        onListen: () {
+          if (_conversations.isNotEmpty) {
+            sortDoctorConversationsFifoInPlace(_conversations);
+            controller.add(List.unmodifiable(_conversations));
+          }
+          sub ??= query.snapshots(includeMetadataChanges: true).listen(
+            (snapshot) {
+              final prevByChatId = {
+                for (final c in _conversations) c.chatId: c
+              };
+              final list = snapshot.docs.map((doc) {
+                final summary = ConversationSummary.fromFirestore(doc);
+                return _preservePendingConversationMetadata(
+                  summary,
+                  prevByChatId[summary.chatId],
+                );
+              }).toList();
+              sortDoctorConversationsFifoInPlace(list);
+              _conversations
+                ..clear()
+                ..addAll(list);
+              if (!controller.isClosed) {
+                controller.add(List.unmodifiable(list));
+              }
+            },
+            onError: (_) {
+              if (!controller.isClosed) {
+                controller.add(conversations);
+              }
+            },
           );
-        }).toList();
-        sortDoctorConversationsFifoInPlace(list);
-        _conversations
-          ..clear()
-          ..addAll(list);
-        return list;
-      }).handleError((_) => conversations);
+        },
+        onCancel: () {
+          if (!controller.hasListener) {
+            sub?.cancel();
+            sub = null;
+            _doctorStreamControllers.remove(uid);
+            controller.close();
+          }
+        },
+      );
+      _doctorStreamControllers[uid] = controller;
+      return controller.stream;
     } catch (_) {
       return Stream.value(conversations);
     }
@@ -350,6 +582,11 @@ class ChatService extends ChangeNotifier {
 
   // Cache lokal pesan per chatId
   final Map<String, List<ChatMessage>> _localMessages = {};
+  final Map<String, DateTime> _waitingSinceByChatId = {};
+  final Set<String> _hydratedWaitingChatIds = {};
+  final Set<String> _hydratingWaitingChatIds = {};
+  final Map<String, StreamController<List<ConversationSummary>>>
+      _doctorStreamControllers = {};
   int _messageSeq = 0;
   static int _sessionSeq = 0;
 
@@ -634,6 +871,13 @@ class ChatService extends ChangeNotifier {
     _pendingOptimisticIds.clear();
     _pendingNewSessions.clear();
     _localMessages.clear();
+    _waitingSinceByChatId.clear();
+    _hydratedWaitingChatIds.clear();
+    _hydratingWaitingChatIds.clear();
+    for (final ctrl in _doctorStreamControllers.values) {
+      if (!ctrl.isClosed) ctrl.close();
+    }
+    _doctorStreamControllers.clear();
     _patientConversations.clear();
     _conversations.clear();
   }
