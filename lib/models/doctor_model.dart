@@ -316,6 +316,20 @@ class DoctorModel {
             '16.00')
         .trim();
 
+    String resolveImageUrl() {
+      for (final candidate in [
+        map['photoUrl'],
+        map['imageUrl'],
+        map['foto'],
+        map['photo'],
+        map['avatarUrl'],
+      ]) {
+        final v = candidate?.toString().trim() ?? '';
+        if (v.isNotEmpty) return v;
+      }
+      return 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=400&q=80';
+    }
+
     return DoctorModel(
       uid: resolvedUid,
       id: resolvedUid,
@@ -328,12 +342,7 @@ class DoctorModel {
               map['speciality'] as String? ??
               'Sp. Orthopaedi & Traumatologi')
           .trim(),
-      imageUrl: (map['photoUrl'] as String? ??
-              map['foto'] as String? ??
-              map['imageUrl'] as String? ??
-              map['photo'] as String? ??
-              'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=400&q=80')
-          .trim(),
+      imageUrl: resolveImageUrl(),
       rating: (map['rating'] as num?)?.toDouble() ?? 4.9,
       isOnline: map['isOnline'] as bool? ?? false,
       experienceYears: (map['pengalaman'] as num? ??

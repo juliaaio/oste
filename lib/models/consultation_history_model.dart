@@ -101,12 +101,15 @@ class ConsultationHistory {
     if (_doctor != null) return _doctor!;
     final d = DoctorRepository().getDoctorById(doctorId);
     if (d != null) {
+      final liveImageUrl = d.imageUrl.trim().isNotEmpty
+          ? d.imageUrl.trim()
+          : (doctorPhoto.isNotEmpty ? doctorPhoto : doctorImageUrl);
       if (doctorName.isNotEmpty && d.name != doctorName) {
         return d.copyWith(
           name: doctorName,
           specialist:
               doctorSpecialist.isNotEmpty ? doctorSpecialist : d.specialist,
-          imageUrl: doctorPhoto.isNotEmpty ? doctorPhoto : d.imageUrl,
+          imageUrl: liveImageUrl,
           hospital: doctorHospital.isNotEmpty ? doctorHospital : d.hospital,
         );
       }

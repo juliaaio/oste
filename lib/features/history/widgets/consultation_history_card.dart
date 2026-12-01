@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:oste/core/widgets/doctor_avatar_image.dart';
 import 'package:oste/features/history/widgets/history_status_chip.dart';
 import 'package:oste/models/consultation_history_model.dart';
 
@@ -109,17 +110,13 @@ class ConsultationHistoryCard extends StatelessWidget {
                         ),
                       ),
                       child: ClipOval(
-                        child: Image.asset(
-                          (consultation.doctor.imageUrl.isNotEmpty &&
-                                  consultation.doctor.imageUrl.startsWith('assets/'))
-                              ? consultation.doctor.imageUrl
-                              : 'assets/images/doctors/dr1.jpg',
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              Image.asset(
-                            'assets/images/doctors/dr1.jpg',
-                            fit: BoxFit.cover,
-                          ),
+                        child: DoctorAvatarImage(
+                          imageUrl: consultation.doctor.imageUrl,
+                          doctorId: consultation.doctorId.isNotEmpty
+                              ? consultation.doctorId
+                              : consultation.doctor.uid,
+                          width: 46,
+                          height: 46,
                         ),
                       ),
                     ),

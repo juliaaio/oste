@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:oste/core/widgets/doctor_avatar_image.dart';
 import 'package:oste/models/doctor_model.dart';
 import 'package:oste/models/doctor_review_model.dart';
 import 'package:oste/services/doctor_review_service.dart';
@@ -263,20 +264,13 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
                       child: Row(
                         children: [
                           ClipOval(
-                            child: Image.asset(
-                              (widget.doctor.imageUrl.isNotEmpty &&
-                                      widget.doctor.imageUrl.startsWith('assets/'))
-                                  ? widget.doctor.imageUrl
-                                  : 'assets/images/doctors/dr1.jpg',
+                            child: DoctorAvatarImage(
+                              imageUrl: widget.doctor.imageUrl,
+                              doctorId: widget.doctor.uid.isNotEmpty
+                                  ? widget.doctor.uid
+                                  : widget.doctor.id,
                               width: 54,
                               height: 54,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => Image.asset(
-                                'assets/images/doctors/dr1.jpg',
-                                width: 54,
-                                height: 54,
-                                fit: BoxFit.cover,
-                              ),
                             ),
                           ),
                           const SizedBox(width: 14),

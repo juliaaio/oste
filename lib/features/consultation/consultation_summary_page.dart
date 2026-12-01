@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:oste/core/widgets/doctor_avatar_image.dart';
 import 'package:oste/features/consultation/chat_page.dart';
 import 'package:oste/features/dashboard/dashboard_page.dart';
 import 'package:oste/models/chat_message.dart';
@@ -345,19 +346,13 @@ class _ConsultationSummaryPageState extends State<ConsultationSummaryPage> {
                                     ),
                                   ),
                                   child: ClipOval(
-                                    child: Image.asset(
-                                      (_doctor.imageUrl.isNotEmpty &&
-                                              _doctor.imageUrl
-                                                  .startsWith('assets/'))
-                                          ? _doctor.imageUrl
-                                          : 'assets/images/doctors/dr1.jpg',
-                                      fit: BoxFit.cover,
-                                      errorBuilder:
-                                          (context, error, stackTrace) =>
-                                              Image.asset(
-                                        'assets/images/doctors/dr1.jpg',
-                                        fit: BoxFit.cover,
-                                      ),
+                                    child: DoctorAvatarImage(
+                                      imageUrl: _doctor.imageUrl,
+                                      doctorId: _doctor.uid.isNotEmpty
+                                          ? _doctor.uid
+                                          : _doctor.id,
+                                      width: 54,
+                                      height: 54,
                                     ),
                                   ),
                                 ),

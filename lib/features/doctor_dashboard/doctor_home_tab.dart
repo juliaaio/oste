@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:oste/core/widgets/doctor_avatar_image.dart';
 import 'package:oste/features/doctor_dashboard/widgets/doctor_decorations.dart';
 import 'package:oste/features/doctor_dashboard/widgets/doctor_schedule_card.dart';
 import 'package:oste/services/doctor_presence_service.dart';
@@ -186,8 +187,6 @@ class DoctorHomeTab extends StatelessWidget {
                           final uid = user?.uid ?? '';
                           final isOnline = DoctorPresenceService().isOnline(uid);
 
-                          const doctorPhoto = 'assets/images/doctors/dr1.jpg';
-
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
@@ -208,14 +207,11 @@ class DoctorHomeTab extends StatelessWidget {
                                       color: const Color(0xFFFEF3C7),
                                     ),
                                     child: ClipOval(
-                                      child: Image.asset(
-                                        doctorPhoto,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (ctx, err, st) =>
-                                            Image.asset(
-                                          'assets/images/doctors/dr1.jpg',
-                                          fit: BoxFit.cover,
-                                        ),
+                                      child: DoctorAvatarImage(
+                                        imageUrl: '',
+                                        doctorId: uid,
+                                        width: 44,
+                                        height: 44,
                                       ),
                                     ),
                                   ),

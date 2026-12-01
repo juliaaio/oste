@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:oste/core/widgets/doctor_avatar_image.dart';
 import 'package:oste/features/auth/login/login_page.dart';
 import 'package:oste/features/dashboard/dashboard_page.dart';
 import 'package:oste/features/education/education_page.dart';
 import 'package:oste/features/history/history_page.dart';
 import 'package:oste/features/profile/change_password_page.dart';
 import 'package:oste/features/profile/edit_page.dart';
+import 'package:oste/services/doctor_repository.dart';
 import 'package:oste/services/user_service.dart';
 
 // ---------------------------------------------------------------------------
@@ -98,7 +100,7 @@ class ProfilePage extends StatelessWidget {
                           horizontal: 20, vertical: 20),
                       child: Row(
                         children: [
-                          // ── Avatar lingkaran dengan huruf pertama nama ──
+                          // ── Avatar lingkaran (foto dokter jika role dokter, atau huruf awal) ──
                           Container(
                             width: 74,
                             height: 74,
@@ -106,17 +108,49 @@ class ProfilePage extends StatelessWidget {
                               shape: BoxShape.circle,
                               color: _ProfileColors.avatarBg,
                             ),
-                            child: Center(
-                              child: Text(
-                                avatarLetter,
-                                style: const TextStyle(
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                  letterSpacing: 0,
-                                ),
-                              ),
-                            ),
+                            child: (isDoctor && (user?.uid.isNotEmpty ?? false))
+                                ? ListenableBuilder(
+                                    listenable: DoctorRepository(),
+                                    builder: (context, _) {
+                                      DoctorRepository().ensureListener();
+                                      final liveDoctor = DoctorRepository()
+                                          .getDoctorById(user!.uid);
+                                      final photoUrl =
+                                          liveDoctor?.imageUrl.trim() ?? '';
+                                      if (photoUrl.isEmpty) {
+                                        return Center(
+                                          child: Text(
+                                            avatarLetter,
+                                            style: const TextStyle(
+                                              fontSize: 30,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.white,
+                                              letterSpacing: 0,
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                      return ClipOval(
+                                        child: DoctorAvatarImage(
+                                          imageUrl: photoUrl,
+                                          doctorId: user.uid,
+                                          width: 74,
+                                          height: 74,
+                                        ),
+                                      );
+                                    },
+                                  )
+                                : Center(
+                                    child: Text(
+                                      avatarLetter,
+                                      style: const TextStyle(
+                                        fontSize: 30,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                        letterSpacing: 0,
+                                      ),
+                                    ),
+                                  ),
                           ),
                           const SizedBox(width: 16),
                           Expanded(

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:oste/core/widgets/doctor_avatar_image.dart';
 
 // ---------------------------------------------------------------------------
 // Palet warna resmi Halaman Detail Riwayat (konsisten dengan Dashboard & History)
@@ -583,22 +584,10 @@ class HistoryDetailPage extends StatelessWidget {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(24),
-                    child: Image.asset(
-                      (fotoDokterUrl != null &&
-                              fotoDokterUrl!.isNotEmpty &&
-                              fotoDokterUrl!.startsWith('assets/'))
-                          ? fotoDokterUrl!
-                          : 'assets/images/doctors/dr1.jpg',
+                    child: DoctorAvatarImage(
+                      imageUrl: fotoDokterUrl ?? '',
                       width: 48,
                       height: 48,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
-                          Image.asset(
-                        'assets/images/doctors/dr1.jpg',
-                        width: 48,
-                        height: 48,
-                        fit: BoxFit.cover,
-                      ),
                     ),
                   ),
                   const SizedBox(width: 12),

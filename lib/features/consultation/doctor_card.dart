@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:oste/core/widgets/doctor_avatar_image.dart';
 import 'package:oste/core/widgets/presence_status_text.dart';
 import 'package:oste/models/doctor_model.dart';
 import 'package:oste/services/chat_service.dart';
@@ -94,33 +95,12 @@ class DoctorCard extends StatelessWidget {
                             ),
                           ),
                           child: ClipOval(
-                          child: doctor.imageUrl.startsWith('http')
-                            ? Image.network(
-                                doctor.imageUrl,
-                                width: 60,
-                                height: 60,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Image.asset(
-                                  'assets/images/doctors/dr1.jpg',
-                                  width: 60,
-                                  height: 60,
-                                  fit: BoxFit.cover,
-                                ),
-                              )
-                            : Image.asset(
-                                doctor.imageUrl.isNotEmpty
-                                    ? doctor.imageUrl
-                                    : 'assets/images/doctors/dr1.jpg',
-                                width: 60,
-                                height: 60,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Image.asset(
-                                  'assets/images/doctors/dr1.jpg',
-                                  width: 60,
-                                  height: 60,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
+                            child: DoctorAvatarImage(
+                              imageUrl: doctor.imageUrl,
+                              doctorId: doctorKey,
+                              width: 60,
+                              height: 60,
+                            ),
                           ),
                         ),
                         if (unreadCount > 0)

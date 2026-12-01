@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:oste/core/utils/presence_formatter.dart';
+import 'package:oste/core/widgets/doctor_avatar_image.dart';
 import 'package:oste/core/widgets/presence_status_text.dart';
 import 'package:oste/features/consultation/chat_bubble.dart';
 import 'package:oste/features/consultation/patient_profile_page.dart';
@@ -9,6 +10,7 @@ import 'package:oste/models/consultation_summary_model.dart';
 import 'package:oste/models/doctor_model.dart';
 import 'package:oste/services/chat_service.dart';
 import 'package:oste/services/doctor_presence_service.dart';
+import 'package:oste/services/doctor_repository.dart';
 import 'package:oste/services/patient_presence_service.dart';
 import 'package:oste/services/user_service.dart';
 
@@ -60,6 +62,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   DateTime? _fallbackChatUpdatedAt;
   String get _effectiveDoctorId =>
       widget.doctor.uid.isNotEmpty ? widget.doctor.uid : widget.doctor.id;
+
+  String get _liveDoctorImageUrl {
+    final live = DoctorRepository().getDoctorById(_effectiveDoctorId);
+    if (live != null && live.imageUrl.trim().isNotEmpty) {
+      return live.imageUrl.trim();
+    }
+    return widget.doctor.imageUrl;
+  }
   String get _effectiveChatId {
     if (widget.chatId != null && widget.chatId!.isNotEmpty) {
       return widget.chatId!;
@@ -377,7 +387,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         doctorId: doctorUid,
         doctorName: widget.doctor.name,
         doctorSpecialist: widget.doctor.specialist,
-        doctorImageUrl: widget.doctor.imageUrl,
+        doctorImageUrl: _liveDoctorImageUrl,
       );
       return;
     }
@@ -411,7 +421,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       doctorId: targetDoctorId,
       doctorName: widget.doctor.name,
       doctorSpecialist: widget.doctor.specialist,
-      doctorImageUrl: widget.doctor.imageUrl,
+      doctorImageUrl: _liveDoctorImageUrl,
       senderRole: senderRole,
     );
   }
@@ -477,7 +487,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         ChatBubble(
           key: ValueKey(msg.id),
           message: msg,
-          doctorAvatarUrl: widget.doctor.imageUrl,
+          doctorAvatarUrl: _liveDoctorImageUrl,
           isDoctorPOV: widget.isDoctorPOV,
           patientInitial: _patientInitial,
         ),
@@ -786,17 +796,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                         ),
                       ),
                       child: ClipOval(
-                        child: Image.asset(
-                          (widget.doctor.imageUrl.isNotEmpty &&
-                                  widget.doctor.imageUrl.startsWith('assets/'))
-                              ? widget.doctor.imageUrl
-                              : 'assets/images/doctors/dr1.jpg',
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              Image.asset(
-                            'assets/images/doctors/dr1.jpg',
-                            fit: BoxFit.cover,
-                          ),
+                        child: DoctorAvatarImage(
+                          imageUrl: widget.doctor.imageUrl,
+                          doctorId: _effectiveDoctorId,
+                          width: 40,
+                          height: 40,
                         ),
                       ),
                     ),

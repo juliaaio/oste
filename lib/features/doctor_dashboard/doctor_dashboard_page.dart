@@ -6,6 +6,7 @@ import 'package:oste/features/doctor_dashboard/widgets/doctor_decorations.dart';
 import 'package:oste/features/profile/profile_page.dart';
 import 'package:oste/services/chat_service.dart';
 import 'package:oste/services/doctor_presence_service.dart';
+import 'package:oste/services/doctor_repository.dart';
 import 'package:oste/services/doctor_schedule_service.dart';
 import 'package:oste/services/user_service.dart';
 
@@ -36,6 +37,9 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
     final doctorUid = user?.uid ?? '';
 
     if (doctorUid.isNotEmpty) {
+      // Pastikan listener profil dokter aktif agar foto & data dokter sinkron real-time
+      DoctorRepository().ensureListener();
+
       // Mulai sinkronisasi jadwal praktik dokter real-time
       DoctorScheduleService().startListening();
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:oste/core/widgets/doctor_avatar_image.dart';
 import 'package:oste/core/widgets/presence_status_text.dart';
 import 'package:oste/features/consultation/chat_page.dart';
 import 'package:oste/features/consultation/consultation_history_page.dart';
@@ -98,18 +99,11 @@ class DoctorProfilePage extends StatelessWidget {
                                       ],
                                     ),
                                     child: ClipOval(
-                                      child: Image.asset(
-                                        (doctor.imageUrl.isNotEmpty &&
-                                                doctor.imageUrl.startsWith('assets/'))
-                                            ? doctor.imageUrl
-                                            : 'assets/images/doctors/dr1.jpg',
-                                        fit: BoxFit.cover,
-                                        errorBuilder:
-                                            (context, error, stackTrace) =>
-                                                Image.asset(
-                                          'assets/images/doctors/dr1.jpg',
-                                          fit: BoxFit.cover,
-                                        ),
+                                      child: DoctorAvatarImage(
+                                        imageUrl: doctor.imageUrl,
+                                        doctorId: doctorKey,
+                                        width: 104,
+                                        height: 104,
                                       ),
                                     ),
                                   ),

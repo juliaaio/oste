@@ -303,7 +303,7 @@ class DoctorRepository extends ChangeNotifier {
     final uid = updated.uid.isNotEmpty ? updated.uid : updated.id;
     if (uid.isEmpty) return;
 
-    final index = _doctors.indexWhere((d) => d.uid == uid);
+    final index = _doctors.indexWhere((d) => d.uid == uid || d.id == uid);
     if (index != -1) {
       final existing = _doctors[index];
       _doctors[index] = existing.copyWith(
@@ -425,8 +425,12 @@ class DoctorRepository extends ChangeNotifier {
 
   /// Mencari dokter berdasarkan UID
   DoctorModel? getDoctorById(String uid) {
+    final target = uid.trim();
+    if (target.isEmpty) return null;
     try {
-      return _doctors.firstWhere((d) => d.uid == uid || d.id == uid);
+      return _doctors.firstWhere(
+        (d) => d.uid.trim() == target || d.id.trim() == target,
+      );
     } catch (_) {
       return null;
     }
