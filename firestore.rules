@@ -269,5 +269,18 @@ service cloud.firestore {
         (!('year' in resource.data) || request.resource.data.year == resource.data.year);
       allow delete: if false;
     }
+
+    // -------------------------------------------------------------------------
+    // 13. Collection Group Queries untuk Riwayat Pasien (POV Dokter & Admin)
+    // -------------------------------------------------------------------------
+    // - Diperlukan oleh Cloud Firestore Security Rules v2 agar query collectionGroup()
+    //   pada subkoleksi `riwayat_skrining` dan `riwayat_konsultasi` tidak ditolak.
+    match /{path=**}/riwayat_skrining/{skriningId} {
+      allow read: if isDoctor() || isAdmin();
+    }
+
+    match /{path=**}/riwayat_konsultasi/{consultationId} {
+      allow read: if isDoctor() || isAdmin();
+    }
   }
 }

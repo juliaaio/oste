@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:oste/features/consultation/consultation_summary_page.dart';
@@ -7,7 +8,6 @@ import 'package:oste/features/screening/hasil_page.dart';
 import 'package:oste/models/consultation_history_model.dart';
 import 'package:oste/services/chat_service.dart';
 import 'package:oste/services/consultation_history_service.dart';
-import 'package:oste/services/history_service.dart';
 import 'package:oste/services/user_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:oste/services/doctor_repository.dart';
@@ -27,45 +27,107 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
 
-  Stream<QuerySnapshot<Map<String, dynamic>>>? _screeningStream;
-  Stream<QuerySnapshot<Map<String, dynamic>>>? _consultationStream;
-  Stream<QuerySnapshot<Map<String, dynamic>>>? _legacyConsultationStream;
+  // Single authoritative data maps — tidak pernah di-reset oleh error stream kedua
+  final Map<String, ConsultationHistory> _primaryConsultations = {};
+  final Map<String, ConsultationHistory> _legacyConsultations = {};
+  final Map<String, List<HistoryModel>> _screeningsByPatient = {};
+
+  List<ConsultationHistory> _consultations = const [];
+  List<HistoryModel> _screenings = const [];
+  Set<String> _allowedPatientIds = const {};
+
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _consultationSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _legacyConsultationSub;
+  final Map<String, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>
+      _screeningSubs = {};
 
   @override
   void initState() {
     super.initState();
-    _initStreams();
     _populateInitialNames();
+    ChatService().addListener(_onServiceUpdated);
+    UserService().addListener(_onServiceUpdated);
+    DoctorRepository().addListener(_onServiceUpdated);
+    _initStreams();
+    _recomputeLists(triggerSetState: false);
+  }
+
+  void _onServiceUpdated() {
+    if (!mounted) return;
+    _recomputeLists();
   }
 
   void _initStreams() {
     try {
-      _screeningStream = FirebaseFirestore.instance
-          .collectionGroup('riwayat_skrining')
-          .snapshots();
-    } catch (e) {
-      _screeningStream = null;
-    }
-
-    try {
-      _consultationStream = FirebaseFirestore.instance
+      _consultationSub = FirebaseFirestore.instance
           .collection('consultations')
-          .snapshots();
-    } catch (e) {
-      _consultationStream = null;
+          .snapshots()
+          .listen((snapshot) {
+        if (snapshot.docs.isEmpty &&
+            snapshot.metadata.isFromCache &&
+            _primaryConsultations.isNotEmpty) {
+          return;
+        }
+        final next = <String, ConsultationHistory>{};
+        for (final doc in snapshot.docs) {
+          try {
+            final item = ConsultationHistory.fromFirestore(doc);
+            next[item.id] = item;
+          } catch (_) {}
+        }
+        _primaryConsultations
+          ..clear()
+          ..addAll(next);
+        if (mounted) _recomputeLists();
+      }, onError: (_) {});
+    } catch (_) {
+      _consultationSub = null;
     }
 
     try {
-      _legacyConsultationStream = FirebaseFirestore.instance
+      _legacyConsultationSub = FirebaseFirestore.instance
           .collectionGroup('riwayat_konsultasi')
-          .snapshots();
-    } catch (e) {
-      _legacyConsultationStream = null;
+          .snapshots()
+          .listen((snapshot) {
+        if (snapshot.docs.isEmpty &&
+            snapshot.metadata.isFromCache &&
+            _legacyConsultations.isNotEmpty) {
+          return;
+        }
+        final next = <String, ConsultationHistory>{};
+        for (final doc in snapshot.docs) {
+          try {
+            var item = ConsultationHistory.fromFirestore(doc);
+            if (item.patientId.isEmpty) {
+              final parentUid = doc.reference.parent.parent?.id ?? '';
+              if (parentUid.isNotEmpty) {
+                item = item.copyWith(patientId: parentUid);
+              }
+            }
+            next[item.id] = item;
+          } catch (_) {}
+        }
+        _legacyConsultations
+          ..clear()
+          ..addAll(next);
+        if (mounted) _recomputeLists();
+      }, onError: (_) {});
+    } catch (_) {
+      _legacyConsultationSub = null;
     }
   }
 
   @override
   void dispose() {
+    ChatService().removeListener(_onServiceUpdated);
+    UserService().removeListener(_onServiceUpdated);
+    DoctorRepository().removeListener(_onServiceUpdated);
+    _consultationSub?.cancel();
+    _legacyConsultationSub?.cancel();
+    for (final sub in _screeningSubs.values) {
+      sub.cancel();
+    }
+    _screeningSubs.clear();
     _searchController.dispose();
     super.dispose();
   }
@@ -106,6 +168,223 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
     } catch (_) {}
   }
 
+  HistoryModel? _parseScreeningDoc(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc, {
+    Set<String>? allowedPatientIds,
+  }) {
+    try {
+      final data = Map<String, dynamic>.from(doc.data());
+      data['id'] = doc.id;
+      final parentUid = doc.reference.parent.parent?.id ?? '';
+      final patientId =
+          (data['patientId'] ?? data['userId'] ?? parentUid).toString().trim();
+      final bool isAllowed =
+          allowedPatientIds == null || allowedPatientIds.contains(patientId);
+
+      String pName = (data['patientName'] ??
+              data['userName'] ??
+              data['namaPasien'] ??
+              '')
+          .toString()
+          .trim();
+      if (pName.isEmpty && patientId.isNotEmpty && isAllowed) {
+        pName = _patientNamesCache[patientId] ?? '';
+        if (pName.isEmpty) {
+          _fetchAndCachePatientName(patientId);
+        }
+      }
+
+      String pNorm = (data['patientNorm'] ??
+              data['norm'] ??
+              data['noRm'] ??
+              data['patient_norm'] ??
+              '')
+          .toString()
+          .trim();
+      if (pNorm.isEmpty && patientId.isNotEmpty && isAllowed) {
+        pNorm = _patientNormCache[patientId] ?? '';
+        if (pNorm.isEmpty) {
+          _fetchAndCachePatientName(patientId);
+        }
+      }
+
+      data['patientName'] = pName;
+      data['patientId'] = patientId;
+      data['patientNorm'] = pNorm;
+
+      return HistoryModel.fromMap(data);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _syncScreeningSubscriptions(Set<String> allowedPatientIds) {
+    final removedPids = _screeningSubs.keys
+        .where((pid) => !allowedPatientIds.contains(pid))
+        .toList();
+    for (final pid in removedPids) {
+      _screeningSubs.remove(pid)?.cancel();
+      _screeningsByPatient.remove(pid);
+    }
+
+    for (final pid in allowedPatientIds) {
+      if (_screeningSubs.containsKey(pid)) continue;
+      try {
+        final sub = FirebaseFirestore.instance
+            .collection('users')
+            .doc(pid)
+            .collection('riwayat_skrining')
+            .snapshots()
+            .listen((snap) {
+          if (snap.docs.isEmpty &&
+              snap.metadata.isFromCache &&
+              (_screeningsByPatient[pid]?.isNotEmpty ?? false)) {
+            return;
+          }
+          final list = <HistoryModel>[];
+          for (final doc in snap.docs) {
+            final parsed = _parseScreeningDoc(doc, allowedPatientIds: {pid});
+            if (parsed != null) list.add(parsed);
+          }
+          _screeningsByPatient[pid] = list;
+          if (mounted) {
+            setState(() {
+              _screenings = _computeFilteredScreenings(_allowedPatientIds);
+            });
+          }
+        }, onError: (_) {});
+        _screeningSubs[pid] = sub;
+      } catch (_) {}
+    }
+  }
+
+  List<HistoryModel> _computeFilteredScreenings(Set<String> allowedPatientIds) {
+    if (allowedPatientIds.isEmpty) return const [];
+    final rawScreenings = <HistoryModel>[];
+    for (final pid in allowedPatientIds) {
+      final list = _screeningsByPatient[pid];
+      if (list != null) {
+        rawScreenings.addAll(list);
+      }
+    }
+    return ConsultationHistoryService.filterScreeningsForDoctor(
+      screenings: rawScreenings,
+      allowedPatientIds: allowedPatientIds,
+    );
+  }
+
+  void _recomputeLists({bool triggerSetState = true}) {
+    final chatService = ChatService();
+    for (final conv in chatService.conversations) {
+      if (conv.patientId.isNotEmpty && conv.patientName.isNotEmpty) {
+        _patientNamesCache.putIfAbsent(conv.patientId, () => conv.patientName);
+      }
+    }
+
+    final currentUser = UserService().currentUser;
+    final currentDoctorUid = currentUser?.uid.trim() ?? '';
+    final linkedDoctorId = currentUser?.linkedDoctorId.trim() ?? '';
+    String authUid = '';
+    try {
+      authUid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
+    } catch (_) {}
+
+    final Set<String> currentDoctorIds = {
+      if (currentDoctorUid.isNotEmpty) currentDoctorUid,
+      if (linkedDoctorId.isNotEmpty) linkedDoctorId,
+      if (authUid.isNotEmpty) authUid,
+    };
+
+    for (final d in DoctorRepository().doctors) {
+      if ((currentDoctorUid.isNotEmpty &&
+              (d.uid == currentDoctorUid || d.id == currentDoctorUid)) ||
+          (authUid.isNotEmpty && (d.uid == authUid || d.id == authUid)) ||
+          (linkedDoctorId.isNotEmpty &&
+              (d.uid == linkedDoctorId || d.id == linkedDoctorId))) {
+        if (d.uid.isNotEmpty) currentDoctorIds.add(d.uid.trim());
+        if (d.id.isNotEmpty) currentDoctorIds.add(d.id.trim());
+      }
+    }
+
+    for (final conv in chatService.conversations) {
+      final cDoctorId = conv.doctorId.trim();
+      if (cDoctorId.isNotEmpty &&
+          authUid.isNotEmpty &&
+          (conv.doctorId == authUid || conv.chatId.contains(authUid))) {
+        currentDoctorIds.add(cDoctorId);
+      }
+    }
+
+    final Map<String, ConsultationHistory> byId = Map.of(_legacyConsultations);
+    for (final entry in _primaryConsultations.entries) {
+      var item = entry.value;
+      final existing = byId[entry.key];
+      if (existing != null) {
+        final itemStatus = item.consultationStatus.toLowerCase().trim();
+        final existingStatus = existing.consultationStatus.toLowerCase().trim();
+        final keepExistingStatus =
+            (existingStatus == 'completed' || existingStatus == 'closed') &&
+                itemStatus != 'completed' &&
+                itemStatus != 'closed';
+        item = item.copyWith(
+          patientId:
+              item.patientId.isNotEmpty ? item.patientId : existing.patientId,
+          doctorId:
+              item.doctorId.isNotEmpty ? item.doctorId : existing.doctorId,
+          patientName: item.patientName.isNotEmpty
+              ? item.patientName
+              : existing.patientName,
+          patientNorm: item.patientNorm.isNotEmpty
+              ? item.patientNorm
+              : existing.patientNorm,
+          consultationStatus:
+              keepExistingStatus ? existing.consultationStatus : null,
+        );
+      }
+      byId[entry.key] = item;
+    }
+
+    final List<ConsultationHistory> nextConsultations =
+        ConsultationHistoryService.filterCompletedConsultationsForDoctor(
+      consultations: byId.values,
+      doctorIds: currentDoctorIds,
+    );
+
+    final Set<String> nextAllowedPatientIds =
+        ConsultationHistoryService.extractDoctorPatientIds(
+      consultations: nextConsultations,
+      doctorIds: currentDoctorIds,
+    );
+
+    for (final c in nextConsultations) {
+      if (c.patientId.isNotEmpty) {
+        if (c.patientName.trim().isNotEmpty) {
+          _patientNamesCache[c.patientId] = c.patientName.trim();
+        }
+        if (c.patientNorm.trim().isNotEmpty) {
+          _patientNormCache[c.patientId] = c.patientNorm.trim();
+        }
+        if (c.patientName.trim().isEmpty || c.patientNorm.trim().isEmpty) {
+          _fetchAndCachePatientName(c.patientId);
+        }
+      }
+    }
+
+    _allowedPatientIds = nextAllowedPatientIds;
+    _syncScreeningSubscriptions(nextAllowedPatientIds);
+    final nextScreenings = _computeFilteredScreenings(nextAllowedPatientIds);
+
+    if (triggerSetState && mounted) {
+      setState(() {
+        _consultations = nextConsultations;
+        _screenings = nextScreenings;
+      });
+    } else {
+      _consultations = nextConsultations;
+      _screenings = nextScreenings;
+    }
+  }
+
   String _resolvePatientName(String? explicitName, String? patientId) {
     final trimmedExplicit = explicitName?.trim() ?? '';
     if (trimmedExplicit.isNotEmpty) {
@@ -122,7 +401,6 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
         return conv.patientName.trim();
       }
     }
-    _fetchAndCachePatientName(pid);
     return '';
   }
 
@@ -137,7 +415,6 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
     final cached = _patientNormCache[pid]?.trim() ?? '';
     if (cached.isNotEmpty) return cached;
 
-    _fetchAndCachePatientName(pid);
     return '';
   }
 
@@ -165,332 +442,172 @@ class _DoctorHistoryTabState extends State<DoctorHistoryTab> {
 
   @override
   Widget build(BuildContext context) {
-    final historyService = HistoryService();
-    final chatService = ChatService();
+    final query = _searchQuery.trim().toLowerCase();
+    final filteredScreenings =
+        ConsultationHistoryService.filterByPatientNameSearch<HistoryModel>(
+      items: _screenings,
+      query: query,
+      resolvePatientName: (item) {
+        final name = _resolvePatientNameForScreening(item);
+        final norm = _resolvePatientNormForScreening(item);
+        return norm.isNotEmpty ? '$name $norm' : name;
+      },
+    );
+
+    final filteredConsultations =
+        ConsultationHistoryService.filterByPatientNameSearch<ConsultationHistory>(
+      items: _consultations,
+      query: query,
+      resolvePatientName: (c) {
+        final name = _resolvePatientNameForConsultation(c);
+        final norm = _resolvePatientNormForConsultation(c);
+        return norm.isNotEmpty ? '$name $norm' : name;
+      },
+    );
 
     return SafeArea(
-      child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: _screeningStream,
-        builder: (context, firestoreSnapshot) {
-          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: _consultationStream,
-            builder: (context, consultationSnapshot) {
-              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                stream: _legacyConsultationStream,
-                builder: (context, legacySnapshot) {
-              return AnimatedBuilder(
-                animation: Listenable.merge([historyService, chatService]),
-                builder: (context, _) {
-                  // Sinkronkan cache nama pasien dari ChatService berdasarkan patientId
-                  for (final conv in chatService.conversations) {
-                    if (conv.patientId.isNotEmpty && conv.patientName.isNotEmpty) {
-                      _patientNamesCache.putIfAbsent(conv.patientId, () => conv.patientName);
-                    }
-                  }
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── Header Riwayat Dokter ───────────────────────────────
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Text(
+                  'Riwayat Pasien',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: DoctorThemeColors.textDark,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Pantau riwayat skrining dan konsultasi pasien',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: DoctorThemeColors.textMuted,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ),
 
-                  // Riwayat konsultasi dari sumber data tunggal 'consultations' (+ fallback legacy 'riwayat_konsultasi')
-                  final currentUser = UserService().currentUser;
-                  final currentDoctorUid = currentUser?.uid.trim() ?? '';
-                  final linkedDoctorId = currentUser?.linkedDoctorId.trim() ?? '';
-                  final authUid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
-                  final Set<String> currentDoctorIds = {
-                    if (currentDoctorUid.isNotEmpty) currentDoctorUid,
-                    if (linkedDoctorId.isNotEmpty) linkedDoctorId,
-                    if (authUid.isNotEmpty) authUid,
-                  };
+          const SizedBox(height: 12),
 
-                  // Tambahkan juga identifier dokter dari DoctorRepository jika terdaftar
-                  for (final d in DoctorRepository().doctors) {
-                    if ((currentDoctorUid.isNotEmpty && (d.uid == currentDoctorUid || d.id == currentDoctorUid)) ||
-                        (authUid.isNotEmpty && (d.uid == authUid || d.id == authUid)) ||
-                        (linkedDoctorId.isNotEmpty && (d.uid == linkedDoctorId || d.id == linkedDoctorId))) {
-                      if (d.uid.isNotEmpty) currentDoctorIds.add(d.uid.trim());
-                      if (d.id.isNotEmpty) currentDoctorIds.add(d.id.trim());
-                    }
-                  }
+          // ── Tab Bar (Skrining Pasien vs Konsultasi) ───────────────
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _buildTabButton(
+                      title: 'Skrining Pasien',
+                      isSelected: _selectedTabIndex == 0,
+                      onTap: () => setState(() => _selectedTabIndex = 0),
+                    ),
+                  ),
+                  Expanded(
+                    child: _buildTabButton(
+                      title: 'Konsultasi',
+                      isSelected: _selectedTabIndex == 1,
+                      onTap: () => setState(() => _selectedTabIndex = 1),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
 
-                  // Tambahkan doctorId dari chat conversations sebagai fallback
-                  // agar doctorId tetap tersedia meskipun UserService belum selesai load
-                  for (final conv in chatService.conversations) {
-                    final cDoctorId = conv.doctorId.trim();
-                    if (cDoctorId.isNotEmpty) {
-                      // Hanya tambahkan jika doctorId conversation cocok dengan auth uid
-                      // (artinya conversation ini milik dokter yang sedang login)
-                      if (authUid.isNotEmpty &&
-                          (conv.doctorId == authUid ||
-                           conv.chatId.contains(authUid))) {
-                        currentDoctorIds.add(cDoctorId);
-                      }
-                    }
-                  }
+          const SizedBox(height: 12),
 
-                  final Map<String, ConsultationHistory> byId = {};
-
-                  if (legacySnapshot.hasData &&
-                      legacySnapshot.data!.docs.isNotEmpty) {
-                    for (final doc in legacySnapshot.data!.docs) {
-                      var item = ConsultationHistory.fromFirestore(doc);
-                      if (item.patientId.isEmpty) {
-                        final parentUid = doc.reference.parent.parent?.id ?? '';
-                        if (parentUid.isNotEmpty) {
-                          item = item.copyWith(patientId: parentUid);
-                        }
-                      }
-                      byId[item.id] = item;
-                    }
-                  }
-                  if (consultationSnapshot.hasData &&
-                      consultationSnapshot.data!.docs.isNotEmpty) {
-                    for (final doc in consultationSnapshot.data!.docs) {
-                      final item = ConsultationHistory.fromFirestore(doc);
-                      byId[item.id] = item;
-                    }
-                  }
-
-                  // Hanya konsultasi yang selesai (status == completed) milik dokter ini
-                  final List<ConsultationHistory> consultations =
-                      ConsultationHistoryService.filterCompletedConsultationsForDoctor(
-                    consultations: byId.values,
-                    doctorIds: currentDoctorIds,
-                  );
-
-                  for (final c in consultations) {
-                    if (c.patientId.isNotEmpty) {
-                      if (c.patientName.trim().isNotEmpty) {
-                        _patientNamesCache[c.patientId] = c.patientName.trim();
-                      }
-                      if (c.patientNorm.trim().isNotEmpty) {
-                        _patientNormCache[c.patientId] = c.patientNorm.trim();
-                      }
-                      if (c.patientName.trim().isEmpty || c.patientNorm.trim().isEmpty) {
-                        _fetchAndCachePatientName(c.patientId);
-                      }
-                    }
-                  }
-
-                  // Riwayat skrining seluruh pasien dari Firestore
-                  List<HistoryModel> rawScreenings = [];
-                  if (firestoreSnapshot.hasData &&
-                      firestoreSnapshot.data!.docs.isNotEmpty) {
-                    rawScreenings = firestoreSnapshot.data!.docs.map((doc) {
-                      final data = doc.data();
-                      data['id'] = doc.id;
-                      final parentUid = doc.reference.parent.parent?.id ?? '';
-                      final patientId =
-                          (data['patientId'] ?? data['userId'] ?? parentUid).toString().trim();
-
-                      String pName = (data['patientName'] ??
-                              data['userName'] ??
-                              data['namaPasien'] ??
-                              '')
-                          .toString()
-                          .trim();
-                      if (pName.isEmpty && patientId.isNotEmpty) {
-                        pName = _patientNamesCache[patientId] ?? '';
-                        if (pName.isEmpty) {
-                          _fetchAndCachePatientName(patientId);
-                        }
-                      }
-
-                      String pNorm = (data['patientNorm'] ??
-                              data['norm'] ??
-                              data['noRm'] ??
-                              data['patient_norm'] ??
-                              '')
-                          .toString()
-                          .trim();
-                      if (pNorm.isEmpty && patientId.isNotEmpty) {
-                        pNorm = _patientNormCache[patientId] ?? '';
-                        if (pNorm.isEmpty) {
-                          _fetchAndCachePatientName(patientId);
-                        }
-                      }
-
-                      data['patientName'] = pName;
-                      data['patientId'] = patientId;
-                      data['patientNorm'] = pNorm;
-
-                      return HistoryModel.fromMap(data);
-                    }).toList();
-
-                    rawScreenings.sort((a, b) => b.tanggal.compareTo(a.tanggal));
-                  }
-
-                  final List<HistoryModel> liveScreenings = rawScreenings;
-
-                  final query = _searchQuery.trim().toLowerCase();
-                  final filteredScreenings =
-                      ConsultationHistoryService.filterByPatientNameSearch<HistoryModel>(
-                    items: liveScreenings,
-                    query: query,
-                    resolvePatientName: (item) {
-                      final name = _resolvePatientNameForScreening(item);
-                      final norm = _resolvePatientNormForScreening(item);
-                      return norm.isNotEmpty ? '$name $norm' : name;
-                    },
-                  );
-
-                  final filteredConsultations =
-                      ConsultationHistoryService.filterByPatientNameSearch<ConsultationHistory>(
-                    items: consultations,
-                    query: query,
-                    resolvePatientName: (c) {
-                      final name = _resolvePatientNameForConsultation(c);
-                      final norm = _resolvePatientNormForConsultation(c);
-                      return norm.isNotEmpty ? '$name $norm' : name;
-                    },
-                  );
-
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // ── Header Riwayat Dokter ───────────────────────────────
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text(
-                              'Riwayat Pasien',
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                color: DoctorThemeColors.textDark,
-                                letterSpacing: -0.3,
-                              ),
-                            ),
-                            SizedBox(height: 4),
-                            Text(
-                              'Pantau riwayat skrining dan konsultasi pasien',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: DoctorThemeColors.textMuted,
-                                fontWeight: FontWeight.w400,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      // ── Tab Bar (Skrining Pasien vs Konsultasi) ───────────────
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Container(
-                          height: 44,
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(22),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: _buildTabButton(
-                                  title: 'Skrining Pasien',
-                                  isSelected: _selectedTabIndex == 0,
-                                  onTap: () => setState(() => _selectedTabIndex = 0),
-                                ),
-                              ),
-                              Expanded(
-                                child: _buildTabButton(
-                                  title: 'Konsultasi',
-                                  isSelected: _selectedTabIndex == 1,
-                                  onTap: () => setState(() => _selectedTabIndex = 1),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      // ── Search Field: "Cari nama pasien..." ─────────────────
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Container(
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                              color: const Color(0xFFE2E8F0),
-                              width: 1.2,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.03),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: TextField(
-                            controller: _searchController,
-                            onChanged: (val) {
-                              setState(() {
-                                _searchQuery = val;
-                              });
-                            },
-                            decoration: InputDecoration(
-                              hintText: 'Cari nama pasien...',
-                              hintStyle: const TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFF94A3B8),
-                                fontWeight: FontWeight.w400,
-                              ),
-                              prefixIcon: const Icon(
-                                Icons.search_rounded,
-                                color: Color(0xFF94A3B8),
-                                size: 22,
-                              ),
-                              suffixIcon: _searchQuery.isNotEmpty
-                                  ? IconButton(
-                                      icon: const Icon(
-                                        Icons.close_rounded,
-                                        size: 18,
-                                        color: Color(0xFF94A3B8),
-                                      ),
-                                      onPressed: () {
-                                        _searchController.clear();
-                                        setState(() {
-                                          _searchQuery = '';
-                                        });
-                                      },
-                                    )
-                                  : null,
-                              border: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 14),
-
-                      // ── Daftar Riwayat Berdasarkan Tab Terpilih ─────────────
-                      Expanded(
-                        child: _selectedTabIndex == 0
-                            ? _buildScreeningHistoryList(
-                                filteredScreenings,
-                                isSearching: query.isNotEmpty,
-                              )
-                            : _buildConsultationHistoryList(
-                                filteredConsultations,
-                                isSearching: query.isNotEmpty,
-                              ),
-                      ),
-                    ],
-                  );
+          // ── Search Field: "Cari nama pasien..." ─────────────────
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Container(
+              height: 48,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: const Color(0xFFE2E8F0),
+                  width: 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: TextField(
+                controller: _searchController,
+                onChanged: (val) {
+                  setState(() {
+                    _searchQuery = val;
+                  });
                 },
-              );
-                },
-              );
-            },
-          );
-        },
+                decoration: InputDecoration(
+                  hintText: 'Cari nama pasien...',
+                  hintStyle: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF94A3B8),
+                    fontWeight: FontWeight.w400,
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: Color(0xFF94A3B8),
+                    size: 22,
+                  ),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: Color(0xFF94A3B8),
+                          ),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {
+                              _searchQuery = '';
+                            });
+                          },
+                        )
+                      : null,
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          // ── Daftar Riwayat Berdasarkan Tab Terpilih ─────────────
+          Expanded(
+            child: _selectedTabIndex == 0
+                ? _buildScreeningHistoryList(
+                    filteredScreenings,
+                    isSearching: query.isNotEmpty,
+                  )
+                : _buildConsultationHistoryList(
+                    filteredConsultations,
+                    isSearching: query.isNotEmpty,
+                  ),
+          ),
+        ],
       ),
     );
   }

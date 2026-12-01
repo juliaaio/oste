@@ -1479,6 +1479,18 @@ class ChatService extends ChangeNotifier {
       debugPrint('[ChatService] Error mengambil metadata chat: $e');
     }
 
+    if (doctorId.isEmpty) {
+      final currentUser = UserService().currentUser;
+      if (currentUser != null && currentUser.isDoctor && currentUser.uid.isNotEmpty) {
+        doctorId = currentUser.uid;
+      }
+    }
+    if (patientId.isEmpty &&
+        doctorId.isNotEmpty &&
+        chatId.startsWith('chat_${doctorId}_')) {
+      patientId = chatId.substring('chat_${doctorId}_'.length);
+    }
+
     if (sessionId.isEmpty) {
       sessionId = generateSessionId();
     }
