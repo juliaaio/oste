@@ -8,7 +8,10 @@ class DailyTargetItem {
     'milk': 'minumSusu',
     'walk': 'jalanKaki',
     'stretch': 'stretching',
-    'vitamin_d': 'vitaminD',
+    'water': 'minumAir',
+    'veggies': 'sayurHijau',
+    'fruit': 'buahSegar',
+    'sleep': 'tidurCukup',
   };
 
   /// Pemetaan field key Firestore ke ID item internal
@@ -17,11 +20,15 @@ class DailyTargetItem {
     'minumSusu': 'milk',
     'jalanKaki': 'walk',
     'stretching': 'stretch',
-    'vitaminD': 'vitamin_d',
+    'minumAir': 'water',
+    'sayurHijau': 'veggies',
+    'buahSegar': 'fruit',
+    'tidurCukup': 'sleep',
   };
 
   final String id;
   final String title;
+  final String description;
   final String iconEmoji;
   final Color bgColor;
   final Color iconColor;
@@ -30,6 +37,7 @@ class DailyTargetItem {
   DailyTargetItem({
     required this.id,
     required this.title,
+    this.description = '',
     required this.iconEmoji,
     required this.bgColor,
     required this.iconColor,
@@ -39,12 +47,13 @@ class DailyTargetItem {
   /// Key field pada dokumen Firestore `targets` (misal: `berjemur`, `minumSusu`, dst.)
   String get firestoreKey => idToFirestoreKey[id] ?? id;
 
-  /// 5 Target harian standar kesehatan tulang OsteoCare sesuai desain
+  /// 8 Target harian standar kesehatan tulang OsteoCare sesuai desain
   static List<DailyTargetItem> defaultTargets() {
     return [
       DailyTargetItem(
         id: 'sun',
-        title: 'Berjemur 15 menit',
+        title: 'Berjemur pagi 10–15 menit',
+        description: 'Membantu tubuh memproduksi vitamin D',
         iconEmoji: '☀️',
         bgColor: const Color(0xFFFEF3C7), // Pastel kuning cerah
         iconColor: const Color(0xFFD97706),
@@ -53,6 +62,7 @@ class DailyTargetItem {
       DailyTargetItem(
         id: 'milk',
         title: 'Minum susu tinggi kalsium',
+        description: 'Membantu memenuhi kebutuhan kalsium harian',
         iconEmoji: '🥛',
         bgColor: const Color(0xFFE0F2FE), // Pastel biru lembut
         iconColor: const Color(0xFF0284C7),
@@ -60,7 +70,8 @@ class DailyTargetItem {
       ),
       DailyTargetItem(
         id: 'walk',
-        title: 'Jalan kaki 30 menit',
+        title: 'Jalan kaki minimal 30 menit',
+        description: 'Latihan weight-bearing yang baik untuk tulang',
         iconEmoji: '🚶',
         bgColor: const Color(0xFFF3E8FF), // Pastel ungu lembut
         iconColor: const Color(0xFF9333EA),
@@ -68,18 +79,50 @@ class DailyTargetItem {
       ),
       DailyTargetItem(
         id: 'stretch',
-        title: 'Stretching 10 menit',
-        iconEmoji: '🧘',
+        title: 'Stretching minimal 10 menit',
+        description: 'Menjaga fleksibilitas otot dan sendi',
+        iconEmoji: '🤸',
         bgColor: const Color(0xFFFFEDD5), // Pastel oranye lembut
         iconColor: const Color(0xFFEA580C),
         isCompleted: false,
       ),
       DailyTargetItem(
-        id: 'vitamin_d',
-        title: 'Minum vitamin D',
-        iconEmoji: '💊',
-        bgColor: const Color(0xFFFEE2E2), // Pastel merah/pink lembut
+        id: 'water',
+        title: 'Minum air putih minimal 8 gelas',
+        description:'Menjaga hidrasi untuk kesehatan sendi',
+        iconEmoji: '💧',
+        bgColor: const Color(0xFFE0F7FA), // Pastel cyan lembut
+        iconColor: const Color(0xFF0891B2),
+        isCompleted: false,
+      ),
+      DailyTargetItem(
+        id: 'veggies',
+        title: 'Makan sayur hijau',
+        description:
+            'Membantu memenuhi kalsium dan dan vitamin k',
+        iconEmoji: '🥦',
+        bgColor: const Color(0xFFDCFCE7), // Pastel hijau lembut
+        iconColor: const Color(0xFF16A34A),
+        isCompleted: false,
+      ),
+      DailyTargetItem(
+        id: 'fruit',
+        title: 'Makan buah segar',
+        description:
+            'Mendukung pembentukan kolagen tulang',
+        iconEmoji: '🍊',
+        bgColor: const Color(0xFFFFE4E6), // Pastel coral/pink lembut
         iconColor: const Color(0xFFE11D48),
+        isCompleted: false,
+      ),
+      DailyTargetItem(
+        id: 'sleep',
+        title: 'Tidur cukup (7–9 jam)',
+        description:
+            'Membantu proses regenerasi tubuh.',
+        iconEmoji: '😴',
+        bgColor: const Color(0xFFE0E7FF), // Pastel indigo lembut
+        iconColor: const Color(0xFF4F46E5),
         isCompleted: false,
       ),
     ];
@@ -88,6 +131,7 @@ class DailyTargetItem {
   DailyTargetItem copyWith({
     String? id,
     String? title,
+    String? description,
     String? iconEmoji,
     Color? bgColor,
     Color? iconColor,
@@ -96,6 +140,7 @@ class DailyTargetItem {
     return DailyTargetItem(
       id: id ?? this.id,
       title: title ?? this.title,
+      description: description ?? this.description,
       iconEmoji: iconEmoji ?? this.iconEmoji,
       bgColor: bgColor ?? this.bgColor,
       iconColor: iconColor ?? this.iconColor,
@@ -107,6 +152,7 @@ class DailyTargetItem {
     return {
       'id': id,
       'title': title,
+      'description': description,
       'iconEmoji': iconEmoji,
       'isCompleted': isCompleted,
     };
@@ -121,6 +167,7 @@ class DailyTargetItem {
       orElse: () => DailyTargetItem(
         id: id,
         title: map['title']?.toString() ?? '',
+        description: map['description']?.toString() ?? '',
         iconEmoji: map['iconEmoji']?.toString() ?? '🎯',
         bgColor: const Color(0xFFFEF3C7),
         iconColor: const Color(0xFFD97706),
@@ -131,6 +178,7 @@ class DailyTargetItem {
     return DailyTargetItem(
       id: id,
       title: map['title']?.toString() ?? match.title,
+      description: map['description']?.toString() ?? match.description,
       iconEmoji: map['iconEmoji']?.toString() ?? match.iconEmoji,
       bgColor: match.bgColor,
       iconColor: match.iconColor,

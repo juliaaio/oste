@@ -98,7 +98,7 @@ class DailyTargetSuccessCard extends StatelessWidget {
 
                 // Deskripsi Ramah & Memotivasi
                 const Text(
-                  'Kerja bagus! Semua target hari ini berhasil kamu selesaikan.\nPertahankan kebiasaan baik ini dan jangan lupa kembali besok untuk menyelesaikan target berikutnya.',
+                  'Selamat, Anda telah menyelesaikan misi Daily Target.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13.5,

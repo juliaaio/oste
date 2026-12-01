@@ -24,7 +24,7 @@ class DailyTargetRecord {
   /// Jumlah target yang berhasil diselesaikan
   int get completedCount => items.where((i) => i.isCompleted).length;
 
-  /// Total target yang tersedia (default 5)
+  /// Total target yang tersedia (default 8)
   int get totalCount => items.length;
 
   /// Rasio progres (0.0 sampai 1.0)
@@ -111,15 +111,8 @@ class DailyTargetRecord {
   /// Konversi ke Map terstruktur sesuai skema `users/{uid}/daily_target_history/{yyyy-MM-dd}`.
   Map<String, dynamic> toHistoryFirestoreMap({bool includeCreatedAt = false}) {
     final targetsMap = <String, bool>{
-      'berjemur': false,
-      'minumSusu': false,
-      'jalanKaki': false,
-      'stretching': false,
-      'vitaminD': false,
+      for (final item in items) item.firestoreKey: item.isCompleted,
     };
-    for (final item in items) {
-      targetsMap[item.firestoreKey] = item.isCompleted;
-    }
 
     final map = <String, dynamic>{
       'date': dateStr,
@@ -181,7 +174,7 @@ class DailyTargetRecord {
       parsedDate = DateTime.now();
     }
 
-    // Selalu gunakan 5 target standar agar urutan, label, emoji, dan warna UI tetap konsisten
+    // Selalu gunakan daftar target standar agar urutan, label, emoji, dan warna UI tetap konsisten
     final List<DailyTargetItem> parsedItems = DailyTargetItem.defaultTargets();
     final rawTargets = map['targets'];
     final rawItems = map['items'];
@@ -193,11 +186,7 @@ class DailyTargetRecord {
         final bool? byId = targetsMap[item.id] as bool?;
         item.isCompleted = (byFirestoreKey ?? byId) == true;
       }
-    } else if (map.containsKey('berjemur') ||
-        map.containsKey('minumSusu') ||
-        map.containsKey('jalanKaki') ||
-        map.containsKey('stretching') ||
-        map.containsKey('vitaminD')) {
+    } else if (parsedItems.any((d) => map.containsKey(d.firestoreKey))) {
       for (final item in parsedItems) {
         item.isCompleted = map[item.firestoreKey] == true;
       }

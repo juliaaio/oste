@@ -104,7 +104,7 @@ class DailyTargetChecklistCard extends StatelessWidget {
 
           const SizedBox(height: 18),
 
-          // Daftar 5 Item Target
+          // Daftar Item Target
           ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -164,19 +164,36 @@ class DailyTargetChecklistCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 13),
 
-                      // Judul Target
+                      // Judul & Deskripsi Target
                       Expanded(
-                        child: Text(
-                          item.title,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: item.isCompleted
-                                ? FontWeight.w700
-                                : FontWeight.w600,
-                            color: item.isCompleted
-                                ? const Color(0xFF1E293B)
-                                : const Color(0xFF334155),
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.title,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: item.isCompleted
+                                    ? const Color(0xFF1E293B)
+                                    : const Color(0xFF334155),
+                              ),
+                            ),
+                            if (item.description.isNotEmpty) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                item.description,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w400,
+                                  color: Color(0xFF64748B),
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -231,7 +248,7 @@ class DailyTargetChecklistCard extends StatelessWidget {
             },
           ),
 
-          // Tombol Selesai (Full-width Butter Yellow Gradient + Shadow Lembut)
+          // Tombol Simpan (Full-width Butter Yellow Gradient + Shadow Lembut)
           if (!isReadOnly && hasAnyChecked) ...[
             const SizedBox(height: 20),
             Container(
@@ -263,7 +280,7 @@ class DailyTargetChecklistCard extends StatelessWidget {
                   onTap: onFinishPressed,
                   child: const Center(
                     child: Text(
-                      'Selesai',
+                      'Simpan',
                       style: TextStyle(
                         fontSize: 16.5,
                         fontWeight: FontWeight.w800,

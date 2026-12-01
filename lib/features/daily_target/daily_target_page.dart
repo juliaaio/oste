@@ -17,47 +17,24 @@ class DailyTargetPage extends StatefulWidget {
 }
 
 class _DailyTargetPageState extends State<DailyTargetPage> {
-  String? _openedWithFullProgressDate;
-  bool _autoFinalizing = false;
+  String? _confirmedFullDate;
+  bool _userToggledItem = false;
+  bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
     final todayRec = DailyTargetService().todayRecord;
-    if (todayRec.totalCount > 0 && todayRec.completedCount >= todayRec.totalCount) {
-      _openedWithFullProgressDate = todayRec.dateStr;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _finalizeIfAllChecked();
-      });
-    }
-  }
-
-  Future<void> _finalizeIfAllChecked() async {
-    if (_autoFinalizing) return;
-    final service = DailyTargetService();
-    final rec = service.todayRecord;
-    if (rec.totalCount > 0 &&
-        rec.completedCount >= rec.totalCount &&
-        !rec.isCompleted) {
-      _autoFinalizing = true;
-      try {
-        await service.saveToday();
-      } catch (_) {
-      } finally {
-        _autoFinalizing = false;
-      }
+    if (todayRec.totalCount > 0 &&
+        todayRec.completedCount >= todayRec.totalCount &&
+        todayRec.isCompleted) {
+      _confirmedFullDate = todayRec.dateStr;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) {
-          _finalizeIfAllChecked();
-        }
-      },
-      child: Scaffold(
+    return Scaffold(
       backgroundColor: const Color(0xFFFFFBE8),
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -152,8 +129,9 @@ class _DailyTargetPageState extends State<DailyTargetPage> {
                 final bool isAllTargetsDone = todayRec.totalCount > 0 &&
                     todayRec.completedCount >= todayRec.totalCount;
                 final bool showSuccessCard = isAllTargetsDone &&
-                    (isCompleted ||
-                        _openedWithFullProgressDate == todayRec.dateStr);
+                    isCompleted &&
+                    (_confirmedFullDate == todayRec.dateStr ||
+                        !_userToggledItem);
 
                 return SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
@@ -176,8 +154,8 @@ class _DailyTargetPageState extends State<DailyTargetPage> {
                       ],
 
                       // ── 3. Card Progress Hari Ini ────────────────────────
-                      // Tampilan progress muncul ketika user sudah menekan "Selesai"
-                      // atau seluruh target (100%) sudah terpenuhi
+                      // Tampilan progress muncul ketika user sudah menekan "Simpan"
+                      // atau seluruh target (100%) sudah terpenuhi dan disimpan
                       AnimatedCrossFade(
                         duration: const Duration(milliseconds: 400),
                         crossFadeState: (isCompleted || showSuccessCard)
@@ -205,14 +183,27 @@ class _DailyTargetPageState extends State<DailyTargetPage> {
                           items: todayRec.items,
                           isCompleted: isCompleted,
                           onToggleItem: (itemId) {
+                            _userToggledItem = true;
                             final currentVal = todayRec.items
                                 .firstWhere((i) => i.id == itemId)
                                 .isCompleted;
                             service.toggleItem(itemId, !currentVal);
                           },
                           onFinishPressed: () async {
+                            if (_isSaving) return;
+                            _isSaving = true;
                             try {
                               await service.saveToday();
+                              final updatedRec = service.todayRecord;
+                              final bool allDoneAfterSave =
+                                  updatedRec.totalCount > 0 &&
+                                      updatedRec.completedCount >=
+                                          updatedRec.totalCount;
+                              if (allDoneAfterSave && mounted) {
+                                setState(() {
+                                  _confirmedFullDate = updatedRec.dateStr;
+                                });
+                              }
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
@@ -226,7 +217,7 @@ class _DailyTargetPageState extends State<DailyTargetPage> {
                                         SizedBox(width: 10),
                                         Expanded(
                                           child: Text(
-                                            'Target harian disimpan! Streak Anda bertambah 🔥',
+                                            'Berhasil simpan! Streak bertambah 🔥',
                                             style: TextStyle(
                                               fontWeight: FontWeight.w700,
                                               fontSize: 13,
@@ -261,6 +252,8 @@ class _DailyTargetPageState extends State<DailyTargetPage> {
                                   ),
                                 );
                               }
+                            } finally {
+                              _isSaving = false;
                             }
                           },
                         ),
@@ -288,7 +281,6 @@ class _DailyTargetPageState extends State<DailyTargetPage> {
             ),
           ),
         ],
-      ),
       ),
     );
   }
