@@ -233,9 +233,33 @@ void main() {
         expect(find.text('Budi Hartono'), findsOneWidget);
         expect(find.text('Durasi: 20 menit'), findsOneWidget);
         expect(find.text('Subjective (S)'), findsOneWidget);
+        expect(
+          find.text(
+            'Keterangan yang Anda sampaikan kepada dokter, seperti keluhan, gejala yang dirasakan, atau riwayat kesehatan.',
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Objective (O)'), findsOneWidget);
+        expect(
+          find.text(
+            'Hasil pemeriksaan dokter atau data medis yang diperoleh saat konsultasi, seperti hasil pemeriksaan fisik atau pengukuran.',
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Assessment (A)'), findsOneWidget);
+        expect(
+          find.text(
+            'Kesimpulan dokter mengenai kondisi atau kemungkinan diagnosis berdasarkan keluhan dan hasil pemeriksaan.',
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Plan (P)'), findsOneWidget);
+        expect(
+          find.text(
+            'Rencana penanganan yang diberikan dokter, seperti obat, pemeriksaan lanjutan, perubahan gaya hidup, atau jadwal kontrol berikutnya.',
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Lihat Riwayat Chat'), findsOneWidget);
 
         await tester.tap(find.text('Lihat Riwayat Chat'));
@@ -245,6 +269,102 @@ void main() {
         expect(find.text('Konsultasi telah selesai'), findsOneWidget);
         final chatInput = tester.widget<TextField>(find.byType(TextField));
         expect(chatInput.enabled, isFalse);
+      },
+    );
+
+    testWidgets(
+      'ConsultationSummaryPage (Patient POV) displays patient-friendly descriptions under each SOAP title',
+      (tester) async {
+        final start = DateTime(2026, 11, 30, 9, 0);
+        final end = DateTime(2026, 11, 30, 9, 20);
+        const soap = SoapNote(
+          subjective: 'Nyeri pergelangan tangan',
+          objective: 'Rentang gerak sedikit terbatas',
+          assessment: 'Tendinitis ringan',
+          plan: 'Istirahatkan sendi dan kompres hangat',
+        );
+
+        final consultation = ConsultationHistory(
+          id: 'session_soap_patient_detail',
+          sessionId: 'session_soap_patient_detail',
+          chatId: '',
+          doctor: mockDoctor,
+          patientId: patientUid,
+          patientName: 'Budi Hartono',
+          createdAt: start,
+          completedAt: end,
+          soap: soap,
+          diagnosis: soap.assessment,
+          summary: soap.subjective,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ConsultationSummaryPage(
+              consultation: consultation,
+              isDoctorPOV: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Subjective (S)'), findsOneWidget);
+        expect(
+          find.text(
+            'Keterangan yang Anda sampaikan kepada dokter, seperti keluhan, gejala yang dirasakan, atau riwayat kesehatan.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Nyeri pergelangan tangan'), findsOneWidget);
+
+        expect(find.text('Objective (O)'), findsOneWidget);
+        expect(
+          find.text(
+            'Hasil pemeriksaan dokter atau data medis yang diperoleh saat konsultasi, seperti hasil pemeriksaan fisik atau pengukuran.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Rentang gerak sedikit terbatas'), findsOneWidget);
+
+        expect(find.text('Assessment (A)'), findsOneWidget);
+        expect(
+          find.text(
+            'Kesimpulan dokter mengenai kondisi atau kemungkinan diagnosis berdasarkan keluhan dan hasil pemeriksaan.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Tendinitis ringan'), findsOneWidget);
+
+        expect(find.text('Plan (P)'), findsOneWidget);
+        expect(
+          find.text(
+            'Rencana penanganan yang diberikan dokter, seperti obat, pemeriksaan lanjutan, perubahan gaya hidup, atau jadwal kontrol berikutnya.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Istirahatkan sendi dan kompres hangat'), findsOneWidget);
+
+        // Pastikan tiap 4 bagian SOAP memisahkan card Butter Yellow (#FFF4CC)
+        // dengan card putih catatan dokter (radius 14)
+        final butterYellowCards = find.byWidgetPredicate((widget) {
+          if (widget is Container && widget.decoration is BoxDecoration) {
+            final deco = widget.decoration as BoxDecoration;
+            return deco.color == const Color(0xFFFFF4CC) &&
+                deco.borderRadius == BorderRadius.circular(16);
+          }
+          return false;
+        });
+        expect(butterYellowCards, findsNWidgets(4));
+
+        final doctorContentCards = find.byWidgetPredicate((widget) {
+          if (widget is Container && widget.decoration is BoxDecoration) {
+            final deco = widget.decoration as BoxDecoration;
+            return deco.color == Colors.white &&
+                deco.borderRadius == BorderRadius.circular(14);
+          }
+          return false;
+        });
+        expect(doctorContentCards, findsNWidgets(4));
       },
     );
   });

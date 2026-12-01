@@ -537,14 +537,6 @@ class UserService extends ChangeNotifier {
         await credential.user!.updateDisplayName(name.trim());
       } catch (_) {}
 
-      // 2b. Paksa refresh token agar token autentikasi baru terpropagasi
-      //     ke Firestore client sebelum write pertama dilakukan.
-      //     Tanpa ini, Firestore bisa menerima request dengan auth null
-      //     (race condition) → PERMISSION_DENIED.
-      try {
-        await credential.user!.getIdToken(true);
-      } catch (_) {}
-
       // 3. Buat dokumen Firestore di koleksi 'users' dengan NORM atomik
       final newUser = UserModel(
         uid: uid,
