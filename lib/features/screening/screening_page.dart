@@ -221,6 +221,7 @@ class _ScreeningPageState extends State<ScreeningPage> {
           recommendations: interp.recommendations,
           patientName:     patientName,
           patientId:       currentUser?.uid,
+          patientNorm:     currentUser?.norm,
         ),
       );
 

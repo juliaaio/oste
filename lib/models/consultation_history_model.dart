@@ -21,6 +21,7 @@ class ConsultationHistory {
   // Informasi pasien
   final String patientId;
   final String patientName;
+  final String patientNorm;
   final String patientPhoto;
 
   // Konten konsultasi
@@ -60,6 +61,7 @@ class ConsultationHistory {
     String? doctorPhoto,
     this.patientId = '',
     this.patientName = '',
+    this.patientNorm = '',
     this.patientPhoto = '',
     this.summary = '',
     this.diagnosis = 'Konsultasi Selesai',
@@ -136,6 +138,8 @@ class ConsultationHistory {
       'doctorHospital': doctorHospital,
       'patientId': patientId,
       'patientName': patientName,
+      'patientNorm': patientNorm,
+      'norm': patientNorm,
       'patientPhoto': patientPhoto,
       'diagnosis': diagnosis,
       'summary': summary,
@@ -222,8 +226,14 @@ class ConsultationHistory {
       doctorImageUrl: photo,
       doctorHospital: data['doctorHospital']?.toString() ?? '',
       doctorPhoto: photo,
-      patientId: data['patientId']?.toString() ?? '',
+      patientId: (data['patientId'] ?? data['userId'] ?? '').toString(),
       patientName: data['patientName']?.toString() ?? '',
+      patientNorm: (data['patientNorm'] ??
+              data['norm'] ??
+              data['noRm'] ??
+              data['patient_norm'])
+          ?.toString() ??
+          '',
       patientPhoto: data['patientPhoto']?.toString() ?? '',
       summary: parsedSoap != null && parsedSoap.subjective.isNotEmpty
           ? parsedSoap.subjective
@@ -316,6 +326,7 @@ class ConsultationHistory {
     String? doctorPhoto,
     String? patientId,
     String? patientName,
+    String? patientNorm,
     String? patientPhoto,
     String? summary,
     String? diagnosis,
@@ -345,6 +356,7 @@ class ConsultationHistory {
       doctorPhoto: doctorPhoto ?? this.doctorPhoto,
       patientId: patientId ?? this.patientId,
       patientName: patientName ?? this.patientName,
+      patientNorm: patientNorm ?? this.patientNorm,
       patientPhoto: patientPhoto ?? this.patientPhoto,
       summary: summary ?? this.summary,
       diagnosis: diagnosis ?? this.diagnosis,

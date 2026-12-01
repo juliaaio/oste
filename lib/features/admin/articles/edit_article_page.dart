@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../../core/services/cloudinary_service.dart';
 import '../../../services/article_repository.dart';
 import '../widgets/admin_bottom_navigation_bar.dart';
 import 'admin_article_model.dart';
@@ -91,28 +93,11 @@ class _EditArticlePageState extends State<EditArticlePage> {
 
   late String _publicationStatus; // 'Dipublikasikan' atau 'Draft'
 
-  // Gambar Artikel yang dipilih (path asset bawaan atau URL yang tersimpan)
+  // URL Cloudinary atau asset path dari gambar artikel yang dipilih
   late String _selectedArticleImage;
 
-  // Daftar Gambar Artikel Bawaan (Predefined Assets)
-  static const List<String> _predefinedArticleImages = [
-    'assets/images/articles/ac1.jpeg',
-    'assets/images/articles/ac2.jpeg',
-    'assets/images/articles/ac3.jpeg',
-    'assets/images/articles/ac4.jpeg',
-    'assets/images/articles/ac5.jpeg',
-    'assets/images/articles/ac6.jpeg',
-    'assets/images/articles/ac7.jpeg',
-    'assets/images/articles/ac8.jpeg',
-    'assets/images/articles/ac9.jpeg',
-    'assets/images/articles/ac10.png',
-    'assets/images/articles/ac11.jpg',
-    'assets/images/articles/ac12.png',
-    'assets/images/articles/ac13.jpg',
-    'assets/images/articles/ac14.jpeg',
-    'assets/images/articles/ac15.png',
-    'assets/images/articles/ac16.jpeg',
-  ];
+  // Picker
+  final ImagePicker _imagePicker = ImagePicker();
 
   bool _isLoading = false;
   String _loadingStatusText = 'Menyimpan artikel...';
@@ -132,9 +117,9 @@ class _EditArticlePageState extends State<EditArticlePage> {
     _publicationStatus = a.isPublished ? 'Dipublikasikan' : 'Draft';
     final initialImage = a.articleImage.trim();
     if (initialImage.isNotEmpty) {
-      _selectedArticleImage = ArticleModel.sanitizeAssetPath(initialImage);
+      _selectedArticleImage = initialImage;
     } else if (a.imageAsset.trim().isNotEmpty) {
-      _selectedArticleImage = ArticleModel.sanitizeAssetPath(a.imageAsset.trim());
+      _selectedArticleImage = a.imageAsset.trim();
     } else {
       _selectedArticleImage = 'assets/images/articles/ac1.jpeg';
     }
@@ -151,139 +136,44 @@ class _EditArticlePageState extends State<EditArticlePage> {
   }
 
   // ===========================================================================
-  // 1. BOTTOM SHEET PILIHAN GAMBAR ARTIKEL BAWAAN (PREDEFINED ASSETS)
+  // 1. PILIH GAMBAR ARTIKEL VIA GALERI + UPLOAD KE CLOUDINARY
   // ===========================================================================
-  void _openImageSelector() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        return ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(ctx).size.height * 0.75,
-          ),
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Ubah Gambar Artikel',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: _EditArticleColors.textHeading,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Pilih salah satu gambar artikel bawaan di bawah ini:',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: _EditArticleColors.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 18),
-
-                // Koleksi Gambar Artikel Bawaan (Predefined Assets)
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 1.1,
-                  ),
-                  itemCount: _predefinedArticleImages.length,
-                  itemBuilder: (context, index) {
-                    final imgPath = _predefinedArticleImages[index];
-                    final isSelected = _selectedArticleImage == imgPath;
-
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedArticleImage = imgPath;
-                        });
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Gambar artikel berhasil dipilih.'),
-                            backgroundColor: Color(0xFF16A34A),
-                            behavior: SnackBarBehavior.floating,
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: isSelected
-                                ? _EditArticleColors.primaryYellow
-                                : const Color(0xFFE2E8F0),
-                            width: isSelected ? 2.5 : 1.2,
-                          ),
-                        ),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: Image.asset(
-                                imgPath,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Center(
-                                  child: Icon(Icons.image, color: Colors.grey),
-                                ),
-                              ),
-                            ),
-                            if (isSelected)
-                              Positioned(
-                                top: 6,
-                                right: 6,
-                                child: Container(
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: _EditArticleColors.primaryYellow,
-                                  ),
-                                  child: const Icon(
-                                    Icons.check,
-                                    size: 14,
-                                    color: _EditArticleColors.textHeading,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+  Future<void> _openImageSelector() async {
+    final XFile? picked = await _imagePicker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
     );
+    if (picked == null) return;
+
+    setState(() {
+      _isLoading = true;
+      _loadingStatusText = 'Mengunggah gambar...';
+    });
+
+    final url = await CloudinaryService.uploadImage(picked);
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (url != null) {
+      setState(() => _selectedArticleImage = url);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gambar artikel berhasil diunggah.'),
+          backgroundColor: Color(0xFF16A34A),
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gagal mengunggah gambar. Silakan coba lagi.'),
+          backgroundColor: Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   // ===========================================================================
@@ -316,8 +206,9 @@ class _EditArticlePageState extends State<EditArticlePage> {
         : 'Osteo';
 
     try {
-      final String finalArticleImageUrl =
-          ArticleModel.sanitizeAssetPath(_selectedArticleImage);
+      final String finalArticleImageUrl = _selectedArticleImage.startsWith('http')
+          ? _selectedArticleImage
+          : ArticleModel.sanitizeAssetPath(_selectedArticleImage);
 
       // Perbarui Dokumen di Firestore (Semua field gambar menggunakan asset yang dipilih)
       final updatedArticle = widget.article.copyWith(

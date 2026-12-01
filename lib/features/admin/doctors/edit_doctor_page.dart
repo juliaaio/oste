@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../../core/services/cloudinary_service.dart';
 import '../../../models/doctor_model.dart';
 import '../../../models/doctor_schedule_model.dart';
 import '../../../services/doctor_repository.dart';
@@ -54,22 +56,11 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
   late final TextEditingController _nomorSipController;
   late final TextEditingController _descriptionController;
 
-  // Foto Dokter yang dipilih (path asset atau URL yang tersimpan)
+  // URL Cloudinary atau asset path dari foto dokter yang dipilih
   late String _selectedPhoto;
 
-  // Daftar Foto Dokter Bawaan (Predefined Assets)
-  static const List<String> _predefinedDoctorPhotos = [
-    'assets/images/doctors/dr1.jpg',
-    'assets/images/doctors/dr2.jpg',
-    'assets/images/doctors/dr3.jpg',
-    'assets/images/doctors/dr4.jpg',
-    'assets/images/doctors/dr5.jpg',
-    'assets/images/doctors/dr6.jpg',
-    'assets/images/doctors/dr7.jpg',
-    'assets/images/doctors/dr8.jpg',
-    'assets/images/doctors/dr9.jpg',
-    'assets/images/doctors/dr10.jpg',
-  ];
+  // Picker
+  final ImagePicker _imagePicker = ImagePicker();
 
   // Dropdown Spesialisasi (Hanya 3 pilihan sesuai instruksi)
   final List<String> _specialistOptions = [
@@ -86,8 +77,8 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
     'Rabu',
     'Kamis',
     'Jumat',
-    'Sabtu',
-    'Minggu',
+    'Sabtu',    
+    'Minggu',      
   ];
   final Set<String> _selectedDays = {};
 
@@ -110,10 +101,10 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
     _nomorSipController = TextEditingController(text: d.nomorSip);
     _descriptionController = TextEditingController(text: d.biography);
     final initialPhoto = d.imageUrl.trim();
-    if (initialPhoto.isNotEmpty && initialPhoto.startsWith('assets/')) {
+    if (initialPhoto.isNotEmpty) {
       _selectedPhoto = initialPhoto;
     } else {
-      _selectedPhoto = 'assets/images/doctors/dr1.jpg';
+      _selectedPhoto = '';
     }
 
     // Inisialisasi Spesialisasi
@@ -181,133 +172,50 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
   }
 
   // ===========================================================================
-  // 1. BOTTOM SHEET PILIHAN FOTO DOKTER BAWAAN (PREDEFINED ASSETS)
+  // 1. PILIH FOTO DOKTER VIA GALERI + UPLOAD KE CLOUDINARY
   // ===========================================================================
-  void _openPhotoSelector() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFCBD5E1),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Ubah Foto Dokter',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: _EditDoctorColors.textMain,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Pilih salah satu foto profil dokter bawaan di bawah ini:',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: _EditDoctorColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // Koleksi Foto Dokter Bawaan (Predefined Assets)
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 0.85,
-                ),
-                itemCount: _predefinedDoctorPhotos.length,
-                itemBuilder: (context, index) {
-                  final photo = _predefinedDoctorPhotos[index];
-                  final isSelected = _selectedPhoto == photo;
-
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _selectedPhoto = photo;
-                      });
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Foto dokter berhasil dipilih.'),
-                          backgroundColor: Color(0xFF16A34A),
-                          behavior: SnackBarBehavior.floating,
-                          duration: Duration(seconds: 2),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isSelected
-                              ? _EditDoctorColors.primaryYellow
-                              : const Color(0xFFE2E8F0),
-                          width: isSelected ? 2.5 : 1.2,
-                        ),
-                      ),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
-                            child: Image.asset(
-                              photo,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => const Center(
-                                child: Icon(Icons.person, color: Colors.grey),
-                              ),
-                            ),
-                          ),
-                          if (isSelected)
-                            Positioned(
-                              top: 6,
-                              right: 6,
-                              child: Container(
-                                padding: const EdgeInsets.all(3),
-                                decoration: const BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: _EditDoctorColors.primaryYellow,
-                                ),
-                                child: const Icon(
-                                  Icons.check,
-                                  size: 14,
-                                  color: _EditDoctorColors.textMain,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        );
-      },
+  Future<void> _openPhotoSelector() async {
+    final XFile? picked = await _imagePicker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
     );
+    if (picked == null) return;
+
+    setState(() => _isLoading = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Mengunggah foto ke server...'),
+        backgroundColor: Color(0xFF1E293B),
+        behavior: SnackBarBehavior.floating,
+        duration: Duration(seconds: 10),
+      ),
+    );
+
+    final url = await CloudinaryService.uploadImage(picked);
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    setState(() => _isLoading = false);
+
+    if (url != null) {
+      setState(() => _selectedPhoto = url);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Foto dokter berhasil diunggah.'),
+          backgroundColor: Color(0xFF16A34A),
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gagal mengunggah foto. Silakan coba lagi.'),
+          backgroundColor: Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   // ===========================================================================
@@ -567,12 +475,28 @@ class _EditDoctorPageState extends State<EditDoctorPage> {
   // 4. PREVIEW FOTO AVATAR
   // ===========================================================================
   Widget _buildAvatarImage() {
-    String photoPath = _selectedPhoto.trim();
-    if (photoPath.isEmpty || !photoPath.startsWith('assets/')) {
-      photoPath = 'assets/images/doctors/dr1.jpg';
+    final photoPath = _selectedPhoto.trim();
+    if (photoPath.isEmpty) {
+      return const Center(
+        child: Icon(Icons.person_rounded, size: 48, color: _EditDoctorColors.amberDark),
+      );
+    }
+    if (photoPath.startsWith('http://') || photoPath.startsWith('https://')) {
+      return Image.network(
+        photoPath,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Image.asset(
+          'assets/images/doctors/dr1.jpg',
+          fit: BoxFit.cover,
+        ),
+      );
+    }
+    String assetPath = photoPath;
+    if (!assetPath.startsWith('assets/')) {
+      assetPath = 'assets/images/doctors/dr1.jpg';
     }
     return Image.asset(
-      photoPath,
+      assetPath,
       fit: BoxFit.cover,
       errorBuilder: (_, __, ___) => Image.asset(
         'assets/images/doctors/dr1.jpg',

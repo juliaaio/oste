@@ -327,6 +327,9 @@ class ApiService {
     final patientName = (currentUser != null && currentUser.name.isNotEmpty)
         ? currentUser.name
         : (FirebaseAuth.instance.currentUser?.displayName ?? 'Pasien');
+    final patientNorm = (currentUser != null && currentUser.norm.isNotEmpty)
+        ? currentUser.norm
+        : '';
 
     final data = <String, dynamic>{
       'id': docRef.id,
@@ -334,6 +337,8 @@ class ApiService {
       'patientId': uid,
       'patientName': patientName,
       'userName': patientName,
+      'patientNorm': patientNorm,
+      'norm': patientNorm,
       'createdAt': FieldValue.serverTimestamp(),
       'tanggal': now.toIso8601String(),
       'waktu': timeStr,
