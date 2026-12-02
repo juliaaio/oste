@@ -117,6 +117,7 @@ class ConsultationHistoryService extends ChangeNotifier {
   Future<void> saveConsultation(
     ConsultationHistory consultation, {
     String? targetUserId,
+    bool mirrorToConsultations = true,
   }) async {
     final uid = targetUserId ??
         (consultation.patientId.isNotEmpty
@@ -144,12 +145,14 @@ class ConsultationHistoryService extends ChangeNotifier {
           );
 
       // Simpan juga ke koleksi root 'consultations' agar dokter dapat membaca riwayat secara terpusat
-      final fs = _firestore;
-      if (fs != null) {
-        await fs.collection('consultations').doc(consultation.id).set(
-              data,
-              SetOptions(merge: true),
-            );
+      if (mirrorToConsultations) {
+        final fs = _firestore;
+        if (fs != null) {
+          await fs.collection('consultations').doc(consultation.id).set(
+                data,
+                SetOptions(merge: true),
+              );
+        }
       }
 
       debugPrint(
@@ -160,8 +163,11 @@ class ConsultationHistoryService extends ChangeNotifier {
     }
   }
 
-  /// Menambahkan riwayat konsultasi baru (update memory lokal & persist ke Firestore)
-  void addConsultation(ConsultationHistory consultation) {
+  /// Menambahkan riwayat konsultasi baru (update memory lokal & opsional persist ke Firestore)
+  void addConsultation(
+    ConsultationHistory consultation, {
+    bool syncToFirestore = true,
+  }) {
     // Perbarui in-memory list
     final existingIndex =
         _histories.indexWhere((item) => item.id == consultation.id);
@@ -172,8 +178,10 @@ class ConsultationHistoryService extends ChangeNotifier {
     }
     notifyListeners();
 
-    // Simpan ke Firestore
-    saveConsultation(consultation);
+    // Simpan ke Firestore bila diminta (hindari tulis ganda saat caller sudah menyimpan langsung)
+    if (syncToFirestore) {
+      saveConsultation(consultation);
+    }
   }
 
   /// Mengambil daftar riwayat khusus dokter tertentu (dari memory cache jika ada)

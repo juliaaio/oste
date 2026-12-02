@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:oste/features/daily_target/services/daily_target_service.dart';
 import 'package:oste/models/user_model.dart';
 import 'package:oste/services/chat_service.dart';
+import 'package:oste/services/consultation_history_service.dart';
 import 'package:oste/services/doctor_presence_service.dart';
 import 'package:oste/services/history_service.dart';
 import 'package:oste/services/patient_presence_service.dart';
@@ -698,6 +699,11 @@ class UserService extends ChangeNotifier {
     try {
       ChatService().stopListeningDoctorConversations();
       ChatService().stopListeningPatientConversations();
+    } catch (_) {}
+    try {
+      HistoryService().stopListening();
+      HistoryService().clearScreeningHistories();
+      ConsultationHistoryService().clear();
     } catch (_) {}
     // Pastikan perubahan Daily Target yang masih antre tersimpan ke Firestore sebelum signOut,
     // lalu bersihkan hanya cache lokal (JANGAN hapus data Daily Target di Firestore).

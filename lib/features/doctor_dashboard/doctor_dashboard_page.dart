@@ -44,7 +44,10 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
       DoctorScheduleService().startListening();
 
       // Mulai memantau percakapan dari Firestore untuk UID Firebase dokter
-      ChatService().startListeningDoctorConversations(doctorUid);
+      ChatService().startListeningDoctorConversations(
+        doctorUid,
+        linkedDoctorId: user?.linkedDoctorId,
+      );
 
       // Set status dokter menjadi Online menggunakan UID Firebase
       DoctorPresenceService().setOnline(
@@ -120,7 +123,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
               ),
 
               // Tab 1: Riwayat Pasien (Skrining & Konsultasi)
-              const DoctorHistoryTab(),
+              DoctorHistoryTab(isActive: _currentIndex == 1),
 
               // Tab 2: Chat Pasien
               const DoctorChatListTab(),

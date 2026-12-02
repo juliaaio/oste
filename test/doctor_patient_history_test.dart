@@ -1,7 +1,11 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oste/features/doctor_dashboard/doctor_history_tab.dart';
 import 'package:oste/features/history/models/history_model.dart';
 import 'package:oste/models/consultation_history_model.dart';
+import 'package:oste/models/user_model.dart';
 import 'package:oste/services/consultation_history_service.dart';
+import 'package:oste/services/user_service.dart';
 
 void main() {
   group('Doctor Patient History & Filtering Logic', () {
@@ -199,5 +203,62 @@ void main() {
       expect(legacy.soap, isNull);
       expect(legacy.diagnosis, equals('Osteopenia ringan'));
     });
+
+    testWidgets(
+      'DoctorHistoryTab updates immediately when ConsultationHistoryService adds a new completed consultation without restarting',
+      (tester) async {
+        ConsultationHistoryService().clear();
+        UserService().setCurrentUserForTesting(
+          const UserModel(
+            uid: 'doc_realtime_1',
+            name: 'dr. Realtime Tester',
+            email: 'doc_rt@osteocare.com',
+            role: 'doctor',
+          ),
+        );
+        addTearDown(() {
+          ConsultationHistoryService().clear();
+          UserService().setCurrentUserForTesting(null);
+        });
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: DoctorHistoryTab(),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // Pindah ke tab Konsultasi
+        await tester.tap(find.text('Konsultasi'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Belum ada riwayat konsultasi'), findsOneWidget);
+
+        // Simulasikan konsultasi selesai masuk ke ConsultationHistoryService saat halaman tetap terbuka
+        ConsultationHistoryService().addConsultation(
+          ConsultationHistory(
+            id: 'rt_session_1',
+            sessionId: 'rt_session_1',
+            doctorId: 'doc_realtime_1',
+            patientId: 'pat_rt_1',
+            patientName: 'Siti Realtime',
+            patientNorm: 'RM-2026-00010',
+            diagnosis: 'Osteopenia Lumbal',
+            consultationStatus: 'completed',
+            completedAt: DateTime(2026, 12, 2, 11, 0),
+          ),
+          syncToFirestore: false,
+        );
+
+        await tester.pumpAndSettle();
+
+        expect(find.text('Belum ada riwayat konsultasi'), findsNothing);
+        expect(find.text('Siti Realtime'), findsOneWidget);
+        expect(find.text('No. RM: RM-2026-00010'), findsOneWidget);
+        expect(find.text('Osteopenia Lumbal'), findsOneWidget);
+      },
+    );
   });
 }

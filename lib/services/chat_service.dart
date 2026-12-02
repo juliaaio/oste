@@ -1860,11 +1860,15 @@ class ChatService extends ChangeNotifier {
 
     // 3. Sinkronkan ke ConsultationHistoryService & users/{patientId}/riwayat_konsultasi dengan ID yang sama
     try {
-      ConsultationHistoryService().addConsultation(historyItem);
+      ConsultationHistoryService().addConsultation(
+        historyItem,
+        syncToFirestore: false,
+      );
       if (patientId.isNotEmpty) {
         await ConsultationHistoryService().saveConsultation(
           historyItem,
           targetUserId: patientId,
+          mirrorToConsultations: false,
         );
       }
     } catch (e) {
