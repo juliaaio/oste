@@ -220,6 +220,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
         onTap: () => _onTabSelected(index),
         behavior: HitTestBehavior.opaque,
         child: Center(
+          heightFactor: 1.0,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
