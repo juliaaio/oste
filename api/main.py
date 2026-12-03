@@ -2,9 +2,12 @@ import os
 import joblib
 import pandas as pd
 from typing import Optional, Union
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+
+from satusehat_service import SatuSehatError, normalize_nik, satusehat_client
 
 # ==========================
 # Load model & encoders
@@ -205,3 +208,95 @@ def predict(data: PredictionRequest):
         "probability": osteoporosis_probability,
         "confidence": confidence
     }
+
+
+# ==========================
+# SATUSEHAT Sandbox Patient Integration
+# ==========================
+
+
+class SatuSehatPatientSyncRequest(BaseModel):
+    uid: Optional[str] = None
+    nik: str
+    name: str
+    gender: str
+    birth_date: str
+    birth_place: Optional[str] = ""
+    phone: Optional[str] = ""
+    email: Optional[str] = ""
+    address: Optional[str] = ""
+    province: Optional[str] = ""
+    city: Optional[str] = ""
+    district: Optional[str] = ""
+    village: Optional[str] = ""
+    rt: Optional[str] = ""
+    rw: Optional[str] = ""
+    postal_code: Optional[str] = ""
+    marital_status: Optional[str] = ""
+    contact_name: Optional[str] = ""
+    contact_phone: Optional[str] = ""
+
+
+@app.get("/satusehat/patient/search")
+def search_satusehat_patient(nik: str = Query(..., min_length=16, max_length=16)):
+    try:
+        clean_nik = normalize_nik(nik)
+        ihs_number = satusehat_client.find_patient_by_nik(clean_nik)
+        return {
+            "success": True,
+            "found": bool(ihs_number),
+            "nik": clean_nik,
+            "ihs_number": ihs_number or "",
+            "status": "synced" if ihs_number else "not_found",
+        }
+    except SatuSehatError as e:
+        return JSONResponse(
+            status_code=e.status_code,
+            content={
+                "success": False,
+                "status": "failed",
+                "error_type": e.error_type,
+                "detail": e.message,
+            },
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Kesalahan internal server: {e}")
+
+
+@app.post("/satusehat/patient/sync")
+def sync_satusehat_patient(data: SatuSehatPatientSyncRequest):
+    try:
+        return satusehat_client.sync_patient(
+            nik=data.nik,
+            name=data.name,
+            gender=data.gender,
+            birth_date=data.birth_date,
+            birth_place=data.birth_place,
+            phone=data.phone,
+            email=data.email,
+            address=data.address,
+            province=data.province,
+            city=data.city,
+            district=data.district,
+            village=data.village,
+            rt=data.rt,
+            rw=data.rw,
+            postal_code=data.postal_code,
+            marital_status=data.marital_status,
+            contact_name=data.contact_name,
+            contact_phone=data.contact_phone,
+        )
+
+    except SatuSehatError as e:
+        return JSONResponse(
+            status_code=e.status_code,
+            content={
+                "success": False,
+                "status": "failed",
+                "error_type": e.error_type,
+                "detail": e.message,
+            },
+        )
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Kesalahan internal server: {e}")

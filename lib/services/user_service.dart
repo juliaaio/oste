@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:oste/features/daily_target/services/daily_target_service.dart';
 import 'package:oste/models/user_model.dart';
 import 'package:oste/services/chat_service.dart';
@@ -8,6 +9,7 @@ import 'package:oste/services/consultation_history_service.dart';
 import 'package:oste/services/doctor_presence_service.dart';
 import 'package:oste/services/history_service.dart';
 import 'package:oste/services/patient_presence_service.dart';
+import 'package:oste/services/satusehat_service.dart';
 
 // ---------------------------------------------------------------------------
 // Konstanta nama koleksi Firestore
@@ -69,8 +71,12 @@ class UserService extends ChangeNotifier {
 
   UserModel? _currentUser;
   bool _isRegistering = false;
+  bool _isSyncingSatuSehat = false;
   Future<UserModel?>? _activeLoadFuture;
   String? _activeLoadingUid;
+
+  /// Apakah proses sinkronisasi SATUSEHAT sedang berjalan
+  bool get isSyncingSatuSehat => _isSyncingSatuSehat;
 
   /// User yang sedang login. Null jika belum login.
   UserModel? get currentUser => _currentUser;
@@ -729,9 +735,27 @@ class UserService extends ChangeNotifier {
     String? birthDate,
     double? weight,
     double? height,
+    String? nik,
+    String? birthPlace,
+    String? address,
+    String? province,
+    String? city,
+    String? district,
+    String? village,
+    String? rt,
+    String? rw,
+    String? postalCode,
+    String? maritalStatus,
+    String? contactName,
+    String? contactPhone,
   }) async {
     final uid = _currentUser?.uid ?? FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
+
+    final prevNik = _currentUser?.nik.trim() ?? '';
+    final cleanNik = nik?.trim();
+    final bool nikChanged =
+        cleanNik != null && cleanNik.isNotEmpty && prevNik.isNotEmpty && cleanNik != prevNik;
 
     final data = <String, dynamic>{};
     if (name != null) data['name'] = name.trim();
@@ -741,6 +765,24 @@ class UserService extends ChangeNotifier {
     if (birthDate != null) data['birth_date'] = birthDate.trim();
     if (weight != null) data['weight'] = weight;
     if (height != null) data['height'] = height;
+    if (cleanNik != null) data['nik'] = cleanNik;
+    if (birthPlace != null) data['birth_place'] = birthPlace.trim();
+    if (address != null) data['address'] = address.trim();
+    if (province != null) data['province'] = province.trim();
+    if (city != null) data['city'] = city.trim();
+    if (district != null) data['district'] = district.trim();
+    if (village != null) data['village'] = village.trim();
+    if (rt != null) data['rt'] = rt.trim();
+    if (rw != null) data['rw'] = rw.trim();
+    if (postalCode != null) data['postal_code'] = postalCode.trim();
+    if (maritalStatus != null) data['marital_status'] = maritalStatus.trim();
+    if (contactName != null) data['contact_name'] = contactName.trim();
+    if (contactPhone != null) data['contact_phone'] = contactPhone.trim();
+    if (nikChanged) {
+      data['ihs_number'] = '';
+      data['satusehat_status'] = '';
+      data['satusehat_last_error'] = '';
+    }
 
     if (data.isNotEmpty) {
       try {
@@ -767,9 +809,155 @@ class UserService extends ChangeNotifier {
           birthDate: birthDate,
           weight: weight,
           height: height,
+          nik: cleanNik,
+          birthPlace: birthPlace?.trim(),
+          address: address?.trim(),
+          province: province?.trim(),
+          city: city?.trim(),
+          district: district?.trim(),
+          village: village?.trim(),
+          rt: rt?.trim(),
+          rw: rw?.trim(),
+          postalCode: postalCode?.trim(),
+          maritalStatus: maritalStatus?.trim(),
+          contactName: contactName?.trim(),
+          contactPhone: contactPhone?.trim(),
+          ihsNumber: nikChanged ? '' : null,
+          satusehatStatus: nikChanged ? '' : null,
+          satusehatLastError: nikChanged ? '' : null,
         );
         notifyListeners();
       }
+    }
+  }
+
+  /// Sinkronkan identitas pasien saat ini ke SATUSEHAT Sandbox via FastAPI
+  /// dan simpan Nomor IHS serta status integrasi pada dokumen `users/{uid}`.
+  ///
+  /// Tidak akan memanggil ulang API jika status sudah `synced` dan `ihsNumber` sudah ada,
+  /// kecuali `forceRetry == true` saat belum tersinkronisasi.
+  Future<SatuSehatSyncResult> syncSatuSehatPatient({
+    bool forceRetry = false,
+    SatuSehatService? satusehatService,
+    http.Client? httpClient,
+    List<String>? baseUrlsOverride,
+  }) async {
+    final user = _currentUser;
+    if (user == null || user.uid.isEmpty) {
+      return const SatuSehatSyncResult(
+        success: false,
+        status: 'failed',
+        errorType: 'auth_error',
+        message: 'Pengguna belum login.',
+      );
+    }
+    if (!user.isPatient) {
+      return const SatuSehatSyncResult(
+        success: false,
+        status: 'failed',
+        errorType: 'validation_error',
+        message: 'Integrasi IHS hanya berlaku untuk akun pasien.',
+      );
+    }
+    if (user.isSatuSehatSynced) {
+      return SatuSehatSyncResult(
+        success: true,
+        status: 'synced',
+        source: 'existing',
+        ihsNumber: user.ihsNumber,
+        message: 'Nomor IHS SATUSEHAT sudah tersinkronisasi.',
+      );
+    }
+    if (_isSyncingSatuSehat) {
+      return const SatuSehatSyncResult(
+        success: false,
+        status: 'pending',
+        errorType: 'in_progress',
+        message: 'Sinkronisasi SATUSEHAT sedang berjalan.',
+      );
+    }
+    if (!user.hasSatuSehatIdentityComplete) {
+      return const SatuSehatSyncResult(
+        success: false,
+        status: 'failed',
+        errorType: 'validation_error',
+        message: 'Lengkapi NIK 16 digit dan seluruh data identitas KTP terlebih dahulu.',
+      );
+    }
+
+    _isSyncingSatuSehat = true;
+    _currentUser = user.copyWith(
+      satusehatStatus: 'pending',
+      satusehatLastError: '',
+    );
+    notifyListeners();
+
+    try {
+      try {
+        await FirebaseFirestore.instance
+            .collection(_kUsersCollection)
+            .doc(user.uid)
+            .set({
+          'satusehat_status': 'pending',
+          'satusehat_last_error': '',
+        }, SetOptions(merge: true));
+      } catch (_) {}
+
+      final service = satusehatService ?? SatuSehatService();
+      final result = await service.syncPatient(
+        user,
+        client: httpClient,
+        baseUrlsOverride: baseUrlsOverride,
+      );
+
+      if (result.success && result.ihsNumber.isNotEmpty) {
+        final now = DateTime.now();
+        try {
+          await FirebaseFirestore.instance
+              .collection(_kUsersCollection)
+              .doc(user.uid)
+              .set({
+            'ihs_number': result.ihsNumber,
+            'satusehat_status': 'synced',
+            'satusehat_last_error': '',
+            'satusehat_synced_at': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+          await _loadUserFromFirestore(user.uid);
+        } catch (_) {
+          _currentUser = _currentUser?.copyWith(
+            ihsNumber: result.ihsNumber,
+            satusehatStatus: 'synced',
+            satusehatLastError: '',
+            satusehatSyncedAt: now,
+          );
+          notifyListeners();
+        }
+        return result;
+      }
+
+      final errMsg = result.message.isNotEmpty
+          ? result.message
+          : 'Sinkronisasi SATUSEHAT gagal.';
+      try {
+        await FirebaseFirestore.instance
+            .collection(_kUsersCollection)
+            .doc(user.uid)
+            .set({
+          'satusehat_status': 'failed',
+          'satusehat_last_error': errMsg,
+        }, SetOptions(merge: true));
+        await _loadUserFromFirestore(user.uid);
+      } catch (_) {
+        _currentUser = _currentUser?.copyWith(
+          satusehatStatus: 'failed',
+          satusehatLastError: errMsg,
+        );
+        notifyListeners();
+      }
+      return result;
+    } finally {
+      _isSyncingSatuSehat = false;
+      notifyListeners();
     }
   }
 

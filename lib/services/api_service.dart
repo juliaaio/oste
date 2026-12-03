@@ -162,6 +162,28 @@ class ApiService {
 
   final _firestore = FirebaseFirestore.instance;
 
+  /// Daftar base URL FastAPI (prioritaskan AppConfig.baseUrl dari --dart-define / .env)
+  static List<String> get candidateBaseUrls {
+    final seen = <String>{};
+    final urls = <String>[];
+    void addUrl(String u) {
+      final clean = u.trim().replaceAll(RegExp(r'/+$'), '');
+      if (clean.isNotEmpty && seen.add(clean)) {
+        urls.add(clean);
+      }
+    }
+
+    if (AppConfig.baseUrl != 'http://192.168.18.107:8000') {
+      addUrl(AppConfig.baseUrl);
+    }
+    addUrl('http://192.168.18.107:8000');
+    addUrl('http://localhost:8000');
+    addUrl('http://127.0.0.1:8000');
+    addUrl('http://10.125.173.217:8000');
+    addUrl('http://10.0.2.2:8000');
+    return urls;
+  }
+
   /// POST ke /predict dan kembalikan respons API.
   Future<FastApiPredictResponse> predict(ScreeningPayload payload) async {
     final headers = {
@@ -174,12 +196,7 @@ class ApiService {
 
     // Daftar URL yang akan dicoba secara berurutan (mencakup IP dinamis, USB reverse, dan emulator)
     final List<String> urlsToTry = [
-      'http://192.168.18.107:8000/predict', // IP WiFi LAN aktif saat ini
-      if (AppConfig.baseUrl != 'http://192.168.18.107:8000') '${AppConfig.baseUrl}/predict',
-      'http://localhost:8000/predict',       // Port forwarding via USB cable
-      'http://127.0.0.1:8000/predict',
-      'http://10.125.173.217:8000/predict',
-      'http://10.0.2.2:8000/predict',        // Android Emulator
+      for (final base in candidateBaseUrls) '$base/predict',
     ];
 
     for (final urlStr in urlsToTry) {

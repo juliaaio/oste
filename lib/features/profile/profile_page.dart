@@ -68,6 +68,31 @@ class ProfilePage extends StatelessWidget {
           final weightStr = user?.weight != null ? '${user!.weight!.toStringAsFixed(0)} kg' : '-';
           final heightStr = user?.height != null ? '${user!.height!.toStringAsFixed(0)} cm' : '-';
           final norm = (user?.norm.isNotEmpty == true) ? user!.norm : '-';
+          final ihsNumber = (user?.ihsNumber.isNotEmpty == true) ? user!.ihsNumber : '-';
+          final nik = (user?.nik.isNotEmpty == true) ? user!.nik : '-';
+          final birthPlace = (user?.birthPlace.isNotEmpty == true) ? user!.birthPlace : '-';
+          final addressParts = [
+            if (user?.address.isNotEmpty == true) user!.address,
+            if ((user?.rt.isNotEmpty == true) || (user?.rw.isNotEmpty == true))
+              'RT ${user?.rt ?? '-'}/RW ${user?.rw ?? '-'}',
+            if (user?.village.isNotEmpty == true) user!.village,
+            if (user?.district.isNotEmpty == true) user!.district,
+            if (user?.city.isNotEmpty == true) user!.city,
+            if (user?.province.isNotEmpty == true) user!.province,
+            if (user?.postalCode.isNotEmpty == true) user!.postalCode,
+          ];
+          final fullAddress = addressParts.isNotEmpty ? addressParts.join(', ') : '-';
+          final emergencyContactParts = [
+            if (user?.contactName.isNotEmpty == true) user!.contactName,
+            if (user?.contactPhone.isNotEmpty == true) user!.contactPhone,
+          ];
+          final emergencyContact = emergencyContactParts.join(' • ');
+          final satusehatStatusLabel = switch (user?.satusehatStatus.toLowerCase().trim()) {
+            'synced' => 'Tersinkronisasi',
+            'pending' => 'Menunggu',
+            'failed' => 'Gagal',
+            _ => 'Belum Disinkronkan',
+          };
 
           // Ambil huruf pertama nama untuk avatar
           final String avatarLetter =
@@ -284,6 +309,62 @@ class ProfilePage extends StatelessWidget {
                           if (!isDoctor) ...[
                             _buildDataRow(Icons.badge_outlined, 'No. Rekam Medis', norm),
                             _buildDivider(),
+                            _buildDataRow(Icons.verified_user_outlined, 'No. IHS (SATUSEHAT)', ihsNumber),
+                            _buildDivider(),
+                            _buildDataRow(Icons.sync_rounded, 'Status SATUSEHAT', satusehatStatusLabel),
+                            if (user != null &&
+                                user.isPatient &&
+                                user.hasSatuSehatIdentityComplete &&
+                                !user.isSatuSehatSynced) ...[
+                              const SizedBox(height: 8),
+                              SizedBox(
+                                width: double.infinity,
+                                child: OutlinedButton.icon(
+                                  onPressed: UserService().isSyncingSatuSehat
+                                      ? null
+                                      : () async {
+                                          final res = await UserService()
+                                              .syncSatuSehatPatient(forceRetry: true);
+                                          if (!context.mounted) return;
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                res.success
+                                                    ? 'Berhasil sinkronisasi IHS: ${res.ihsNumber}'
+                                                    : res.message,
+                                              ),
+                                              backgroundColor: res.success
+                                                  ? _ProfileColors.textDark
+                                                  : const Color(0xFFB45309),
+                                              behavior: SnackBarBehavior.floating,
+                                            ),
+                                          );
+                                        },
+                                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                                  label: Text(
+                                    UserService().isSyncingSatuSehat
+                                        ? 'Menyinkronkan...'
+                                        : 'Sinkronkan Ulang SATUSEHAT',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: _ProfileColors.orange,
+                                    side: const BorderSide(
+                                      color: _ProfileColors.orange,
+                                      width: 1.1,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            _buildDivider(),
                           ],
                           _buildDataRow(Icons.person_outline_rounded,    'Nama Lengkap', name),
                           _buildDivider(),
@@ -298,6 +379,22 @@ class ProfilePage extends StatelessWidget {
                           _buildDataRow(Icons.monitor_weight_outlined,   'Berat Badan',  weightStr),
                           _buildDivider(),
                           _buildDataRow(Icons.height_rounded,            'Tinggi Badan', heightStr),
+                          if (!isDoctor && (nik != '-' || birthPlace != '-' || fullAddress != '-')) ...[
+                            _buildDivider(),
+                            _buildDataRow(Icons.credit_card_rounded, 'NIK', nik),
+                            _buildDivider(),
+                            _buildDataRow(Icons.location_city_rounded, 'Tempat Lahir', birthPlace),
+                            _buildDivider(),
+                            _buildDataRow(Icons.home_outlined, 'Alamat KTP', fullAddress),
+                            if (user?.maritalStatus.isNotEmpty == true) ...[
+                              _buildDivider(),
+                              _buildDataRow(Icons.family_restroom_outlined, 'Status Pernikahan', user!.maritalStatus),
+                            ],
+                            if (emergencyContact.isNotEmpty) ...[
+                              _buildDivider(),
+                              _buildDataRow(Icons.contact_emergency_outlined, 'Kontak Keluarga/Darurat', emergencyContact),
+                            ],
+                          ],
                         ],
                       ),
                     ),

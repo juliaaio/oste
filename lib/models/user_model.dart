@@ -21,6 +21,26 @@ class UserModel {
   /// Nomor Rekam Medis (NORM) otomatis untuk pasien, format `RM-YYYY-NNNNN`.
   final String norm;
 
+  // ── Data Identitas Kependudukan & Integrasi SATUSEHAT ────────────────────
+  final String nik;
+  final String birthPlace;
+  final String address;
+  final String province;
+  final String city;
+  final String district;
+  final String village;
+  final String rt;
+  final String rw;
+  final String postalCode;
+  final String maritalStatus;
+  final String contactName;
+  final String contactPhone;
+  final String ihsNumber;
+  /// Status integrasi SATUSEHAT: '', 'pending', 'synced', 'failed'.
+  final String satusehatStatus;
+  final String satusehatLastError;
+  final DateTime? satusehatSyncedAt;
+
   const UserModel({
     required this.uid,
     required this.name,
@@ -34,6 +54,23 @@ class UserModel {
     this.specialist = '',
     this.linkedDoctorId = '',
     this.norm = '',
+    this.nik = '',
+    this.birthPlace = '',
+    this.address = '',
+    this.province = '',
+    this.city = '',
+    this.district = '',
+    this.village = '',
+    this.rt = '',
+    this.rw = '',
+    this.postalCode = '',
+    this.maritalStatus = '',
+    this.contactName = '',
+    this.contactPhone = '',
+    this.ihsNumber = '',
+    this.satusehatStatus = '',
+    this.satusehatLastError = '',
+    this.satusehatSyncedAt,
   });
 
   /// Mengidentifikasi apakah pengguna memiliki peran dokter terverifikasi
@@ -63,6 +100,26 @@ class UserModel {
     return parts.isNotEmpty ? parts.first : name;
   }
 
+  /// Apakah Nomor IHS SATUSEHAT sudah tersinkronisasi
+  bool get isSatuSehatSynced =>
+      ihsNumber.trim().isNotEmpty &&
+      satusehatStatus.trim().toLowerCase() == 'synced';
+
+  /// Apakah seluruh field wajib identitas KTP untuk SATUSEHAT sudah lengkap
+  bool get hasSatuSehatIdentityComplete =>
+      RegExp(r'^\d{16}$').hasMatch(nik.trim()) &&
+      name.trim().isNotEmpty &&
+      gender.trim().isNotEmpty &&
+      birthDate.trim().isNotEmpty &&
+      birthPlace.trim().isNotEmpty &&
+      address.trim().isNotEmpty &&
+      province.trim().isNotEmpty &&
+      city.trim().isNotEmpty &&
+      district.trim().isNotEmpty &&
+      village.trim().isNotEmpty &&
+      rt.trim().isNotEmpty &&
+      rw.trim().isNotEmpty;
+
   // ---------------------------------------------------------------------------
   // Firestore serialization
   // ---------------------------------------------------------------------------
@@ -76,6 +133,14 @@ class UserModel {
     if (value == null) return null;
     if (value is num) return value.toDouble();
     if (value is String) return double.tryParse(value);
+    return null;
+  }
+
+  static DateTime? _parseDateTime(dynamic value) {
+    if (value == null) return null;
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    if (value is String) return DateTime.tryParse(value);
     return null;
   }
 
@@ -130,6 +195,23 @@ class UserModel {
       specialist: _parseString(data['specialist']),
       linkedDoctorId: _parseString(data['linkedDoctorId']),
       norm: _parseString(data['norm']),
+      nik: _parseString(data['nik']),
+      birthPlace: _parseString(data['birth_place'] ?? data['birthPlace']),
+      address: _parseString(data['address'] ?? data['alamat']),
+      province: _parseString(data['province'] ?? data['provinsi']),
+      city: _parseString(data['city'] ?? data['kota']),
+      district: _parseString(data['district'] ?? data['kecamatan']),
+      village: _parseString(data['village'] ?? data['kelurahan'] ?? data['desa']),
+      rt: _parseString(data['rt']),
+      rw: _parseString(data['rw']),
+      postalCode: _parseString(data['postal_code'] ?? data['postalCode'] ?? data['kode_pos']),
+      maritalStatus: _parseString(data['marital_status'] ?? data['maritalStatus']),
+      contactName: _parseString(data['contact_name'] ?? data['contactName']),
+      contactPhone: _parseString(data['contact_phone'] ?? data['contactPhone']),
+      ihsNumber: _parseString(data['ihs_number'] ?? data['ihsNumber']),
+      satusehatStatus: _parseString(data['satusehat_status'] ?? data['satusehatStatus']),
+      satusehatLastError: _parseString(data['satusehat_last_error'] ?? data['satusehatLastError']),
+      satusehatSyncedAt: _parseDateTime(data['satusehat_synced_at'] ?? data['satusehatSyncedAt']),
     );
   }
 
@@ -148,6 +230,23 @@ class UserModel {
       'specialist': specialist,
       'linkedDoctorId': linkedDoctorId,
       if (norm.isNotEmpty) 'norm': norm,
+      if (nik.isNotEmpty) 'nik': nik,
+      if (birthPlace.isNotEmpty) 'birth_place': birthPlace,
+      if (address.isNotEmpty) 'address': address,
+      if (province.isNotEmpty) 'province': province,
+      if (city.isNotEmpty) 'city': city,
+      if (district.isNotEmpty) 'district': district,
+      if (village.isNotEmpty) 'village': village,
+      if (rt.isNotEmpty) 'rt': rt,
+      if (rw.isNotEmpty) 'rw': rw,
+      if (postalCode.isNotEmpty) 'postal_code': postalCode,
+      if (maritalStatus.isNotEmpty) 'marital_status': maritalStatus,
+      if (contactName.isNotEmpty) 'contact_name': contactName,
+      if (contactPhone.isNotEmpty) 'contact_phone': contactPhone,
+      if (ihsNumber.isNotEmpty) 'ihs_number': ihsNumber,
+      if (satusehatStatus.isNotEmpty) 'satusehat_status': satusehatStatus,
+      if (satusehatLastError.isNotEmpty) 'satusehat_last_error': satusehatLastError,
+      if (satusehatSyncedAt != null) 'satusehat_synced_at': Timestamp.fromDate(satusehatSyncedAt!),
     };
   }
 
@@ -167,6 +266,23 @@ class UserModel {
     String? specialist,
     String? linkedDoctorId,
     String? norm,
+    String? nik,
+    String? birthPlace,
+    String? address,
+    String? province,
+    String? city,
+    String? district,
+    String? village,
+    String? rt,
+    String? rw,
+    String? postalCode,
+    String? maritalStatus,
+    String? contactName,
+    String? contactPhone,
+    String? ihsNumber,
+    String? satusehatStatus,
+    String? satusehatLastError,
+    DateTime? satusehatSyncedAt,
   }) {
     return UserModel(
       uid: uid ?? this.uid,
@@ -181,6 +297,23 @@ class UserModel {
       specialist: specialist ?? this.specialist,
       linkedDoctorId: linkedDoctorId ?? this.linkedDoctorId,
       norm: norm ?? this.norm,
+      nik: nik ?? this.nik,
+      birthPlace: birthPlace ?? this.birthPlace,
+      address: address ?? this.address,
+      province: province ?? this.province,
+      city: city ?? this.city,
+      district: district ?? this.district,
+      village: village ?? this.village,
+      rt: rt ?? this.rt,
+      rw: rw ?? this.rw,
+      postalCode: postalCode ?? this.postalCode,
+      maritalStatus: maritalStatus ?? this.maritalStatus,
+      contactName: contactName ?? this.contactName,
+      contactPhone: contactPhone ?? this.contactPhone,
+      ihsNumber: ihsNumber ?? this.ihsNumber,
+      satusehatStatus: satusehatStatus ?? this.satusehatStatus,
+      satusehatLastError: satusehatLastError ?? this.satusehatLastError,
+      satusehatSyncedAt: satusehatSyncedAt ?? this.satusehatSyncedAt,
     );
   }
 }

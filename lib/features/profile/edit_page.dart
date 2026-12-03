@@ -28,7 +28,23 @@ class _EditPageState extends State<EditPage> {
   late final TextEditingController _weightController;
   late final TextEditingController _heightController;
 
+  // Field tambahan untuk integrasi identitas Patient SATUSEHAT
+  late final TextEditingController _nikController;
+  late final TextEditingController _birthPlaceController;
+  late final TextEditingController _addressController;
+  late final TextEditingController _provinceController;
+  late final TextEditingController _cityController;
+  late final TextEditingController _districtController;
+  late final TextEditingController _villageController;
+  late final TextEditingController _rtController;
+  late final TextEditingController _rwController;
+  late final TextEditingController _postalCodeController;
+  late final TextEditingController _contactNameController;
+  late final TextEditingController _contactPhoneController;
+
   String? _selectedGender;
+  String? _selectedMaritalStatus;
+  bool _isSaving = false;
 
   // Palet warna resmi halaman Edit Profil
   static const Color _butterYellow = Color(0xFFF7C948);
@@ -54,8 +70,24 @@ class _EditPageState extends State<EditPage> {
       text: user?.height != null ? user!.height!.toStringAsFixed(0) : '',
     );
 
+    _nikController = TextEditingController(text: user?.nik ?? '');
+    _birthPlaceController = TextEditingController(text: user?.birthPlace ?? '');
+    _addressController = TextEditingController(text: user?.address ?? '');
+    _provinceController = TextEditingController(text: user?.province ?? '');
+    _cityController = TextEditingController(text: user?.city ?? '');
+    _districtController = TextEditingController(text: user?.district ?? '');
+    _villageController = TextEditingController(text: user?.village ?? '');
+    _rtController = TextEditingController(text: user?.rt ?? '');
+    _rwController = TextEditingController(text: user?.rw ?? '');
+    _postalCodeController = TextEditingController(text: user?.postalCode ?? '');
+    _contactNameController = TextEditingController(text: user?.contactName ?? '');
+    _contactPhoneController = TextEditingController(text: user?.contactPhone ?? '');
+
     if (user != null && user.gender.isNotEmpty) {
       _selectedGender = user.gender;
+    }
+    if (user != null && user.maritalStatus.isNotEmpty) {
+      _selectedMaritalStatus = user.maritalStatus;
     }
   }
 
@@ -67,6 +99,18 @@ class _EditPageState extends State<EditPage> {
     _birthDateController.dispose();
     _weightController.dispose();
     _heightController.dispose();
+    _nikController.dispose();
+    _birthPlaceController.dispose();
+    _addressController.dispose();
+    _provinceController.dispose();
+    _cityController.dispose();
+    _districtController.dispose();
+    _villageController.dispose();
+    _rtController.dispose();
+    _rwController.dispose();
+    _postalCodeController.dispose();
+    _contactNameController.dispose();
+    _contactPhoneController.dispose();
     super.dispose();
   }
 
@@ -114,45 +158,111 @@ class _EditPageState extends State<EditPage> {
     }
   }
 
+  bool get _hasAnyIdentityInput =>
+      _nikController.text.trim().isNotEmpty ||
+      _birthPlaceController.text.trim().isNotEmpty ||
+      _addressController.text.trim().isNotEmpty ||
+      _provinceController.text.trim().isNotEmpty ||
+      _cityController.text.trim().isNotEmpty ||
+      _districtController.text.trim().isNotEmpty ||
+      _villageController.text.trim().isNotEmpty ||
+      _rtController.text.trim().isNotEmpty ||
+      _rwController.text.trim().isNotEmpty ||
+      _postalCodeController.text.trim().isNotEmpty ||
+      _contactNameController.text.trim().isNotEmpty ||
+      _contactPhoneController.text.trim().isNotEmpty;
+
   Future<void> _saveProfile() async {
+    if (_isSaving) return;
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    final weight = double.tryParse(_weightController.text.trim());
-    final height = double.tryParse(_heightController.text.trim());
+    setState(() => _isSaving = true);
 
-    await UserService().updateProfile(
-      name: _nameController.text.trim(),
-      email: _emailController.text.trim(),
-      phone: _phoneController.text.trim(),
-      gender: _selectedGender,
-      birthDate: _birthDateController.text.trim(),
-      weight: weight,
-      height: height,
-    );
+    try {
+      final weight = double.tryParse(_weightController.text.trim());
+      final height = double.tryParse(_heightController.text.trim());
 
-    if (!mounted) return;
+      final bool showIdentitySection =
+          !(UserService().currentUser?.isDoctor ?? false) &&
+              !(UserService().currentUser?.isAdmin ?? false);
+      final prevUser = UserService().currentUser;
+      final newNik = _nikController.text.trim();
+      final bool shouldIncludeIdentity =
+          showIdentitySection && (_hasAnyIdentityInput || (prevUser?.nik.isNotEmpty ?? false));
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Profil berhasil diperbarui'),
-        backgroundColor: _textDark,
-        behavior: SnackBarBehavior.floating,
-        duration: Duration(seconds: 2),
-      ),
-    );
+      await UserService().updateProfile(
+        name: _nameController.text.trim(),
+        email: _emailController.text.trim(),
+        phone: _phoneController.text.trim(),
+        gender: _selectedGender,
+        birthDate: _birthDateController.text.trim(),
+        weight: weight,
+        height: height,
+        nik: shouldIncludeIdentity ? newNik : null,
+        birthPlace: shouldIncludeIdentity ? _birthPlaceController.text.trim() : null,
+        address: shouldIncludeIdentity ? _addressController.text.trim() : null,
+        province: shouldIncludeIdentity ? _provinceController.text.trim() : null,
+        city: shouldIncludeIdentity ? _cityController.text.trim() : null,
+        district: shouldIncludeIdentity ? _districtController.text.trim() : null,
+        village: shouldIncludeIdentity ? _villageController.text.trim() : null,
+        rt: shouldIncludeIdentity ? _rtController.text.trim() : null,
+        rw: shouldIncludeIdentity ? _rwController.text.trim() : null,
+        postalCode: shouldIncludeIdentity ? _postalCodeController.text.trim() : null,
+        maritalStatus: shouldIncludeIdentity ? (_selectedMaritalStatus ?? '') : null,
+        contactName: shouldIncludeIdentity ? _contactNameController.text.trim() : null,
+        contactPhone: shouldIncludeIdentity ? _contactPhoneController.text.trim() : null,
+      );
 
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context, true);
+      String snackMessage = 'Profil berhasil diperbarui';
+      Color snackColor = _textDark;
+
+      final currentUser = UserService().currentUser;
+      if (currentUser != null &&
+          currentUser.isPatient &&
+          currentUser.hasSatuSehatIdentityComplete &&
+          !currentUser.isSatuSehatSynced) {
+        final syncResult = await UserService().syncSatuSehatPatient();
+        if (syncResult.success) {
+          snackMessage =
+              'Profil & Nomor IHS SATUSEHAT tersinkron (${syncResult.ihsNumber})';
+        } else {
+          snackMessage =
+              'Profil disimpan, integrasi SATUSEHAT tertunda: ${syncResult.message}';
+          snackColor = const Color(0xFFB45309);
+        }
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(snackMessage),
+          backgroundColor: snackColor,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+
+      if (Navigator.canPop(context)) {
+        Navigator.pop(context, true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
     }
   }
   InputDecoration _inputDecoration({
     required Widget prefixIcon,
     Widget? suffixIcon,
+    String? hintText,
   }) {
     return InputDecoration(
       isDense: true,
+      hintText: hintText,
+      hintStyle: const TextStyle(color: _iconGrey, fontSize: 13.5),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       prefixIcon: prefixIcon,
       prefixIconConstraints: const BoxConstraints(minWidth: 46, minHeight: 46),
@@ -633,6 +743,12 @@ class _EditPageState extends State<EditPage> {
                     ),
                   ),
 
+                  const SizedBox(height: 20),
+
+                  if (!(UserService().currentUser?.isDoctor ?? false) &&
+                      !(UserService().currentUser?.isAdmin ?? false))
+                    _buildSatuSehatIdentityCard(),
+
                   const SizedBox(height: 24),
 
                   // ── Tombol Simpan Perubahan ───────────────────────────────
@@ -652,7 +768,7 @@ class _EditPageState extends State<EditPage> {
                         ],
                       ),
                       child: ElevatedButton(
-                        onPressed: _saveProfile,
+                        onPressed: _isSaving ? null : _saveProfile,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _butterYellow,
                           foregroundColor: _textDark,
@@ -666,14 +782,23 @@ class _EditPageState extends State<EditPage> {
                             borderRadius: BorderRadius.circular(28),
                           ),
                         ),
-                        child: const Text(
-                          'Simpan Perubahan',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
+                        child: _isSaving
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: _textDark,
+                                ),
+                              )
+                            : const Text(
+                                'Simpan Perubahan',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
                       ),
                     ),
                   ),
@@ -683,6 +808,305 @@ class _EditPageState extends State<EditPage> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  String? _requiredWhenIdentityStarted(String? value, String label) {
+    if (!_hasAnyIdentityInput) return null;
+    if (value == null || value.trim().isEmpty) {
+      return '$label wajib diisi';
+    }
+    return null;
+  }
+
+  Widget _buildIdentityTextField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    String? hintText,
+    TextInputType keyboardType = TextInputType.text,
+    TextCapitalization textCapitalization = TextCapitalization.words,
+    List<TextInputFormatter>? inputFormatters,
+    int maxLines = 1,
+    String? Function(String?)? validator,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildFieldLabel(label),
+        TextFormField(
+          controller: controller,
+          maxLines: maxLines,
+          style: const TextStyle(
+            fontSize: 14,
+            color: _textDark,
+          ),
+          keyboardType: keyboardType,
+          textCapitalization: textCapitalization,
+          inputFormatters: inputFormatters,
+          decoration: _inputDecoration(
+            hintText: hintText,
+            prefixIcon: Icon(
+              icon,
+              color: _iconGrey,
+              size: 20,
+            ),
+          ),
+          validator: validator ?? (val) => _requiredWhenIdentityStarted(val, label),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSatuSehatIdentityCard() {
+    final user = UserService().currentUser;
+    final bool isSynced = user?.isSatuSehatSynced ?? false;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+              spreadRadius: 0,
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Identitas Kependudukan (SATUSEHAT)',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: _textDark,
+                letterSpacing: -0.3,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              isSynced
+                  ? 'Nomor IHS aktif: ${user!.ihsNumber}'
+                  : 'Lengkapi data sesuai KTP untuk sinkronisasi Nomor IHS SATUSEHAT',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: isSynced ? FontWeight.w600 : FontWeight.w400,
+                color: isSynced ? const Color(0xFF059669) : _textMuted,
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // NIK (16 digit)
+            _buildIdentityTextField(
+              controller: _nikController,
+              label: 'NIK (16 digit)',
+              icon: Icons.credit_card_rounded,
+              hintText: 'Contoh: 3171123456780001',
+              keyboardType: TextInputType.number,
+              textCapitalization: TextCapitalization.none,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(16),
+              ],
+              validator: (value) {
+                if (!_hasAnyIdentityInput) return null;
+                final clean = value?.trim() ?? '';
+                if (clean.isEmpty) {
+                  return 'NIK wajib diisi';
+                }
+                if (!RegExp(r'^\d{16}$').hasMatch(clean)) {
+                  return 'NIK wajib 16 digit angka';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+
+            // Tempat lahir
+            _buildIdentityTextField(
+              controller: _birthPlaceController,
+              label: 'Tempat Lahir',
+              icon: Icons.location_city_rounded,
+              hintText: 'Contoh: Jakarta',
+            ),
+            const SizedBox(height: 16),
+
+            // Alamat sesuai KTP
+            _buildIdentityTextField(
+              controller: _addressController,
+              label: 'Alamat Sesuai KTP',
+              icon: Icons.home_outlined,
+              hintText: 'Contoh: Jl. Merdeka No. 10',
+              maxLines: 2,
+            ),
+            const SizedBox(height: 16),
+
+            // Provinsi
+            _buildIdentityTextField(
+              controller: _provinceController,
+              label: 'Provinsi',
+              icon: Icons.map_outlined,
+              hintText: 'Contoh: DKI Jakarta',
+            ),
+            const SizedBox(height: 16),
+
+            // Kota/Kabupaten
+            _buildIdentityTextField(
+              controller: _cityController,
+              label: 'Kota/Kabupaten',
+              icon: Icons.apartment_rounded,
+              hintText: 'Contoh: Jakarta Pusat',
+            ),
+            const SizedBox(height: 16),
+
+            // Kecamatan
+            _buildIdentityTextField(
+              controller: _districtController,
+              label: 'Kecamatan',
+              icon: Icons.location_on_outlined,
+              hintText: 'Contoh: Tanah Abang',
+            ),
+            const SizedBox(height: 16),
+
+            // Desa/Kelurahan
+            _buildIdentityTextField(
+              controller: _villageController,
+              label: 'Desa/Kelurahan',
+              icon: Icons.holiday_village_outlined,
+              hintText: 'Contoh: Gelora',
+            ),
+            const SizedBox(height: 16),
+
+            // RT dan RW
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _buildIdentityTextField(
+                    controller: _rtController,
+                    label: 'RT',
+                    icon: Icons.pin_outlined,
+                    hintText: '001',
+                    keyboardType: TextInputType.number,
+                    textCapitalization: TextCapitalization.none,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(3),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildIdentityTextField(
+                    controller: _rwController,
+                    label: 'RW',
+                    icon: Icons.pin_outlined,
+                    hintText: '002',
+                    keyboardType: TextInputType.number,
+                    textCapitalization: TextCapitalization.none,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(3),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Kode Pos (opsional)
+            _buildIdentityTextField(
+              controller: _postalCodeController,
+              label: 'Kode Pos (Opsional)',
+              icon: Icons.markunread_mailbox_outlined,
+              hintText: 'Contoh: 10270',
+              keyboardType: TextInputType.number,
+              textCapitalization: TextCapitalization.none,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(5),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Status Pernikahan (opsional)
+            _buildFieldLabel('Status Pernikahan (Opsional)'),
+            DropdownButtonFormField<String>(
+              initialValue: _selectedMaritalStatus,
+              isExpanded: true,
+              style: const TextStyle(
+                fontSize: 14,
+                color: _textDark,
+              ),
+              icon: const Padding(
+                padding: EdgeInsets.only(right: 12),
+                child: Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: _iconGrey,
+                  size: 22,
+                ),
+              ),
+              decoration: _inputDecoration(
+                hintText: 'Pilih status pernikahan',
+                prefixIcon: const Icon(
+                  Icons.family_restroom_outlined,
+                  color: _iconGrey,
+                  size: 21,
+                ),
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: 'Belum Menikah',
+                  child: Text('Belum Menikah'),
+                ),
+                DropdownMenuItem(
+                  value: 'Menikah',
+                  child: Text('Menikah'),
+                ),
+                DropdownMenuItem(
+                  value: 'Cerai Hidup',
+                  child: Text('Cerai Hidup'),
+                ),
+                DropdownMenuItem(
+                  value: 'Cerai Mati',
+                  child: Text('Cerai Mati'),
+                ),
+              ],
+              onChanged: (val) {
+                setState(() {
+                  _selectedMaritalStatus = val;
+                });
+              },
+            ),
+            const SizedBox(height: 16),
+
+            // Kontak Keluarga / Darurat (opsional)
+            _buildIdentityTextField(
+              controller: _contactNameController,
+              label: 'Nama Kontak Keluarga/Darurat (Opsional)',
+              icon: Icons.contact_emergency_outlined,
+              hintText: 'Nama kerabat atau penanggung jawab',
+            ),
+            const SizedBox(height: 16),
+            _buildIdentityTextField(
+              controller: _contactPhoneController,
+              label: 'Nomor HP Kontak Keluarga/Darurat (Opsional)',
+              icon: Icons.phone_forwarded_outlined,
+              hintText: 'Contoh: 081234567890',
+              keyboardType: TextInputType.phone,
+              textCapitalization: TextCapitalization.none,
+            ),
+          ],
         ),
       ),
     );
