@@ -369,6 +369,17 @@ List<PredictionItem> _buildPredictionItemsFromInput(Map<String, dynamic> input) 
       value: (v == 1 || v == '1' || v == 'Yes') ? 'Ya' : 'Tidak',
     ));
   }
+  if (input['Family History'] != null) {
+    final v = input['Family History'];
+    final vStr = v.toString().trim().toLowerCase();
+    items.add(PredictionItem(
+      icon: Icons.family_restroom_rounded,
+      label: 'Riwayat keluarga',
+      value: (v == 1 || v == '1' || vStr == 'yes' || vStr == 'ya' || vStr == 'iya' || vStr == 'true')
+          ? 'Iya'
+          : 'Tidak',
+    ));
+  }
 
   return items;
 }

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oste/features/screening/screening_page.dart';
+import 'package:oste/services/api_service.dart';
 
 void main() {
-  testWidgets('ScreeningPage renders all elements and calculates BMI', (WidgetTester tester) async {
+  testWidgets('ScreeningPage renders all elements including Family History and calculates BMI', (WidgetTester tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: ScreeningPage(),
@@ -42,7 +43,55 @@ void main() {
     // 65 / (1.7 * 1.7) = 22.49 -> 22.5 (Normal)
     expect(find.textContaining('BMI: 22.5 (Normal)'), findsOneWidget);
 
+    // Verify Question 14 - Riwayat keluarga (Family History) with Iya & Tidak
+    final familyHeading = find.text('14.  Riwayat keluarga');
+    await tester.ensureVisible(familyHeading);
+    await tester.pumpAndSettle();
+    expect(familyHeading, findsOneWidget);
+    expect(find.text('Iya'), findsOneWidget);
+
+    // Ensure Hormonal Changes is NOT displayed
+    expect(find.textContaining('Hormonal'), findsNothing);
+    expect(find.textContaining('hormonal'), findsNothing);
+
     // Verify "Mulai Skrining" button
     expect(find.text('Mulai Skrining'), findsOneWidget);
+  });
+
+  test('buildScreeningPayload sends Family History key with Yes/No values', () {
+    final yesPayload = buildScreeningPayload(
+      age: 55,
+      gender: 'Perempuan',
+      familyHistory: 'Iya',
+      race: 'Asia',
+      bmiCategory: 'Normal',
+      alcohol: 'Tidak',
+      smoking: 'Tidak',
+      calcium: 'Cukup',
+      vitaminD: 'Cukup',
+      physicalActivity: 'Aktif',
+      medicalCondition: 'Tidak ada',
+      medication: 'Tidak ada',
+      fractureHistory: 'Tidak',
+    );
+    expect(yesPayload.toJson()['Family History'], equals('Yes'));
+    expect(yesPayload.toJson().containsKey('Hormonal Changes'), isFalse);
+
+    final noPayload = buildScreeningPayload(
+      age: 55,
+      gender: 'Perempuan',
+      familyHistory: 'Tidak',
+      race: 'Asia',
+      bmiCategory: 'Normal',
+      alcohol: 'Tidak',
+      smoking: 'Tidak',
+      calcium: 'Cukup',
+      vitaminD: 'Cukup',
+      physicalActivity: 'Aktif',
+      medicalCondition: 'Tidak ada',
+      medication: 'Tidak ada',
+      fractureHistory: 'Tidak',
+    );
+    expect(noPayload.toJson()['Family History'], equals('No'));
   });
 }

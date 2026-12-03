@@ -47,6 +47,7 @@ class _ScreeningPageState extends State<ScreeningPage> {
   String? _selectedMedicalCondition;
   String? _selectedMedication;
   String? _selectedFractureHistory;
+  String? _selectedFamilyHistory;
 
   // State loading untuk HTTP request
   bool _isLoading = false;
@@ -123,7 +124,8 @@ class _ScreeningPageState extends State<ScreeningPage> {
         _selectedPhysicalActivity == null ||
         _selectedMedicalCondition == null ||
         _selectedMedication == null ||
-        _selectedFractureHistory == null) {
+        _selectedFractureHistory == null ||
+        _selectedFamilyHistory == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text(
@@ -150,6 +152,7 @@ class _ScreeningPageState extends State<ScreeningPage> {
     final payload = buildScreeningPayload(
       age:              age,
       gender:           _selectedGender!,
+      familyHistory:    _selectedFamilyHistory!,
       race:             _selectedRace!,
       bmiCategory:      bmiCategory,
       alcohol:          _selectedAlcohol!,
@@ -173,6 +176,7 @@ class _ScreeningPageState extends State<ScreeningPage> {
       final predictionItems = buildPredictionItems(
         age:              age,
         gender:           _selectedGender!,
+        familyHistory:    _selectedFamilyHistory!,
         race:             _selectedRace!,
         height:           height,
         weight:           weight,
@@ -581,6 +585,20 @@ class _ScreeningPageState extends State<ScreeningPage> {
                   options: const ['Ya', 'Tidak'],
                   groupValue: _selectedFractureHistory,
                   onChanged: (val) => setState(() => _selectedFractureHistory = val),
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // -------------------------------------------------------------
+              // 14. Riwayat keluarga
+              // -------------------------------------------------------------
+              QuestionCard(
+                title: '14.  Riwayat keluarga',
+                subtitle: 'Apakah ada anggota keluarga Anda yang memiliki riwayat osteoporosis?',
+                child: _buildVerticalOptions<String>(
+                  options: const ['Iya', 'Tidak'],
+                  groupValue: _selectedFamilyHistory,
+                  onChanged: (val) => setState(() => _selectedFamilyHistory = val),
                 ),
               ),
               const SizedBox(height: 24),

@@ -61,6 +61,9 @@ int _mapYesNo(String val) {
   return (v == 'ya' || v == 'iya' || v == 'yes') ? 1 : 0;
 }
 
+String _mapFamilyHistory(String val) =>
+    _mapYesNo(val) == 1 ? 'Yes' : 'No';
+
 String _mapLowAdequate(String val) =>
     val.toLowerCase() == 'rendah' ? 'Low' : 'Adequate';
 
@@ -110,6 +113,7 @@ class FastApiPredictResponse {
 class ScreeningPayload {
   final int age;
   final String gender;
+  final String familyHistory;
   final String race;
   final String bodyWeight;
   final int alcoholConsumption;
@@ -124,6 +128,7 @@ class ScreeningPayload {
   const ScreeningPayload({
     required this.age,
     required this.gender,
+    this.familyHistory = 'No',
     required this.race,
     required this.bodyWeight,
     required this.alcoholConsumption,
@@ -139,6 +144,7 @@ class ScreeningPayload {
   Map<String, dynamic> toJson() => {
     'Age': age,
     'Gender': gender,
+    'Family History': familyHistory,
     'Race/Ethnicity': race,
     'Body Weight': bodyWeight,
     'Alcohol Consumption': alcoholConsumption,
@@ -391,6 +397,7 @@ class ApiService {
 ScreeningPayload buildScreeningPayload({
   required int age,
   required String gender,
+  required String familyHistory,
   required String race,
   required String bmiCategory,
   required String alcohol,
@@ -405,6 +412,7 @@ ScreeningPayload buildScreeningPayload({
   return ScreeningPayload(
     age: age,
     gender: _mapGender(gender),
+    familyHistory: _mapFamilyHistory(familyHistory),
     race: _mapRace(race),
     bodyWeight: _mapBodyWeight(bmiCategory),
     alcoholConsumption: _mapYesNo(alcohol),
@@ -419,11 +427,12 @@ ScreeningPayload buildScreeningPayload({
 }
 
 // ---------------------------------------------------------------------------
-// Helper: buat PredictionItem list (13 item, TANPA hormonal)
+// Helper: buat PredictionItem list (14 item, TANPA hormonal)
 // ---------------------------------------------------------------------------
 List<PredictionItem> buildPredictionItems({
   required int age,
   required String gender,
+  required String familyHistory,
   required String race,
   required double height,
   required double weight,
@@ -507,6 +516,11 @@ List<PredictionItem> buildPredictionItems({
       icon: Icons.healing_rounded,
       label: 'Riwayat patah tulang',
       value: fractureHistory,
+    ),
+    PredictionItem(
+      icon: Icons.family_restroom_rounded,
+      label: 'Riwayat keluarga',
+      value: familyHistory,
     ),
   ];
 }
